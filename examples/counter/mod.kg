@@ -1,0 +1,15 @@
+Module {
+    name: "github.com/kigumi-dev/chino/examples/counter"
+}
+
+Toolchain {
+    kigumi: Kigumi {
+        version: ">=0.1"
+    }
+}
+
+
+Require {
+    name: "github.com/kigumi-dev/chino"
+    version: "0.1.0"
+}

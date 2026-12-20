@@ -1,0 +1,305 @@
+import ffi from std/ffi
+import ui from github.com/kigumi-dev/chino
+
+extern(C) {
+    fn kg_mac_run(ud: *mut u8) -> i32
+    fn kg_mac_cleanup()
+    fn kg_mac_schedule(ud: *mut u8)
+    fn kg_mac_sync_begin()
+    fn kg_mac_sync_end()
+
+    fn kg_mac_window_new() -> *mut u8
+    fn kg_mac_window_set_title(win: *mut u8, utf8: *const u8)
+    fn kg_mac_window_set_content(win: *mut u8, child: *mut u8)
+    fn kg_mac_window_present(win: *mut u8)
+    fn kg_mac_window_free(win: *mut u8)
+
+    fn kg_mac_box_new(vertical: i32, spacing: i32) -> *mut u8
+    fn kg_mac_box_append(box: *mut u8, child: *mut u8)
+    fn kg_mac_box_insert(box: *mut u8, child: *mut u8, pos: i32)
+    fn kg_mac_box_remove(box: *mut u8, child: *mut u8)
+    fn kg_mac_box_reorder(box: *mut u8, child: *mut u8, pos: i32)
+    fn kg_mac_box_set_spacing(box: *mut u8, spacing: i32)
+    fn kg_mac_box_set_vertical(box: *mut u8, vertical: i32)
+
+    fn kg_mac_scrolled_new() -> *mut u8
+    fn kg_mac_scrolled_set_child(scroll: *mut u8, child: *mut u8)
+    fn kg_mac_scrolled_set_vertical(scroll: *mut u8, vertical: i32)
+
+    fn kg_mac_label_new(utf8: *const u8) -> *mut u8
+    fn kg_mac_label_set_text(label: *mut u8, utf8: *const u8)
+
+    fn kg_mac_button_new(utf8: *const u8) -> *mut u8
+    fn kg_mac_button_set_label(btn: *mut u8, utf8: *const u8)
+    fn kg_mac_button_set_style(btn: *mut u8, style: i32)
+    fn kg_mac_button_on_click(btn: *mut u8, ud: *mut u8, node: i64)
+
+    fn kg_mac_widget_set_visible(w: *mut u8, visible: i32)
+    fn kg_mac_widget_set_enabled(w: *mut u8, enabled: i32)
+    fn kg_mac_widget_free(w: *mut u8)
+
+    fn kg_mac_entry_new(utf8: *const u8, placeholder: *const u8) -> *mut u8
+    fn kg_mac_entry_set_text(entry: *mut u8, utf8: *const u8)
+    fn kg_mac_entry_text(entry: *mut u8) -> *const u8
+    fn kg_mac_entry_set_placeholder(entry: *mut u8, utf8: *const u8)
+    fn kg_mac_entry_on_change(entry: *mut u8, ud: *mut u8, node: i64)
+
+    fn kg_mac_check_new(utf8: *const u8, active: i32) -> *mut u8
+    fn kg_mac_check_set_active(check: *mut u8, active: i32)
+    fn kg_mac_check_active(check: *mut u8) -> i32
+    fn kg_mac_check_set_label(check: *mut u8, utf8: *const u8)
+    fn kg_mac_check_on_toggle(check: *mut u8, ud: *mut u8, node: i64)
+
+    fn kg_mac_status_new() -> *mut u8
+    fn kg_mac_status_set_title(page: *mut u8, utf8: *const u8)
+    fn kg_mac_status_set_description(page: *mut u8, utf8: *const u8)
+
+    fn kg_mac_progress_new() -> *mut u8
+    fn kg_mac_progress_set_fraction(bar: *mut u8, fraction: f64)
+
+    fn kg_mac_separator_new() -> *mut u8
+}
+
+fn nullMut() -> *mut u8 {
+    unsafe {
+        ffi.toMut(ffi.null[u8]())
+    }
+}
+
+fn spacePx(space: ui.Space) -> i32 {
+    match space {
+        ui.Space.NoSpace -> 0
+        ui.Space.Small -> 6
+        ui.Space.Medium -> 12
+        ui.Space.Large -> 18
+    }
+}
+
+fn buttonStyleCode(style: ui.ButtonStyle) -> i32 {
+    match style {
+        ui.ButtonStyle.Default -> 0
+        ui.ButtonStyle.Suggested -> 1
+        ui.ButtonStyle.Destructive -> 2
+        ui.ButtonStyle.Flat -> 3
+    }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Thin safe wrappers around the C shim                                       */
+/* ------------------------------------------------------------------------- */
+
+fn cRun(ud: *mut u8) -> i32 {
+    unsafe { kg_mac_run(ud) }
+}
+
+fn cSchedule(ud: *mut u8) {
+    unsafe { kg_mac_schedule(ud) }
+}
+
+fn cSyncBegin() {
+    unsafe { kg_mac_sync_begin() }
+}
+
+fn cSyncEnd() {
+    unsafe { kg_mac_sync_end() }
+}
+
+fn cCleanup() {
+    unsafe { kg_mac_cleanup() }
+}
+
+fn windowNew() -> *mut u8 {
+    unsafe { kg_mac_window_new() }
+}
+
+fn windowSetTitle(win: *mut u8, title: &String) {
+    title.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe {
+            kg_mac_window_set_title(win, p)
+        }
+    })
+}
+
+fn windowSetContent(win: *mut u8, child: *mut u8) {
+    unsafe { kg_mac_window_set_content(win, child) }
+}
+
+fn windowPresent(win: *mut u8) {
+    unsafe { kg_mac_window_present(win) }
+}
+
+fn windowFree(win: *mut u8) {
+    unsafe { kg_mac_window_free(win) }
+}
+
+fn boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
+    unsafe {
+        kg_mac_box_new(if vertical { 1 } else { 0 }, spacing)
+    }
+}
+
+fn boxAppend(box: *mut u8, child: *mut u8) {
+    unsafe { kg_mac_box_append(box, child) }
+}
+
+fn boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
+    unsafe { kg_mac_box_insert(box, child, pos) }
+}
+
+fn boxRemove(box: *mut u8, child: *mut u8) {
+    unsafe { kg_mac_box_remove(box, child) }
+}
+
+fn boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
+    unsafe { kg_mac_box_reorder(box, child, pos) }
+}
+
+fn boxSetSpacing(box: *mut u8, spacing: i32) {
+    unsafe { kg_mac_box_set_spacing(box, spacing) }
+}
+
+fn boxSetVertical(box: *mut u8, vertical: Bool) {
+    unsafe {
+        kg_mac_box_set_vertical(box, if vertical { 1 } else { 0 })
+    }
+}
+
+fn scrolledNew() -> *mut u8 {
+    unsafe { kg_mac_scrolled_new() }
+}
+
+fn scrolledSetChild(scroll: *mut u8, child: *mut u8) {
+    unsafe { kg_mac_scrolled_set_child(scroll, child) }
+}
+
+fn scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
+    unsafe {
+        kg_mac_scrolled_set_vertical(scroll, if vertical { 1 } else { 0 })
+    }
+}
+
+fn labelNew() -> *mut u8 {
+    unsafe { kg_mac_label_new(ffi.null[u8]()) }
+}
+
+fn labelSetText(label: *mut u8, text: &String) {
+    text.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe { kg_mac_label_set_text(label, p) }
+    })
+}
+
+fn buttonNew() -> *mut u8 {
+    unsafe { kg_mac_button_new(ffi.null[u8]()) }
+}
+
+fn buttonSetLabel(btn: *mut u8, text: &String) {
+    text.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe { kg_mac_button_set_label(btn, p) }
+    })
+}
+
+fn buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
+    unsafe { kg_mac_button_set_style(btn, buttonStyleCode(style)) }
+}
+
+fn buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
+    unsafe { kg_mac_button_on_click(btn, ud, node) }
+}
+
+fn widgetSetEnabled(w: *mut u8, enabled: Bool) {
+    unsafe {
+        kg_mac_widget_set_enabled(w, if enabled { 1 } else { 0 })
+    }
+}
+
+fn widgetFree(w: *mut u8) {
+    unsafe { kg_mac_widget_free(w) }
+}
+
+fn entryNew() -> *mut u8 {
+    unsafe { kg_mac_entry_new(ffi.null[u8](), ffi.null[u8]()) }
+}
+
+fn entrySetText(entry: *mut u8, text: &String) {
+    text.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe { kg_mac_entry_set_text(entry, p) }
+    })
+}
+
+fn entryText(entry: *mut u8) -> String? {
+    unsafe {
+        ffi.stringChecked(kg_mac_entry_text(entry))
+    }
+}
+
+fn entrySetPlaceholder(entry: *mut u8, text: &String) {
+    text.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe { kg_mac_entry_set_placeholder(entry, p) }
+    })
+}
+
+fn entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
+    unsafe { kg_mac_entry_on_change(entry, ud, node) }
+}
+
+fn checkNew(active: Bool) -> *mut u8 {
+    unsafe {
+        kg_mac_check_new(ffi.null[u8](), if active { 1 } else { 0 })
+    }
+}
+
+fn checkSetActive(check: *mut u8, active: Bool) {
+    unsafe {
+        kg_mac_check_set_active(check, if active { 1 } else { 0 })
+    }
+}
+
+fn checkActive(check: *mut u8) -> Bool {
+    unsafe { kg_mac_check_active(check) != 0 }
+}
+
+fn checkSetLabel(check: *mut u8, text: &String) {
+    text.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe { kg_mac_check_set_label(check, p) }
+    })
+}
+
+fn checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
+    unsafe { kg_mac_check_on_toggle(check, ud, node) }
+}
+
+fn statusNew() -> *mut u8 {
+    unsafe { kg_mac_status_new() }
+}
+
+fn statusSetTitle(page: *mut u8, title: &String) {
+    title.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe { kg_mac_status_set_title(page, p) }
+    })
+}
+
+fn statusSetDescription(page: *mut u8, description: &String) {
+    description.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe { kg_mac_status_set_description(page, p) }
+    })
+}
+
+fn progressNew() -> *mut u8 {
+    unsafe { kg_mac_progress_new() }
+}
+
+fn progressSetFraction(bar: *mut u8, fraction: f64) {
+    unsafe { kg_mac_progress_set_fraction(bar, fraction) }
+}
+
+fn separatorNew() -> *mut u8 {
+    unsafe { kg_mac_separator_new() }
+}

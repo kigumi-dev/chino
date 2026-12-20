@@ -1,0 +1,86 @@
+// WinUI 3 host loop and C entry points. The C++ shim (win/native/win_shim.cpp)
+// calls kg_chino_win_activate on OnLaunched, kg_chino_win_render from the
+// DispatcherQueue when a signal invalidates the Runtime, and
+// kg_chino_win_event for native control events.
+
+import ui from github.com/kigumi-dev/chino
+import alloc from std/alloc
+import ffi from std/ffi
+
+export(C) {
+    pub fn kg_chino_win_activate(ud: *mut u8) -> i32 {
+        unsafe {
+            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+                render_once(st, ud)
+            }))
+        }
+        0
+    }
+
+    pub fn kg_chino_win_render(ud: *mut u8) -> i32 {
+        unsafe {
+            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+                render_once(st, ud)
+            }))
+        }
+        0
+    }
+
+    pub fn kg_chino_win_event(
+        ud: *mut u8,
+        node: i64,
+        kind: i32,
+        iparam: i64,
+        text: *const u8,
+    ) {
+        let handler = unsafe {
+            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.with((st: &AppState) => {
+                handler_for(st, node, kind)
+            }))
+        }
+        match handler {
+            Handler.ClickHandler(f) -> {
+                if kind == 0 {
+                    (f)()
+                }
+            }
+            Handler.TextHandler(f) -> {
+                if kind == 1 {
+                    let value = if ffi.isNull(text) {
+                        ""
+                    } else {
+                        unsafe { ffi.stringLossy(text) }
+                    }
+                    (f)(value)
+                }
+            }
+            Handler.BoolHandler(f) -> {
+                if kind == 2 {
+                    (f)(iparam != 0)
+                }
+            }
+            Handler.NoHandler -> {}
+        }
+    }
+}
+
+pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    let state = alloc.Shared.new(new_state())
+    let pin = ffi.Pin.new(state.clone())
+    let ud = pin.ptr()
+
+    let rt = ui.Runtime {
+        markDirty: () => {
+            unsafe { kg_win_schedule(ud) }
+        },
+    }
+    let view = setup(rt)
+    let _ = state.withMut((st: &mut AppState) => {
+        st.runtime = rt
+        st.view = view
+    })
+
+    let _ = unsafe { kg_win_run(ud) }
+    let _ = pin.ptr()
+    Ok(())
+}

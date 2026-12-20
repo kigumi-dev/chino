@@ -1,0 +1,5 @@
+import win from github.com/kigumi-dev/chino/win
+
+pub fn runCounter() -> Void! {
+    win.run(setup)
+}

@@ -1,0 +1,4 @@
+Replace {
+    name: "github.com/kigumi-dev/chino"
+    path: "../.."
+}

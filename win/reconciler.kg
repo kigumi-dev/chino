@@ -1,0 +1,857 @@
+// WinUI 3 reconciler: turns the declarative Element tree into native widgets
+// through the kg_win_* C ABI in bindings.kg. The algorithm mirrors the Linux
+// backend (design doc §4): a single Window hosts a root StackPanel, live
+// widgets keep their node id between renders, and handlers live in an
+// append-only node table looked up by id from the C shim's event callbacks.
+
+import ui from github.com/kigumi-dev/chino
+import ffi from std/ffi
+
+// Event dispatch result copied out of the state borrow before calling user code.
+type Handler =
+    | NoHandler
+    | ClickHandler(fn() -> Void)
+    | TextHandler(fn(String) -> Void)
+    | BoolHandler(fn(Bool) -> Void)
+
+// The handler and native handle for one node id. Node ids are dense indices
+// into AppState.nodes and are never reused after a subtree is destroyed.
+type NodeRec = {
+    mut id Int
+    mut native *mut u8
+    mut on_click fn() -> Void
+    mut on_text fn(String) -> Void
+    mut on_bool fn(Bool) -> Void
+}
+
+// A mounted widget and its visible children. container is the StackPanel-like
+// handle child operations use: for Window it is the host root box, for Scrolled
+// the inner box, and for boxes/leaves it is native itself. owns_* say which
+// wrappers destroy_live must free; the host Window and its root box belong to
+// AppState instead.
+type Live = {
+    pub id Int
+    pub native *mut u8
+    pub container *mut u8
+    pub kids Array[Live]
+    pub owns_native Bool
+    pub owns_container Bool
+}
+
+type Host = {
+    window *mut u8
+    root_box *mut u8
+}
+
+type AppState = {
+    mut runtime ui.Runtime
+    mut view fn() -> ui.Element
+    mut prev ui.Element?
+    mut live Live?
+    mut nodes Array[NodeRec]
+    mut window *mut u8
+    mut root_box *mut u8
+    mut presented Bool
+}
+
+fn no_click() {
+}
+
+fn no_text(text: String) {
+    let _ = text
+}
+
+fn no_bool(flag: Bool) {
+    let _ = flag
+}
+
+fn no_schedule() {
+}
+
+fn empty_view() -> ui.Element {
+    ui.empty()
+}
+
+fn null_mut() -> *mut u8 {
+    unsafe { ffi.toMut(ffi.null[u8]()) }
+}
+
+fn is_null(p: *mut u8) -> Bool {
+    ffi.isNull(ffi.toConst(p))
+}
+
+fn new_state() -> AppState {
+    AppState {
+        runtime: ui.Runtime { markDirty: no_schedule },
+        view: empty_view,
+        prev: None,
+        live: None,
+        nodes: Array.empty[NodeRec](),
+        window: null_mut(),
+        root_box: null_mut(),
+        presented: false,
+    }
+}
+
+// UTF-8 helpers. A CString that fails (embedded NUL) becomes a null pointer;
+// the C++ shim treats null as the empty string.
+fn with_utf8(text: &String, f: fn(*const u8) -> Void) {
+    match ffi.CString.new(text) {
+        Ok(cs) -> f(cs.ptr()),
+        Err(_) -> f(ffi.null[u8]()),
+    }
+}
+
+fn with_utf8_ret[R](text: &String, f: fn(*const u8) -> R) -> R {
+    match ffi.CString.new(text) {
+        Ok(cs) -> f(cs.ptr()),
+        Err(_) -> f(ffi.null[u8]()),
+    }
+}
+
+fn space_px(space: &ui.Space) -> i32 {
+    match space {
+        ui.Space.NoSpace -> 0,
+        ui.Space.Small -> 6,
+        ui.Space.Medium -> 12,
+        ui.Space.Large -> 18,
+    }
+}
+
+fn style_code(style: &ui.ButtonStyle) -> i32 {
+    match style {
+        ui.ButtonStyle.Default -> 0,
+        ui.ButtonStyle.Suggested -> 1,
+        ui.ButtonStyle.Destructive -> 2,
+        ui.ButtonStyle.Flat -> 3,
+    }
+}
+
+fn alloc_id(nodes: &mut Array[NodeRec]) -> Int {
+    let id = nodes.len().toInt() || 0
+    nodes.push(NodeRec {
+        id: id,
+        native: null_mut(),
+        on_click: no_click,
+        on_text: no_text,
+        on_bool: no_bool,
+    })
+    id
+}
+
+fn update_rec(
+    nodes: &mut Array[NodeRec],
+    id: Int,
+    native: *mut u8,
+    on_click: escaping fn() -> Void,
+    on_text: escaping fn(String) -> Void,
+    on_bool: escaping fn(Bool) -> Void,
+) {
+    let idx = id.toUsize() || 0
+    let _ = nodes.withMut(idx, (rec: &mut NodeRec) => {
+        rec.native = native
+        rec.on_click = on_click
+        rec.on_text = on_text
+        rec.on_bool = on_bool
+    })
+}
+
+fn handler_for(state: &AppState, node: i64, kind: i32) -> Handler {
+    if node < 0 {
+        return NoHandler
+    }
+    let idx = match node.toUsize() {
+        Some(v) -> v,
+        None -> return NoHandler,
+    }
+    if idx >= state.nodes.len() {
+        return NoHandler
+    }
+    state.nodes.with(idx, (rec: &NodeRec) => match kind {
+        0 -> Handler.ClickHandler(rec.on_click)
+        1 -> Handler.TextHandler(rec.on_text)
+        2 -> Handler.BoolHandler(rec.on_bool)
+        _ -> Handler.NoHandler
+    }) || Handler.NoHandler
+}
+
+fn leaf_live(id: Int, native: *mut u8) -> Live {
+    Live {
+        id: id,
+        native: native,
+        container: native,
+        kids: Array.empty[Live](),
+        owns_native: true,
+        owns_container: false,
+    }
+}
+
+fn box_live(id: Int, native: *mut u8, kids: Array[Live]) -> Live {
+    Live {
+        id: id,
+        native: native,
+        container: native,
+        kids: kids,
+        owns_native: true,
+        owns_container: false,
+    }
+}
+
+fn scrolled_live(id: Int, native: *mut u8, container: *mut u8, kids: Array[Live]) -> Live {
+    Live {
+        id: id,
+        native: native,
+        container: container,
+        kids: kids,
+        owns_native: true,
+        owns_container: true,
+    }
+}
+
+fn window_live(id: Int, window: *mut u8, root_box: *mut u8, kids: Array[Live]) -> Live {
+    Live {
+        id: id,
+        native: window,
+        container: root_box,
+        kids: kids,
+        owns_native: false,
+        owns_container: false,
+    }
+}
+
+fn destroy_live(live: Live) {
+    let Live {
+        id: _,
+        native: native,
+        container: container,
+        kids: kids,
+        owns_native: owns_native,
+        owns_container: owns_container,
+    } = live
+    for kid in kids {
+        destroy_live(kid)
+    }
+    unsafe {
+        if owns_container {
+            kg_win_widget_free(container)
+        }
+        if owns_native {
+            kg_win_widget_free(native)
+        }
+    }
+}
+
+fn take_live(slots: &mut Array[Live?], idx: usize) -> Live? {
+    slots.withMut(idx, (slot: &mut Live?) => slot.take()) || None
+}
+
+fn ensure_window(st: &mut AppState) {
+    if is_null(st.window) {
+        let win = unsafe { kg_win_window_new() }
+        let root_box = unsafe { kg_win_box_new(1, 0) }
+        unsafe { kg_win_window_set_content(win, root_box) }
+        let title = "chino"
+        with_utf8(&title, (p: *const u8) => {
+            unsafe { kg_win_window_set_title(win, p) }
+        })
+        st.window = win
+        st.root_box = root_box
+    }
+}
+
+fn render_once(st: &mut AppState, ud: *mut u8) {
+    let new_el = (st.view)()
+    let old_el = st.prev.take()
+    let old_live = st.live.take()
+    unsafe { kg_win_sync_begin() }
+    ensure_window(st)
+    let host = Host { window: st.window, root_box: st.root_box }
+    let new_live = sync_root(&old_el, &new_el, old_live, host, &mut st.nodes, ud)
+    unsafe { kg_win_sync_end() }
+    st.prev = Some(new_el)
+    st.live = Some(new_live)
+    if !st.presented {
+        st.presented = true
+        unsafe { kg_win_window_present(host.window) }
+    }
+}
+
+fn same_kind(old_el: &ui.Element?, new_el: &ui.Element) -> Bool {
+    match old_el {
+        Some(o) -> ui.sameKind(o, new_el),
+        None -> false,
+    }
+}
+
+fn element_is_window(el: &ui.Element?) -> Bool {
+    match el {
+        Some(o) -> match &o.node {
+            ui.Node.Window(_, _) -> true,
+            _ -> false,
+        },
+        None -> false,
+    }
+}
+
+// The Window element is hosted directly in AppState's host window. A
+// non-Window root is mounted as the sole child of the host root box.
+fn sync_root(
+    old_el: &ui.Element?,
+    new_el: &ui.Element,
+    old_live: Live?,
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    let is_window = match &new_el.node {
+        ui.Node.Window(_, _) -> true,
+        _ -> false,
+    }
+    let same = same_kind(old_el, new_el)
+    if !same {
+        let old_is_window = element_is_window(old_el)
+        match &old_live {
+            Some(l) -> {
+                if old_is_window {
+                    for kid in &l.kids {
+                        unsafe { kg_win_box_remove(host.root_box, kid.native) }
+                    }
+                } else {
+                    unsafe { kg_win_box_remove(host.root_box, l.native) }
+                }
+            }
+            None -> {}
+        }
+    }
+    let live = sync_node(old_el, new_el, old_live, host, nodes, ud)
+    if !is_window {
+        unsafe { kg_win_box_reorder(host.root_box, live.native, 0) }
+    }
+    live
+}
+
+fn sync_node(
+    old_el: &ui.Element?,
+    new_el: &ui.Element,
+    old_live: Live?,
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    let reused = same_kind(old_el, new_el)
+    if reused {
+        match old_live {
+            Some(live) -> {
+                match old_el {
+                    Some(old) -> sync_reused(old, new_el, live, host, nodes, ud),
+                    None -> {
+                        destroy_live(live)
+                        sync_fresh(new_el, host, nodes, ud)
+                    }
+                }
+            }
+            None -> sync_fresh(new_el, host, nodes, ud),
+        }
+    } else {
+        match old_live {
+            Some(live) -> destroy_live(live),
+            None -> {}
+        }
+        sync_fresh(new_el, host, nodes, ud)
+    }
+}
+
+fn sync_fresh(
+    new_el: &ui.Element,
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    match &new_el.node {
+        ui.Node.Window(props, children) -> sync_window_fresh(props, children, host, nodes, ud),
+        ui.Node.Column(props, children) -> {
+            sync_box_fresh(children, 1, space_px(&props.spacing), host, nodes, ud)
+        }
+        ui.Node.Row(props, children) -> {
+            sync_box_fresh(children, 0, space_px(&props.spacing), host, nodes, ud)
+        }
+        ui.Node.Scrolled(props, children) -> {
+            sync_scrolled_fresh(props, children, host, nodes, ud)
+        }
+        ui.Node.List(props, children) -> {
+            sync_box_fresh(children, 1, space_px(&props.spacing), host, nodes, ud)
+        }
+        ui.Node.Label(props) -> sync_label_fresh(props, nodes),
+        ui.Node.Button(props) -> sync_button_fresh(props, nodes, ud),
+        ui.Node.TextField(props) -> sync_entry_fresh(props, nodes, ud),
+        ui.Node.Checkbox(props) -> sync_check_fresh(props, nodes, ud),
+        ui.Node.StatusPage(props) -> sync_status_fresh(props, nodes),
+        ui.Node.Progress(props) -> sync_progress_fresh(props, nodes),
+        ui.Node.Separator -> sync_separator_fresh(nodes),
+        ui.Node.Fragment(children) -> sync_box_fresh(children, 1, 0, host, nodes, ud),
+    }
+}
+
+fn sync_reused(
+    old_el: &ui.Element,
+    new_el: &ui.Element,
+    live: Live,
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    match &new_el.node {
+        ui.Node.Window(props, children) -> {
+            sync_window_reused(old_el, props, children, live, host, nodes, ud)
+        }
+        ui.Node.Column(props, children) -> {
+            sync_box_reused(old_el, children, live, 1, space_px(&props.spacing), host, nodes, ud)
+        }
+        ui.Node.Row(props, children) -> {
+            sync_box_reused(old_el, children, live, 0, space_px(&props.spacing), host, nodes, ud)
+        }
+        ui.Node.Scrolled(props, children) -> {
+            sync_scrolled_reused(old_el, props, children, live, host, nodes, ud)
+        }
+        ui.Node.List(props, children) -> {
+            sync_box_reused(old_el, children, live, 1, space_px(&props.spacing), host, nodes, ud)
+        }
+        ui.Node.Label(props) -> sync_label_reused(props, live, nodes),
+        ui.Node.Button(props) -> sync_button_reused(props, live, nodes),
+        ui.Node.TextField(props) -> sync_entry_reused(props, live, nodes),
+        ui.Node.Checkbox(props) -> sync_check_reused(props, live, nodes),
+        ui.Node.StatusPage(props) -> sync_status_reused(props, live, nodes),
+        ui.Node.Progress(props) -> sync_progress_reused(props, live, nodes),
+        ui.Node.Separator -> sync_separator_reused(live, nodes),
+        ui.Node.Fragment(children) -> {
+            sync_box_reused(old_el, children, live, 1, 0, host, nodes, ud)
+        }
+    }
+}
+
+fn sync_children(
+    container: *mut u8,
+    old_children: &Array[ui.Element],
+    new_children: &Array[ui.Element],
+    old_kids: Array[Live],
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Array[Live] {
+    let plan = ui.planChildren(old_children, new_children)
+    let mut slots = Array.empty[Live?]()
+    for kid in old_kids {
+        slots.push(Some(kid))
+    }
+
+    // Destroy removed old subtrees and detach them from the native container.
+    for ri in 0..plan.removed.len() {
+        let old_idx = plan.removed[ri].toUsize() || 0
+        match take_live(&mut slots, old_idx) {
+            Some(old_live) -> {
+                unsafe { kg_win_box_remove(container, old_live.native) }
+                destroy_live(old_live)
+            }
+            None -> {}
+        }
+    }
+
+    let mut new_kids = Array.empty[Live]()
+    for i in 0..new_children.len() {
+        let new_child = &new_children[i]
+        let pos: i32 = i.toI32() || 0
+        let mut reused_child = false
+        let new_live = match &plan.matches[i] {
+            ui.ChildMatch.Reuse(old_idx) -> {
+                let old_idx = old_idx.toUsize() || 0
+                match take_live(&mut slots, old_idx) {
+                    Some(old_live) -> {
+                        reused_child = true
+                        let old_child = &old_children[old_idx]
+                        sync_node_ref(old_child, new_child, old_live, host, nodes, ud)
+                    }
+                    None -> sync_fresh(new_child, host, nodes, ud),
+                }
+            }
+            ui.ChildMatch.Fresh -> sync_fresh(new_child, host, nodes, ud),
+        }
+        let native = new_live.native
+        new_kids.push(new_live)
+        unsafe {
+            if reused_child {
+                kg_win_box_reorder(container, native, pos)
+            } else {
+                kg_win_box_insert(container, native, pos)
+            }
+        }
+    }
+    new_kids
+}
+
+// Like sync_node but with a guaranteed old element reference.
+fn sync_node_ref(
+    old_el: &ui.Element,
+    new_el: &ui.Element,
+    old_live: Live,
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    if ui.sameKind(old_el, new_el) {
+        sync_reused(old_el, new_el, old_live, host, nodes, ud)
+    } else {
+        destroy_live(old_live)
+        sync_fresh(new_el, host, nodes, ud)
+    }
+}
+
+fn sync_window_fresh(
+    props: &ui.WindowProps,
+    children: &Array[ui.Element],
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    let id = alloc_id(nodes)
+    update_rec(nodes, id, host.window, no_click, no_text, no_bool)
+    with_utf8(&props.title, (p: *const u8) => {
+        unsafe { kg_win_window_set_title(host.window, p) }
+    })
+    let empty_children: Array[ui.Element] = Array.empty[ui.Element]()
+    let empty_live: Array[Live] = Array.empty[Live]()
+    let new_kids = sync_children(host.root_box, &empty_children, children, empty_live, host, nodes, ud)
+    window_live(id, host.window, host.root_box, new_kids)
+}
+
+fn sync_window_reused(
+    old_el: &ui.Element,
+    props: &ui.WindowProps,
+    children: &Array[ui.Element],
+    live: Live,
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    let Live {
+        id: id,
+        native: _,
+        container: _,
+        kids: old_kids,
+        owns_native: _,
+        owns_container: _,
+    } = live
+    with_utf8(&props.title, (p: *const u8) => {
+        unsafe { kg_win_window_set_title(host.window, p) }
+    })
+    let empty_children: Array[ui.Element] = Array.empty[ui.Element]()
+    let old_children: &Array[ui.Element] = match &old_el.node {
+        ui.Node.Window(_, c) -> c,
+        _ -> &empty_children,
+    }
+    let new_kids = sync_children(host.root_box, old_children, children, old_kids, host, nodes, ud)
+    update_rec(nodes, id, host.window, no_click, no_text, no_bool)
+    window_live(id, host.window, host.root_box, new_kids)
+}
+
+fn sync_box_fresh(
+    children: &Array[ui.Element],
+    vertical: i32,
+    spacing: i32,
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    let native = unsafe { kg_win_box_new(vertical, spacing) }
+    let id = alloc_id(nodes)
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    let empty_children: Array[ui.Element] = Array.empty[ui.Element]()
+    let empty_live: Array[Live] = Array.empty[Live]()
+    let new_kids = sync_children(native, &empty_children, children, empty_live, host, nodes, ud)
+    box_live(id, native, new_kids)
+}
+
+fn sync_box_reused(
+    old_el: &ui.Element,
+    children: &Array[ui.Element],
+    live: Live,
+    vertical: i32,
+    spacing: i32,
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    let Live {
+        id: id,
+        native: native,
+        container: _,
+        kids: old_kids,
+        owns_native: _,
+        owns_container: _,
+    } = live
+    unsafe {
+        kg_win_box_set_vertical(native, vertical)
+        kg_win_box_set_spacing(native, spacing)
+    }
+    let empty_children: Array[ui.Element] = Array.empty[ui.Element]()
+    let old_children: &Array[ui.Element] = match &old_el.node {
+        ui.Node.Column(_, c) -> c,
+        ui.Node.Row(_, c) -> c,
+        ui.Node.List(_, c) -> c,
+        ui.Node.Fragment(c) -> c,
+        _ -> &empty_children,
+    }
+    let new_kids = sync_children(native, old_children, children, old_kids, host, nodes, ud)
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    box_live(id, native, new_kids)
+}
+
+fn sync_scrolled_fresh(
+    props: &ui.ScrolledProps,
+    children: &Array[ui.Element],
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    let native = unsafe { kg_win_scrolled_new() }
+    let vertical: i32 = if props.vertical { 1 } else { 0 }
+    let container = unsafe { kg_win_box_new(vertical, 0) }
+    unsafe { kg_win_scrolled_set_child(native, container) }
+    let id = alloc_id(nodes)
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    let empty_children: Array[ui.Element] = Array.empty[ui.Element]()
+    let empty_live: Array[Live] = Array.empty[Live]()
+    let new_kids = sync_children(container, &empty_children, children, empty_live, host, nodes, ud)
+    scrolled_live(id, native, container, new_kids)
+}
+
+fn sync_scrolled_reused(
+    old_el: &ui.Element,
+    props: &ui.ScrolledProps,
+    children: &Array[ui.Element],
+    live: Live,
+    host: Host,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    let Live {
+        id: id,
+        native: native,
+        container: container,
+        kids: old_kids,
+        owns_native: _,
+        owns_container: _,
+    } = live
+    let vertical: i32 = if props.vertical { 1 } else { 0 }
+    unsafe { kg_win_box_set_vertical(container, vertical) }
+    let empty_children: Array[ui.Element] = Array.empty[ui.Element]()
+    let old_children: &Array[ui.Element] = match &old_el.node {
+        ui.Node.Scrolled(_, c) -> c,
+        _ -> &empty_children,
+    }
+    let new_kids = sync_children(container, old_children, children, old_kids, host, nodes, ud)
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    scrolled_live(id, native, container, new_kids)
+}
+
+fn sync_label_fresh(props: &ui.LabelProps, nodes: &mut Array[NodeRec]) -> Live {
+    let native = with_utf8_ret(&props.text, (p: *const u8) => {
+        unsafe { kg_win_label_new(p) }
+    })
+    let id = alloc_id(nodes)
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_label_reused(
+    props: &ui.LabelProps,
+    live: Live,
+    nodes: &mut Array[NodeRec],
+) -> Live {
+    let id = live.id
+    let native = live.native
+    with_utf8(&props.text, (p: *const u8) => {
+        unsafe { kg_win_label_set_text(native, p) }
+    })
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_button_fresh(
+    props: &ui.ButtonProps,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    let native = with_utf8_ret(&props.label, (p: *const u8) => {
+        unsafe { kg_win_button_new(p) }
+    })
+    let id = alloc_id(nodes)
+    let enabled: i32 = if props.enabled { 1 } else { 0 }
+    unsafe {
+        kg_win_button_set_style(native, style_code(&props.style))
+        kg_win_widget_set_enabled(native, enabled)
+        kg_win_button_on_click(native, ud, id)
+    }
+    update_rec(nodes, id, native, props.on_click, no_text, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_button_reused(
+    props: &ui.ButtonProps,
+    live: Live,
+    nodes: &mut Array[NodeRec],
+) -> Live {
+    let id = live.id
+    let native = live.native
+    with_utf8(&props.label, (p: *const u8) => {
+        unsafe { kg_win_button_set_label(native, p) }
+    })
+    let enabled: i32 = if props.enabled { 1 } else { 0 }
+    unsafe {
+        kg_win_button_set_style(native, style_code(&props.style))
+        kg_win_widget_set_enabled(native, enabled)
+    }
+    update_rec(nodes, id, native, props.on_click, no_text, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_entry_fresh(
+    props: &ui.TextFieldProps,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    let native = with_utf8_ret(&props.value, (vp: *const u8) => {
+        with_utf8_ret(&props.placeholder, (pp: *const u8) => {
+            unsafe { kg_win_entry_new(vp, pp) }
+        })
+    })
+    let id = alloc_id(nodes)
+    let enabled: i32 = if props.enabled { 1 } else { 0 }
+    unsafe {
+        kg_win_widget_set_enabled(native, enabled)
+        kg_win_entry_on_change(native, ud, id)
+    }
+    update_rec(nodes, id, native, no_click, props.on_change, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_entry_reused(
+    props: &ui.TextFieldProps,
+    live: Live,
+    nodes: &mut Array[NodeRec],
+) -> Live {
+    let id = live.id
+    let native = live.native
+    with_utf8(&props.value, (vp: *const u8) => {
+        unsafe { kg_win_entry_set_text(native, vp) }
+    })
+    with_utf8(&props.placeholder, (pp: *const u8) => {
+        unsafe { kg_win_entry_set_placeholder(native, pp) }
+    })
+    let enabled: i32 = if props.enabled { 1 } else { 0 }
+    unsafe { kg_win_widget_set_enabled(native, enabled) }
+    update_rec(nodes, id, native, no_click, props.on_change, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_check_fresh(
+    props: &ui.CheckboxProps,
+    nodes: &mut Array[NodeRec],
+    ud: *mut u8,
+) -> Live {
+    let active: i32 = if props.checked { 1 } else { 0 }
+    let native = with_utf8_ret(&props.label, (p: *const u8) => {
+        unsafe { kg_win_check_new(p, active) }
+    })
+    let id = alloc_id(nodes)
+    let enabled: i32 = if props.enabled { 1 } else { 0 }
+    unsafe {
+        kg_win_widget_set_enabled(native, enabled)
+        kg_win_check_on_toggle(native, ud, id)
+    }
+    update_rec(nodes, id, native, no_click, no_text, props.on_change)
+    leaf_live(id, native)
+}
+
+fn sync_check_reused(
+    props: &ui.CheckboxProps,
+    live: Live,
+    nodes: &mut Array[NodeRec],
+) -> Live {
+    let id = live.id
+    let native = live.native
+    with_utf8(&props.label, (p: *const u8) => {
+        unsafe { kg_win_check_set_label(native, p) }
+    })
+    let active: i32 = if props.checked { 1 } else { 0 }
+    let enabled: i32 = if props.enabled { 1 } else { 0 }
+    unsafe {
+        kg_win_check_set_active(native, active)
+        kg_win_widget_set_enabled(native, enabled)
+    }
+    update_rec(nodes, id, native, no_click, no_text, props.on_change)
+    leaf_live(id, native)
+}
+
+fn sync_status_fresh(props: &ui.StatusPageProps, nodes: &mut Array[NodeRec]) -> Live {
+    let native = unsafe { kg_win_status_new() }
+    with_utf8(&props.title, (p: *const u8) => {
+        unsafe { kg_win_status_set_title(native, p) }
+    })
+    with_utf8(&props.description, (p: *const u8) => {
+        unsafe { kg_win_status_set_description(native, p) }
+    })
+    let id = alloc_id(nodes)
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_status_reused(
+    props: &ui.StatusPageProps,
+    live: Live,
+    nodes: &mut Array[NodeRec],
+) -> Live {
+    let id = live.id
+    let native = live.native
+    with_utf8(&props.title, (p: *const u8) => {
+        unsafe { kg_win_status_set_title(native, p) }
+    })
+    with_utf8(&props.description, (p: *const u8) => {
+        unsafe { kg_win_status_set_description(native, p) }
+    })
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_progress_fresh(props: &ui.ProgressProps, nodes: &mut Array[NodeRec]) -> Live {
+    let native = unsafe { kg_win_progress_new() }
+    unsafe { kg_win_progress_set_fraction(native, props.fraction) }
+    let id = alloc_id(nodes)
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_progress_reused(
+    props: &ui.ProgressProps,
+    live: Live,
+    nodes: &mut Array[NodeRec],
+) -> Live {
+    let id = live.id
+    let native = live.native
+    unsafe { kg_win_progress_set_fraction(native, props.fraction) }
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_separator_fresh(nodes: &mut Array[NodeRec]) -> Live {
+    let native = unsafe { kg_win_separator_new() }
+    let id = alloc_id(nodes)
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_separator_reused(live: Live, nodes: &mut Array[NodeRec]) -> Live {
+    let id = live.id
+    let native = live.native
+    update_rec(nodes, id, native, no_click, no_text, no_bool)
+    leaf_live(id, native)
+}

@@ -1,0 +1,85 @@
+import alloc from std/alloc
+import ffi from std/ffi
+import ui from github.com/kigumi-dev/chino
+
+export(C) {
+    pub fn kg_chino_mac_activate(ud: *mut u8) -> i32 {
+        unsafe {
+            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+                st.activated = true
+            }))
+        }
+        renderFromC(ud)
+        0
+    }
+
+    pub fn kg_chino_mac_render(ud: *mut u8) -> i32 {
+        renderFromC(ud)
+        0
+    }
+
+    pub fn kg_chino_mac_event(ud: *mut u8, node: i64, kind: i32, iparam: i64, text: *const u8) {
+        let rec = unsafe {
+            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.with((st: &AppState) => getNodeRec(st, node)))
+        }
+        match kind {
+            0 -> (rec.on_click)()
+            1 -> {
+                let txt = unsafe {
+                    if ffi.isNull(text) {
+                        ""
+                    } else {
+                        ffi.stringLossy(text)
+                    }
+                }
+                (rec.on_text)(txt)
+            }
+            2 -> (rec.on_bool)(iparam != 0)
+            _ -> {}
+        }
+    }
+}
+
+fn renderFromC(ud: *mut u8) {
+    unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+            renderState(st, ud)
+        }))
+    }
+}
+
+pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    let state = createState()
+    let shared = alloc.Shared.new(state)
+    let pin = ffi.Pin.new(shared)
+    let ud = pin.ptr()
+
+    let rt = ui.Runtime {
+        markDirty: () => {
+            cSchedule(ud)
+        }
+    }
+    let viewFn = setup(rt)
+
+    unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+            st.view_fn = viewFn
+        }))
+    }
+
+    let _ = cRun(ud)
+
+    unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+            cSyncBegin()
+            destroyState(st)
+            cSyncEnd()
+        }))
+    }
+    cCleanup()
+    let _ = &pin
+}
+
+pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    runApp(setup)
+}

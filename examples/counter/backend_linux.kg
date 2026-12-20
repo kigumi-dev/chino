@@ -1,0 +1,5 @@
+import adw from github.com/kigumi-dev/chino/adw
+
+pub fn runCounter() -> Void! {
+    adw.run(setup)
+}

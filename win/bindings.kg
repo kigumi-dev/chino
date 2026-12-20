@@ -1,0 +1,60 @@
+// C ABI declared by win/native/win_shim.cpp. The names mirror design doc §6
+// with the kg_win_ prefix; handles are opaque *mut u8 pointers owned by the
+// C++ shim, and text is UTF-8 NUL-terminated for the duration of the call.
+
+extern(C) {
+    fn kg_win_run(ud: *mut u8) -> i32
+    fn kg_win_schedule(ud: *mut u8)
+    fn kg_win_sync_begin()
+    fn kg_win_sync_end()
+
+    fn kg_win_window_new() -> *mut u8
+    fn kg_win_window_set_title(win: *mut u8, utf8: *const u8)
+    fn kg_win_window_set_content(win: *mut u8, child: *mut u8)
+    fn kg_win_window_present(win: *mut u8)
+    fn kg_win_window_free(win: *mut u8)
+
+    fn kg_win_box_new(vertical: i32, spacing: i32) -> *mut u8
+    fn kg_win_box_set_spacing(box: *mut u8, spacing: i32)
+    fn kg_win_box_set_vertical(box: *mut u8, vertical: i32)
+    fn kg_win_box_append(box: *mut u8, child: *mut u8)
+    fn kg_win_box_insert(box: *mut u8, child: *mut u8, pos: i32)
+    fn kg_win_box_remove(box: *mut u8, child: *mut u8)
+    fn kg_win_box_reorder(box: *mut u8, child: *mut u8, pos: i32)
+
+    fn kg_win_scrolled_new() -> *mut u8
+    fn kg_win_scrolled_set_child(scroll: *mut u8, child: *mut u8)
+
+    fn kg_win_label_new(utf8: *const u8) -> *mut u8
+    fn kg_win_label_set_text(label: *mut u8, utf8: *const u8)
+
+    fn kg_win_button_new(utf8: *const u8) -> *mut u8
+    fn kg_win_button_set_label(btn: *mut u8, utf8: *const u8)
+    fn kg_win_button_set_style(btn: *mut u8, style: i32)
+    fn kg_win_button_on_click(btn: *mut u8, ud: *mut u8, node: i64)
+
+    fn kg_win_entry_new(utf8: *const u8, placeholder: *const u8) -> *mut u8
+    fn kg_win_entry_set_text(entry: *mut u8, utf8: *const u8)
+    fn kg_win_entry_text(entry: *mut u8) -> *const u8
+    fn kg_win_entry_set_placeholder(entry: *mut u8, utf8: *const u8)
+    fn kg_win_entry_on_change(entry: *mut u8, ud: *mut u8, node: i64)
+
+    fn kg_win_check_new(utf8: *const u8, active: i32) -> *mut u8
+    fn kg_win_check_set_active(check: *mut u8, active: i32)
+    fn kg_win_check_active(check: *mut u8) -> i32
+    fn kg_win_check_set_label(check: *mut u8, utf8: *const u8)
+    fn kg_win_check_on_toggle(check: *mut u8, ud: *mut u8, node: i64)
+
+    fn kg_win_status_new() -> *mut u8
+    fn kg_win_status_set_title(page: *mut u8, utf8: *const u8)
+    fn kg_win_status_set_description(page: *mut u8, utf8: *const u8)
+
+    fn kg_win_progress_new() -> *mut u8
+    fn kg_win_progress_set_fraction(bar: *mut u8, fraction: f64)
+
+    fn kg_win_separator_new() -> *mut u8
+
+    fn kg_win_widget_set_visible(w: *mut u8, visible: i32)
+    fn kg_win_widget_set_enabled(w: *mut u8, enabled: i32)
+    fn kg_win_widget_free(w: *mut u8)
+}

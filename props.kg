@@ -1,0 +1,115 @@
+pub type Key = KeyInt(Int) | KeyStr(String)
+
+pub type Space = NoSpace | Small | Medium | Large
+
+pub type ButtonStyle = Default | Suggested | Destructive | Flat
+
+fn nop() {
+}
+
+fn nopText(text: String) {
+    let _ = text
+}
+
+fn nopBool(v: Bool) {
+    let _ = v
+}
+
+pub type WindowProps = { pub title String }
+
+pub fn WindowProps.default() -> WindowProps {
+    WindowProps { title: "chino" }
+}
+
+pub type BoxProps = { pub spacing Space }
+
+pub fn BoxProps.default() -> BoxProps {
+    BoxProps { spacing: Space.Medium }
+}
+
+pub type ScrolledProps = { pub vertical Bool }
+
+pub fn ScrolledProps.default() -> ScrolledProps {
+    ScrolledProps { vertical: true }
+}
+
+pub type ListProps = { pub spacing Space }
+
+pub fn ListProps.default() -> ListProps {
+    ListProps { spacing: Space.Small }
+}
+
+pub type LabelProps = { pub text String }
+
+pub fn LabelProps.default() -> LabelProps {
+    LabelProps { text: "" }
+}
+
+pub type ButtonProps = {
+    pub label String
+    pub on_click fn() -> Void
+    pub style ButtonStyle
+    pub enabled Bool
+}
+
+pub fn ButtonProps.default() -> ButtonProps {
+    ButtonProps {
+        label: ""
+        on_click: nop
+        style: ButtonStyle.Default
+        enabled: true
+    }
+}
+
+pub type TextFieldProps = {
+    pub value String
+    pub placeholder String
+    pub on_change fn(String) -> Void
+    pub enabled Bool
+}
+
+pub fn TextFieldProps.default() -> TextFieldProps {
+    TextFieldProps {
+        value: ""
+        placeholder: ""
+        on_change: nopText
+        enabled: true
+    }
+}
+
+pub type CheckboxProps = {
+    pub label String
+    pub checked Bool
+    pub on_change fn(Bool) -> Void
+    pub enabled Bool
+}
+
+pub fn CheckboxProps.default() -> CheckboxProps {
+    CheckboxProps {
+        label: ""
+        checked: false
+        on_change: nopBool
+        enabled: true
+    }
+}
+
+pub type StatusPageProps = { pub title String, pub description String }
+
+pub fn StatusPageProps.default() -> StatusPageProps {
+    StatusPageProps {
+        title: ""
+        description: ""
+    }
+}
+
+pub type ProgressProps = { pub fraction f64 }
+
+pub fn ProgressProps.default() -> ProgressProps {
+    ProgressProps { fraction: 0.0 }
+}
+
+pub type SeparatorProps = {}
+
+pub fn SeparatorProps.default() -> SeparatorProps {
+    SeparatorProps {}
+}

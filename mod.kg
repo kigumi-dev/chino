@@ -1,0 +1,15 @@
+Module {
+    name: "github.com/kigumi-dev/chino"
+}
+
+Toolchain {
+    kigumi: Kigumi {
+        version: ">=0.1"
+    }
+}
+
+Source {
+    c: "gtk/native"
+    package: "gtk"
+    when: "linux"
+}

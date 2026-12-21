@@ -1,0 +1,29 @@
+import alloc from std/alloc
+
+/// UI-thread cell with interior mutability; Copy handle, created from a Runtime.
+pub type Signal[T] = {
+    rt Runtime
+    cell alloc.Local[T]
+}
+
+pub fn Runtime.signal[T](self, initial: T) -> Signal[T] {
+    Signal { rt: self, cell: alloc.Local.new(initial) }
+}
+
+pub fn Signal[T].with[R](self, f: fn(&T) -> R) -> R {
+    self.cell.with(f)
+}
+
+pub fn Signal[T: Copy].get(self) -> T {
+    self.cell.get()
+}
+
+pub fn Signal[T].set(self, value: T) {
+    let old = self.cell.replace(value)
+    self.rt.invalidate()
+}
+
+pub fn Signal[T].update(self, f: fn(&mut T) -> Void) {
+    self.cell.withMut(f)
+    self.rt.invalidate()
+}

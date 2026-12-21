@@ -1,0 +1,82 @@
+import test from std/test
+import sync from std/sync
+
+type SignalRow = { pub name String }
+
+fn countingRuntime(count: sync.Mutex[sync.Mutex[Int]]) -> Runtime {
+    Runtime {
+        markDirty: () => {
+            count.withLock((outer: &mut sync.Mutex[Int]) => outer.withLock((n: &mut Int) => { *n = *n + 1 }))
+        }
+    }
+}
+
+fn countOf(count: &sync.Mutex[sync.Mutex[Int]]) -> Int {
+    count.withLock((outer: &mut sync.Mutex[Int]) => outer.withLock((n: &mut Int) => *n))
+}
+
+test "signal int get/set/update invalidate counts" {
+    let count: sync.Mutex[sync.Mutex[Int]] = sync.Mutex.new(sync.Mutex.new(0))
+    let rt = countingRuntime(count)
+    let sig = rt.signal(10)
+    test.expectEq(sig.get(), 10)?
+    test.expectEq(countOf(&count), 0)?
+    sig.set(20)
+    test.expectEq(sig.get(), 20)?
+    test.expectEq(countOf(&count), 1)?
+    sig.update((v: &mut Int) => { *v = *v + 5 })
+    test.expectEq(sig.get(), 25)?
+    test.expectEq(countOf(&count), 2)?
+}
+
+test "signal handles are Copy and callable from plain fn closure" {
+    let count: sync.Mutex[sync.Mutex[Int]] = sync.Mutex.new(sync.Mutex.new(0))
+    let rt = countingRuntime(count)
+    let sig = rt.signal(0)
+    let bump = () => {
+        sig.update((v: &mut Int) => { *v = *v + 1 })
+    }
+    (bump)()
+    (bump)()
+    test.expectEq(sig.get(), 2)?
+    test.expectEq(countOf(&count), 2)?
+}
+
+test "signal string set/update moves value" {
+    let count: sync.Mutex[sync.Mutex[Int]] = sync.Mutex.new(sync.Mutex.new(0))
+    let rt = countingRuntime(count)
+    let sig = rt.signal("initial".clone())
+    test.expectEq(sig.with((s: &String) => s.len()), 7)?
+    test.expectEq(countOf(&count), 0)?
+
+    let moved = "hello".clone()
+    sig.set(moved)
+    test.expectEq(sig.with((s: &String) => s.len()), 5)?
+    test.expectEq(countOf(&count), 1)?
+
+    sig.update((s: &mut String) => { *s = "next".clone() })
+    let got = sig.with((s: &String) => s.clone())
+    test.expectEq(got, "next")?
+    test.expectEq(countOf(&count), 2)?
+}
+
+test "signal array of records set/update moves value" {
+    let count: sync.Mutex[sync.Mutex[Int]] = sync.Mutex.new(sync.Mutex.new(0))
+    let rt = countingRuntime(count)
+    let sig = rt.signal(Array.empty[SignalRow]())
+    test.expectEq(sig.with((xs: &Array[SignalRow]) => xs.len()), 0)?
+
+    let mut items = Array.empty[SignalRow]()
+    items.push(SignalRow { name: "a".clone() })
+    sig.set(items)
+    test.expectEq(sig.with((xs: &Array[SignalRow]) => xs.len()), 1)?
+    let first = sig.with((xs: &Array[SignalRow]) => xs[0].name.clone())
+    test.expectEq(first, "a")?
+    test.expectEq(countOf(&count), 1)?
+
+    sig.update((xs: &mut Array[SignalRow]) => { xs.push(SignalRow { name: "b".clone() }) })
+    test.expectEq(sig.with((xs: &Array[SignalRow]) => xs.len()), 2)?
+    let second = sig.with((xs: &Array[SignalRow]) => xs[1].name.clone())
+    test.expectEq(second, "b")?
+    test.expectEq(countOf(&count), 2)?
+}

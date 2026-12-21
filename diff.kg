@@ -1,0 +1,93 @@
+pub type ChildMatch = Reuse(old: Int) | Fresh
+
+pub type ChildPlan = {
+    pub matches Array[ChildMatch]
+    pub removed Array[Int]
+}
+
+fn nodeTag(node: &Node) -> Int {
+    match node {
+        Window(_, _) -> 0
+        Column(_, _) -> 1
+        Row(_, _) -> 2
+        Scrolled(_, _) -> 3
+        List(_, _) -> 4
+        Label(_) -> 5
+        Button(_) -> 6
+        TextField(_) -> 7
+        Checkbox(_) -> 8
+        StatusPage(_) -> 9
+        Progress(_) -> 10
+        Separator -> 11
+        Fragment(_) -> 12
+    }
+}
+
+pub fn sameKind(a: &Element, b: &Element) -> Bool {
+    nodeTag(&a.node) == nodeTag(&b.node)
+}
+
+fn keyEq(a: &Key, b: &Key) -> Bool {
+    match a {
+        KeyInt(ai) -> match b {
+            KeyInt(bi) -> ai == bi
+            KeyStr(_) -> false
+        }
+        KeyStr(as) -> match b {
+            KeyStr(bs) -> as == bs
+            KeyInt(_) -> false
+        }
+    }
+}
+
+pub fn planChildren(old: &Array[Element], new: &Array[Element]) -> ChildPlan {
+    let mut used = Array.empty[Bool]()
+    for _ in 0..old.len() {
+        used.push(false)
+    }
+
+    let mut matches = Array.empty[ChildMatch]()
+    for i in 0..new.len() {
+        let mut matched: Int = -1
+        match &new[i].key {
+            Some(k) -> {
+                for j in 0..old.len() {
+                    if !used[j] && sameKind(&old[j], &new[i]) {
+                        match &old[j].key {
+                            Some(ok) -> {
+                                if keyEq(ok, k) {
+                                    matched = j.toInt().expect("index")
+                                    break
+                                }
+                            }
+                            None -> {}
+                        }
+                    }
+                }
+            }
+            None -> {
+                if i < old.len() && !used[i] && sameKind(&old[i], &new[i]) {
+                    match &old[i].key {
+                        None -> { matched = i.toInt().expect("index") }
+                        Some(_) -> {}
+                    }
+                }
+            }
+        }
+        if matched >= 0 {
+            used[matched.toUsize().expect("index")] = true
+            matches.push(ChildMatch.Reuse(matched))
+        } else {
+            matches.push(ChildMatch.Fresh)
+        }
+    }
+
+    let mut removed = Array.empty[Int]()
+    for j in 0..old.len() {
+        if !used[j] {
+            removed.push(j.toInt().expect("index"))
+        }
+    }
+
+    ChildPlan { matches: matches, removed: removed }
+}

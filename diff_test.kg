@@ -1,0 +1,137 @@
+import test from std/test
+
+fn lab(t: String) -> Element {
+    label(LabelProps { text: t })
+}
+
+fn btn(t: String) -> Element {
+    button(ButtonProps { ..ButtonProps.default(), label: t })
+}
+
+fn keyedLab(k: Int, t: String) -> Element {
+    keyed(Key.KeyInt(k), lab(t))
+}
+
+fn expectReuse(m: &ChildMatch, old: Int) -> Void! {
+    match m {
+        Reuse(o) -> { test.expectEq(o, old)? }
+        Fresh -> { fail test.failure("expected Reuse(${old}), got Fresh") }
+    }
+}
+
+fn expectFresh(m: &ChildMatch) -> Void! {
+    match m {
+        Fresh -> {}
+        Reuse(o) -> { fail test.failure("expected Fresh, got Reuse(${o})") }
+    }
+}
+
+test "sameKind compares node variant only" {
+    test.expectEq(sameKind(&lab("a"), &lab("b")), true)?
+    test.expectEq(sameKind(&lab("a"), &btn("a")), false)?
+    test.expectEq(sameKind(&keyedLab(1, "a"), &lab("a")), true)?
+    test.expectEq(sameKind(&keyed(Key.KeyInt(1), lab("a")), &keyed(Key.KeyStr("x".clone()), lab("b"))), true)?
+    test.expectEq(sameKind(&column(BoxProps.default(), lab("a")), &row(BoxProps.default(), lab("a"))), false)?
+}
+
+test "same order unkeyed reuses by index" {
+    let old = Array.of(lab("a"), lab("b"))
+    let new = Array.of(lab("c"), lab("d"))
+    let plan = planChildren(&old, &new)
+    test.expectEq(plan.matches.len(), 2)?
+    expectReuse(&plan.matches[0], 0)?
+    expectReuse(&plan.matches[1], 1)?
+    test.expectEq(plan.removed.len(), 0)?
+}
+
+test "keyed reorder reuses matching keys" {
+    let old = Array.of(keyedLab(1, "a"), keyedLab(2, "b"))
+    let new = Array.of(keyedLab(2, "x"), keyedLab(1, "y"))
+    let plan = planChildren(&old, &new)
+    expectReuse(&plan.matches[0], 1)?
+    expectReuse(&plan.matches[1], 0)?
+    test.expectEq(plan.removed.len(), 0)?
+}
+
+test "keyed insert and remove" {
+    let old = Array.of(keyedLab(1, "a"), keyedLab(2, "b"), keyedLab(3, "c"))
+    let new = Array.of(keyedLab(1, "a"), keyedLab(4, "d"), keyedLab(3, "c"))
+    let plan = planChildren(&old, &new)
+    expectReuse(&plan.matches[0], 0)?
+    expectFresh(&plan.matches[1])?
+    expectReuse(&plan.matches[2], 2)?
+    test.expectEqRef(&plan.removed, &Array.of(1))?
+
+    let old2 = Array.of(keyedLab(1, "a"), keyedLab(3, "c"))
+    let new2 = Array.of(keyedLab(1, "a"), keyedLab(3, "c"), keyedLab(5, "e"))
+    let plan2 = planChildren(&old2, &new2)
+    expectReuse(&plan2.matches[0], 0)?
+    expectReuse(&plan2.matches[1], 1)?
+    expectFresh(&plan2.matches[2])?
+    test.expectEq(plan2.removed.len(), 0)?
+}
+
+test "unkeyed insert appends beyond old as Fresh" {
+    let old = Array.of(lab("a"), lab("b"))
+    let new = Array.of(lab("a"), lab("b"), lab("c"))
+    let plan = planChildren(&old, &new)
+    expectReuse(&plan.matches[0], 0)?
+    expectReuse(&plan.matches[1], 1)?
+    expectFresh(&plan.matches[2])?
+    test.expectEq(plan.removed.len(), 0)?
+}
+
+test "kind change produces Fresh and removes old" {
+    let old = Array.of(lab("a"))
+    let new = Array.of(btn("a"))
+    let plan = planChildren(&old, &new)
+    expectFresh(&plan.matches[0])?
+    test.expectEqRef(&plan.removed, &Array.of(0))?
+
+    let oldKeyed = Array.of(keyedLab(7, "a"))
+    let newKeyed = Array.of(keyed(Key.KeyInt(7), btn("a")))
+    let plan2 = planChildren(&oldKeyed, &newKeyed)
+    expectFresh(&plan2.matches[0])?
+    test.expectEqRef(&plan2.removed, &Array.of(0))?
+}
+
+test "duplicate keys consume each old at most once" {
+    let old = Array.of(keyedLab(1, "a"), keyedLab(1, "b"))
+    let new = Array.of(keyedLab(1, "x"), keyedLab(1, "y"), keyedLab(1, "z"))
+    let plan = planChildren(&old, &new)
+    expectReuse(&plan.matches[0], 0)?
+    expectReuse(&plan.matches[1], 1)?
+    expectFresh(&plan.matches[2])?
+    test.expectEq(plan.removed.len(), 0)?
+}
+
+test "keyed new child does not reuse unkeyed old" {
+    let old = Array.of(lab("a"))
+    let new = Array.of(keyedLab(1, "a"))
+    let plan = planChildren(&old, &new)
+    expectFresh(&plan.matches[0])?
+    test.expectEqRef(&plan.removed, &Array.of(0))?
+}
+
+test "unkeyed new child does not reuse keyed old at same index" {
+    let old = Array.of(keyedLab(1, "a"))
+    let new = Array.of(lab("a"))
+    let plan = planChildren(&old, &new)
+    expectFresh(&plan.matches[0])?
+    test.expectEqRef(&plan.removed, &Array.of(0))?
+}
+
+test "shorter new array removes trailing old" {
+    let old = Array.of(lab("a"), lab("b"), lab("c"))
+    let new = Array.of(lab("a"))
+    let plan = planChildren(&old, &new)
+    expectReuse(&plan.matches[0], 0)?
+    test.expectEqRef(&plan.removed, &Array.of(1, 2))?
+}
+
+test "key structural equality" {
+    test.expectEq(Key.KeyInt(1) == Key.KeyInt(1), true)?
+    test.expectEq(Key.KeyInt(1) == Key.KeyInt(2), false)?
+    test.expectEq(Key.KeyStr("a".clone()) == Key.KeyStr("a".clone()), true)?
+    test.expectEq(Key.KeyStr("a".clone()) == Key.KeyInt(1), false)?
+}

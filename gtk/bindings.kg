@@ -2,8 +2,10 @@ import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
 
 extern(C) {
-    fn kg_gtk_run(ud: *mut u8) -> i32
+    fn kg_gtk_run(ud: *mut u8, application_id: *const u8, width: i32, height: i32) -> i32
     fn kg_gtk_schedule(ud: *mut u8)
+    fn kg_gtk_prepare(ud: *mut u8)
+    fn kg_gtk_current_state() -> *mut u8
     fn kg_gtk_sync_begin()
     fn kg_gtk_sync_end()
 
@@ -86,12 +88,23 @@ fn buttonStyleCode(style: ui.ButtonStyle) -> i32 {
 /* Thin safe wrappers around the C shim                                       */
 /* ------------------------------------------------------------------------- */
 
-fn cRun(ud: *mut u8) -> i32 {
-    unsafe { kg_gtk_run(ud) }
+fn cRun(ud: *mut u8, applicationId: &String, width: i32, height: i32) -> i32 {
+    applicationId.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe { kg_gtk_run(ud, p, width, height) }
+    })
 }
 
 fn cSchedule(ud: *mut u8) {
     unsafe { kg_gtk_schedule(ud) }
+}
+
+fn cPrepare(ud: *mut u8) {
+    unsafe { kg_gtk_prepare(ud) }
+}
+
+fn cCurrentState() -> *mut u8 {
+    unsafe { kg_gtk_current_state() }
 }
 
 fn cSyncBegin() {

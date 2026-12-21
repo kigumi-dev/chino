@@ -30,6 +30,7 @@ pub type NodeRec = {
 
 pub type AppState = {
     pub mut view_fn fn() -> ui.Element
+    pub mut can_close fn() -> Bool
     pub mut prev ui.Element?
     pub mut live Live?
     pub mut nodes Array[NodeRec]
@@ -40,9 +41,14 @@ fn emptyView() -> ui.Element {
     ui.empty()
 }
 
+fn allowClose() -> Bool {
+    true
+}
+
 pub fn createState() -> AppState {
     AppState {
         view_fn: emptyView
+        can_close: allowClose
         prev: None
         live: None
         nodes: Array.empty[NodeRec]()

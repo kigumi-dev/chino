@@ -7,6 +7,7 @@
 /* Kigumi-exported entry points for the plain GTK4 backend. */
 extern int32_t kg_chino_gtk_activate(void *ud);
 extern int32_t kg_chino_gtk_render(void *ud);
+extern int32_t kg_chino_gtk_can_close(void *ud);
 extern void kg_chino_gtk_event(void *ud, int64_t node, int32_t kind, int64_t iparam, const char *text);
 
 typedef struct {
@@ -16,8 +17,11 @@ typedef struct {
 
 static GApplication *g_app = NULL;
 static void *g_ud = NULL;
+static void *g_prepared_ud = NULL;
 static int g_sync_depth = 0;
 static bool g_render_pending = false;
+static int g_window_width = 800;
+static int g_window_height = 600;
 
 static inline bool syncing(void) {
     return g_sync_depth > 0;
@@ -45,6 +49,14 @@ void kg_gtk_schedule(void *ud) {
     g_idle_add_once(idle_render, ud);
 }
 
+void kg_gtk_prepare(void *ud) {
+    g_prepared_ud = ud;
+}
+
+void *kg_gtk_current_state(void) {
+    return g_prepared_ud ? g_prepared_ud : g_ud;
+}
+
 void kg_gtk_sync_begin(void) {
     g_sync_depth++;
 }
@@ -55,8 +67,11 @@ void kg_gtk_sync_end(void) {
     }
 }
 
-int32_t kg_gtk_run(void *ud) {
-    GtkApplication *app = gtk_application_new("dev.kigumi.chino", G_APPLICATION_DEFAULT_FLAGS);
+int32_t kg_gtk_run(void *ud, const char *application_id, int32_t width, int32_t height) {
+    if (g_app || !application_id || !g_application_id_is_valid(application_id)) {
+        return 2;
+    }
+    GtkApplication *app = gtk_application_new(application_id, G_APPLICATION_NON_UNIQUE);
     if (!app) {
         return 1;
     }
@@ -64,9 +79,11 @@ int32_t kg_gtk_run(void *ud) {
     g_ud = ud;
     g_sync_depth = 0;
     g_render_pending = false;
+    g_window_width = width;
+    g_window_height = height;
     g_signal_connect(app, "activate", G_CALLBACK(app_activate), ud);
 
-    char arg0[] = "chino";
+    char arg0[] = "emiya-gui";
     char *argv[] = {arg0, NULL};
     int status = g_application_run(G_APPLICATION(app), 1, argv);
 
@@ -81,11 +98,9 @@ int32_t kg_gtk_run(void *ud) {
 /* ------------------------------------------------------------------------- */
 
 static gboolean window_close_request(GtkWindow *win, gpointer user_data) {
-    (void)win;
     (void)user_data;
-    /* Stop the default destroy handler; Kigumi tears the tree down after the
-     * main loop returns so widget refcounts stay well defined. */
-    if (g_app) {
+    if (g_app && kg_chino_gtk_can_close(g_ud)) {
+        gtk_window_set_focus(win, NULL);
         g_application_quit(g_app);
     }
     return TRUE;
@@ -99,6 +114,7 @@ void *kg_gtk_window_new(void) {
     if (!win) {
         return NULL;
     }
+    gtk_window_set_default_size(GTK_WINDOW(win), g_window_width, g_window_height);
     g_object_ref_sink(win);
     g_signal_connect(win, "close-request", G_CALLBACK(window_close_request), NULL);
     return win;

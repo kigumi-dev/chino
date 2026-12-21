@@ -21,6 +21,7 @@ fn nodeTag(node: &Node) -> Int {
         Separator -> 11
         Fragment(_) -> 12
         Split(_, _) -> 13
+        TextArea(_) -> 14
     }
 }
 

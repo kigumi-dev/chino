@@ -83,6 +83,22 @@ pub fn TextFieldProps.default() -> TextFieldProps {
     }
 }
 
+pub type TextAreaProps = {
+    pub value String
+    pub on_change fn(String) -> Void
+    pub editable Bool
+    pub monospace Bool
+}
+
+pub fn TextAreaProps.default() -> TextAreaProps {
+    TextAreaProps {
+        value: ""
+        on_change: nopText
+        editable: true
+        monospace: false
+    }
+}
+
 pub type CheckboxProps = {
     pub label String
     pub checked Bool

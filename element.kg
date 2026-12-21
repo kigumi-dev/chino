@@ -8,6 +8,7 @@ pub type Node =
     | Label(LabelProps)
     | Button(ButtonProps)
     | TextField(TextFieldProps)
+    | TextArea(TextAreaProps)
     | Checkbox(CheckboxProps)
     | StatusPage(StatusPageProps)
     | Progress(ProgressProps)
@@ -53,6 +54,10 @@ pub fn button(props: ButtonProps) -> Element {
 
 pub fn textField(props: TextFieldProps) -> Element {
     Element { key: None, node: Node.TextField(props) }
+}
+
+pub fn textArea(props: TextAreaProps) -> Element {
+    Element { key: None, node: Node.TextArea(props) }
 }
 
 pub fn checkbox(props: CheckboxProps) -> Element {

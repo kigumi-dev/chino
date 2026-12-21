@@ -1,0 +1,28 @@
+import test from std/test
+import {Mutex} from std/sync
+
+test "removed node handlers stay inert after replacement" {
+    let mut state = createState()
+    let calls = Mutex.new(0)
+    let previous = allocNode(&mut state.nodes, nullMut())
+    setHandlers(&mut state.nodes, previous, () => calls.withLock((n: &mut Int) => { *n += 100 }), nopText, nopBool)
+    state.nodes.entries.remove(&previous)
+    let replacement = allocNode(&mut state.nodes, nullMut())
+    setHandlers(&mut state.nodes, replacement, () => calls.withLock((n: &mut Int) => { *n += 1 }), nopText, nopBool)
+    test.expectEq(replacement > previous, true)?
+    (getNodeRec(&state, previous).on_click)()
+    test.expectEq(calls.withLock((n: &mut Int) => *n), 0)?
+    (getNodeRec(&state, replacement).on_click)()
+    test.expectEq(calls.withLock((n: &mut Int) => *n), 1)?
+}
+
+test "node churn retains only live handler records" {
+    let mut state = createState()
+    for _ in 0..10000 {
+        let id = allocNode(&mut state.nodes, nullMut())
+        test.expectEq(state.nodes.entries.len(), 1)?
+        state.nodes.entries.remove(&id)
+        test.expectEq(state.nodes.entries.len(), 0)?
+    }
+    test.expectEq(state.nodes.next_id, 10000)?
+}

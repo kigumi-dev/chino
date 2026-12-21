@@ -4,7 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Kigumi-exported entry points for the plain GTK4 backend. */
 extern int32_t kg_chino_gtk_activate(void *ud);
 extern int32_t kg_chino_gtk_render(void *ud);
 extern int32_t kg_chino_gtk_can_close(void *ud);
@@ -19,7 +18,8 @@ static GApplication *g_app = NULL;
 static void *g_ud = NULL;
 static void *g_prepared_ud = NULL;
 static int g_sync_depth = 0;
-static bool g_render_pending = false;
+static guint g_render_source = 0;
+static GMutex g_schedule_lock;
 static int g_window_width = 800;
 static int g_window_height = 600;
 
@@ -27,26 +27,29 @@ static inline bool syncing(void) {
     return g_sync_depth > 0;
 }
 
-/* ------------------------------------------------------------------------- */
-/* Application loop and scheduling                                            */
-/* ------------------------------------------------------------------------- */
 
 static void app_activate(GApplication *app, gpointer user_data) {
     (void)app;
     kg_chino_gtk_activate(user_data);
 }
 
-static void idle_render(gpointer data) {
-    g_render_pending = false;
-    kg_chino_gtk_render(data);
+static gboolean idle_render(gpointer data) {
+    g_mutex_lock(&g_schedule_lock);
+    g_render_source = 0;
+    bool active = data == g_ud;
+    g_mutex_unlock(&g_schedule_lock);
+    if (active) {
+        kg_chino_gtk_render(data);
+    }
+    return G_SOURCE_REMOVE;
 }
 
 void kg_gtk_schedule(void *ud) {
-    if (g_render_pending) {
-        return;
+    g_mutex_lock(&g_schedule_lock);
+    if (ud && ud == g_ud && !g_render_source) {
+        g_render_source = g_idle_add(idle_render, ud);
     }
-    g_render_pending = true;
-    g_idle_add_once(idle_render, ud);
+    g_mutex_unlock(&g_schedule_lock);
 }
 
 void kg_gtk_prepare(void *ud) {
@@ -76,26 +79,30 @@ int32_t kg_gtk_run(void *ud, const char *application_id, int32_t width, int32_t 
         return 1;
     }
     g_app = G_APPLICATION(app);
-    g_ud = ud;
     g_sync_depth = 0;
-    g_render_pending = false;
     g_window_width = width;
     g_window_height = height;
+    g_mutex_lock(&g_schedule_lock);
+    g_ud = ud;
+    g_render_source = 0;
+    g_mutex_unlock(&g_schedule_lock);
     g_signal_connect(app, "activate", G_CALLBACK(app_activate), ud);
 
     char arg0[] = "emiya-gui";
     char *argv[] = {arg0, NULL};
     int status = g_application_run(G_APPLICATION(app), 1, argv);
 
-    g_app = NULL;
+    g_mutex_lock(&g_schedule_lock);
     g_ud = NULL;
+    if (g_render_source) {
+        g_source_remove(g_render_source);
+        g_render_source = 0;
+    }
+    g_mutex_unlock(&g_schedule_lock);
+    g_app = NULL;
     g_object_unref(app);
     return (int32_t)status;
 }
-
-/* ------------------------------------------------------------------------- */
-/* Window                                                                     */
-/* ------------------------------------------------------------------------- */
 
 static gboolean window_close_request(GtkWindow *win, gpointer user_data) {
     (void)user_data;
@@ -149,9 +156,6 @@ void kg_gtk_window_free(void *win) {
     g_object_unref(win);
 }
 
-/* ------------------------------------------------------------------------- */
-/* Box (also used as Column / Row / List / Fragment / container)             */
-/* ------------------------------------------------------------------------- */
 
 static GtkWidget *box_child_at(GtkWidget *box, int32_t pos) {
     GtkWidget *child = gtk_widget_get_first_child(box);
@@ -216,6 +220,13 @@ void kg_gtk_box_remove(void *box, void *child) {
     }
     GtkWidget *b = GTK_WIDGET(box);
     GtkWidget *c = GTK_WIDGET(child);
+    GtkRoot *root = gtk_widget_get_root(c);
+    if (root) {
+        GtkWidget *focus = gtk_root_get_focus(root);
+        if (focus && (focus == c || gtk_widget_is_ancestor(focus, c))) {
+            gtk_root_set_focus(root, NULL);
+        }
+    }
     if (GTK_IS_PANED(b)) {
         GtkPaned *pane = GTK_PANED(b);
         if (gtk_paned_get_start_child(pane) == c) {
@@ -251,7 +262,6 @@ void kg_gtk_box_reorder(void *box, void *child, int32_t pos) {
     }
 }
 
-/* Extension beyond the minimum contract: apply BoxProps/ListProps spacing. */
 void kg_gtk_box_set_spacing(void *box, int32_t spacing) {
     if (!box) {
         return;
@@ -259,9 +269,6 @@ void kg_gtk_box_set_spacing(void *box, int32_t spacing) {
     gtk_box_set_spacing(GTK_BOX(box), spacing);
 }
 
-/* ------------------------------------------------------------------------- */
-/* Scrolled                                                                   */
-/* ------------------------------------------------------------------------- */
 
 void *kg_gtk_scrolled_new(void) {
     GtkWidget *scroll = gtk_scrolled_window_new();
@@ -278,22 +285,20 @@ void kg_gtk_scrolled_set_child(void *scroll, void *child) {
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), child ? GTK_WIDGET(child) : NULL);
 }
 
-/* Extension: ScrolledProps.vertical. */
 void kg_gtk_scrolled_set_vertical(void *scroll, int32_t vertical) {
     if (!scroll) {
         return;
     }
     GtkScrolledWindow *sw = GTK_SCROLLED_WINDOW(scroll);
     if (vertical) {
+        gtk_widget_set_vexpand(scroll, TRUE);
         gtk_scrolled_window_set_policy(sw, GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     } else {
+        gtk_widget_set_vexpand(scroll, FALSE);
         gtk_scrolled_window_set_policy(sw, GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
     }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Label                                                                      */
-/* ------------------------------------------------------------------------- */
 
 void *kg_gtk_split_new(int32_t vertical, int32_t position) {
     GtkWidget *pane = gtk_paned_new(vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL);
@@ -334,9 +339,6 @@ void kg_gtk_label_set_text(void *label, const char *utf8) {
     gtk_label_set_text(GTK_LABEL(label), utf8 ? utf8 : "");
 }
 
-/* ------------------------------------------------------------------------- */
-/* Button                                                                     */
-/* ------------------------------------------------------------------------- */
 
 void *kg_gtk_button_new(const char *utf8) {
     GtkWidget *btn = gtk_button_new_with_label(utf8 ? utf8 : "");
@@ -374,9 +376,6 @@ void kg_gtk_button_set_style(void *btn, int32_t style) {
     }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Generic widget properties and events                                       */
-/* ------------------------------------------------------------------------- */
 
 void kg_gtk_widget_set_visible(void *w, int32_t visible) {
     if (!w) {
@@ -413,7 +412,7 @@ static void connect_event(void *instance, const char *signal, GCallback cb, void
 
 static void on_button_clicked(GtkButton *btn, gpointer user_data) {
     (void)btn;
-    if (syncing()) {
+    if (syncing() || ((EventData *)user_data)->ud != g_ud) {
         return;
     }
     EventData *ev = user_data;
@@ -427,9 +426,6 @@ void kg_gtk_button_on_click(void *btn, void *ud, int64_t node) {
     connect_event(btn, "clicked", G_CALLBACK(on_button_clicked), ud, node);
 }
 
-/* ------------------------------------------------------------------------- */
-/* Entry / TextField                                                          */
-/* ------------------------------------------------------------------------- */
 
 void *kg_gtk_entry_new(const char *utf8, const char *placeholder) {
     GtkWidget *entry = gtk_entry_new();
@@ -461,7 +457,7 @@ void kg_gtk_entry_set_placeholder(void *entry, const char *utf8) {
 }
 
 static void on_entry_changed(GtkEditable *editable, gpointer user_data) {
-    if (syncing()) {
+    if (syncing() || ((EventData *)user_data)->ud != g_ud) {
         return;
     }
     EventData *ev = user_data;
@@ -476,9 +472,6 @@ void kg_gtk_entry_on_change(void *entry, void *ud, int64_t node) {
     connect_event(entry, "changed", G_CALLBACK(on_entry_changed), ud, node);
 }
 
-/* ------------------------------------------------------------------------- */
-/* CheckButton / Checkbox                                                     */
-/* ------------------------------------------------------------------------- */
 
 static GtkTextView *text_area_view(void *area) {
     return GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(area)));
@@ -560,7 +553,7 @@ void kg_gtk_check_set_label(void *check, const char *utf8) {
 }
 
 static void on_check_toggled(GtkCheckButton *check, gpointer user_data) {
-    if (syncing()) {
+    if (syncing() || ((EventData *)user_data)->ud != g_ud) {
         return;
     }
     EventData *ev = user_data;
@@ -575,9 +568,6 @@ void kg_gtk_check_on_toggle(void *check, void *ud, int64_t node) {
     connect_event(check, "toggled", G_CALLBACK(on_check_toggled), ud, node);
 }
 
-/* ------------------------------------------------------------------------- */
-/* StatusPage: a vertical box with title + description labels                 */
-/* ------------------------------------------------------------------------- */
 
 void *kg_gtk_status_new(void) {
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
@@ -617,9 +607,6 @@ void kg_gtk_status_set_description(void *page, const char *utf8) {
     }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Progress                                                                   */
-/* ------------------------------------------------------------------------- */
 
 void *kg_gtk_progress_new(void) {
     GtkWidget *bar = gtk_progress_bar_new();
@@ -634,9 +621,6 @@ void kg_gtk_progress_set_fraction(void *bar, double fraction) {
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(bar), fraction);
 }
 
-/* ------------------------------------------------------------------------- */
-/* Separator                                                                  */
-/* ------------------------------------------------------------------------- */
 
 void *kg_gtk_separator_new(void) {
     GtkWidget *sep = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);

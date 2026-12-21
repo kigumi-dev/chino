@@ -1,29 +1,31 @@
-import alloc from std/alloc
+import sync from std/sync
 
-/// UI-thread cell with interior mutability; Copy handle, created from a Runtime.
+pub type Cell[T] = { mut value T }
+
 pub type Signal[T] = {
     rt Runtime
-    cell alloc.Local[T]
+    cell sync.Mutex[sync.Mutex[Cell[T]]]
 }
 
-pub fn Runtime.signal[T](self, initial: T) -> Signal[T] {
-    Signal { rt: self, cell: alloc.Local.new(initial) }
+pub fn Runtime.signal[T: Send](self, initial: T) -> Signal[T] {
+    Signal { rt: self, cell: sync.Mutex.new(sync.Mutex.new(Cell { value: initial })) }
 }
 
-pub fn Signal[T].with[R](self, f: fn(&T) -> R) -> R {
-    self.cell.with(f)
+pub fn Signal[T: Send].with[R](self, f: fn(&T) -> R) -> R {
+    self.cell.withLock((inner: &mut sync.Mutex[Cell[T]]) => inner.withLock((c: &mut Cell[T]) => f(&c.value)))
 }
 
-pub fn Signal[T: Copy].get(self) -> T {
-    self.cell.get()
-}
-
-pub fn Signal[T].set(self, value: T) {
-    let old = self.cell.replace(value)
+pub fn Signal[T: Send].set(self, value: T) {
+    let fresh = sync.Mutex.new(Cell { value: value })
+    self.cell.withLock((inner: &mut sync.Mutex[Cell[T]]) => { *inner = fresh })
     self.rt.invalidate()
 }
 
-pub fn Signal[T].update(self, f: fn(&mut T) -> Void) {
-    self.cell.withMut(f)
+pub fn Signal[T: Send].update(self, f: fn(&mut T) -> Void) {
+    self.cell.withLock((inner: &mut sync.Mutex[Cell[T]]) => inner.withLock((c: &mut Cell[T]) => f(&mut c.value)))
     self.rt.invalidate()
+}
+
+pub fn Signal[T: Send + Copy].get(self) -> T {
+    self.with((v: &T) => *v)
 }

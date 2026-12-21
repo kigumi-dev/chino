@@ -4,34 +4,29 @@ pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
     let count = rt.signal(0)
     let name = rt.signal("")
 
-    () => ui.window(
-        ui.WindowProps { title: "chino counter" },
-        ui.column(
-            ui.BoxProps { spacing: ui.Space.Medium },
-            ui.label(ui.LabelProps { text: "Count: ${count.get()}" }),
-            ui.row(
-                ui.BoxProps { spacing: ui.Space.Small },
-                ui.button(ui.ButtonProps {
-                    ..ui.ButtonProps.default(),
-                    label: "+",
-                    style: ui.ButtonStyle.Suggested,
-                    on_click: () => { count.update((n: &mut Int) => { *n = *n + 1 }) },
-                }),
-                ui.button(ui.ButtonProps {
-                    ..ui.ButtonProps.default(),
-                    label: "-",
-                    on_click: () => { count.update((n: &mut Int) => { *n = *n - 1 }) },
-                }),
-            ),
-            ui.textField(ui.TextFieldProps {
-                ..ui.TextFieldProps.default(),
-                value: name.with((s: &String) => s.concat("")),
-                placeholder: "name",
-                on_change: (s: String) => { name.set(s) },
-            }),
-            ui.label(ui.LabelProps {
-                text: "Hello, ${name.with((s: &String) => s.concat(""))}",
-            }),
-        ),
-    )
+    () => ui.window(ui.WindowProps { title: "chino counter" }, ui.column(ui.BoxProps { spacing: ui.Space.Medium }, ui.label(ui.LabelProps { text: "Count: ${count.get()}" }), ui.row(ui.BoxProps { spacing: ui.Space.Small }, ui.button(ui.ButtonProps {
+        ..ui.ButtonProps.default()
+        label: "+"
+        style: ui.ButtonStyle.Suggested
+        on_click: () => {
+            count.update((n: &mut Int) => {
+                *n = *n + 1
+            })
+        }
+    }), ui.button(ui.ButtonProps {
+        ..ui.ButtonProps.default()
+        label: "-"
+        on_click: () => {
+            count.update((n: &mut Int) => {
+                *n = *n - 1
+            })
+        }
+    })), ui.textField(ui.TextFieldProps {
+        ..ui.TextFieldProps.default()
+        value: name.with((s: &String) => s.concat(""))
+        placeholder: "name"
+        on_change: (s: String) => {
+            name.set(s)
+        }
+    }), ui.label(ui.LabelProps { text: "Hello, ${name.with((s: &String) => s.concat(""))}" })))
 }

@@ -68,7 +68,9 @@ pub fn planChildren(old: &Array[Element], new: &Array[Element]) -> ChildPlan {
             None -> {
                 if i < old.len() && !used[i] && sameKind(&old[i], &new[i]) {
                     match &old[i].key {
-                        None -> { matched = i.toInt().expect("index") }
+                        None -> {
+                            matched = i.toInt().expect("index")
+                        }
                         Some(_) -> {}
                     }
                 }
@@ -89,5 +91,8 @@ pub fn planChildren(old: &Array[Element], new: &Array[Element]) -> ChildPlan {
         }
     }
 
-    ChildPlan { matches: matches, removed: removed }
+    ChildPlan {
+        matches: matches
+        removed: removed
+    }
 }

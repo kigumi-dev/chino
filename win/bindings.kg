@@ -1,9 +1,9 @@
 // C ABI declared by win/native/win_shim.cpp. The names mirror design doc §6
 // with the kg_win_ prefix; handles are opaque *mut u8 pointers owned by the
 // C++ shim, and text is UTF-8 NUL-terminated for the duration of the call.
-
 extern(C) {
     fn kg_win_run(ud: *mut u8) -> i32
+    fn kg_win_cleanup()
     fn kg_win_schedule(ud: *mut u8)
     fn kg_win_sync_begin()
     fn kg_win_sync_end()

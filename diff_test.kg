@@ -5,7 +5,10 @@ fn lab(t: String) -> Element {
 }
 
 fn btn(t: String) -> Element {
-    button(ButtonProps { ..ButtonProps.default(), label: t })
+    button(ButtonProps {
+        ..ButtonProps.default()
+        label: t
+    })
 }
 
 fn keyedLab(k: Int, t: String) -> Element {
@@ -14,15 +17,21 @@ fn keyedLab(k: Int, t: String) -> Element {
 
 fn expectReuse(m: &ChildMatch, old: Int) -> Void! {
     match m {
-        Reuse(o) -> { test.expectEq(o, old)? }
-        Fresh -> { fail test.failure("expected Reuse(${old}), got Fresh") }
+        Reuse(o) -> {
+            test.expectEq(o, old)?
+        }
+        Fresh -> {
+            fail test.failure("expected Reuse(${old}), got Fresh")
+        }
     }
 }
 
 fn expectFresh(m: &ChildMatch) -> Void! {
     match m {
         Fresh -> {}
-        Reuse(o) -> { fail test.failure("expected Fresh, got Reuse(${o})") }
+        Reuse(o) -> {
+            fail test.failure("expected Fresh, got Reuse(${o})")
+        }
     }
 }
 

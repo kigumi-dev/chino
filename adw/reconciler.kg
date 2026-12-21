@@ -1,7 +1,6 @@
 import ui from github.com/kigumi-dev/chino
 
-fn nop() {
-}
+fn nop() {}
 
 fn nopText(text: String) {
     let _ = text
@@ -11,7 +10,11 @@ fn nopBool(v: Bool) {
     let _ = v
 }
 
-pub type LiveKind = WindowLive | BoxLive | ScrolledLive | LeafLive
+pub type LiveKind =
+    | WindowLive
+    | BoxLive
+    | ScrolledLive
+    | LeafLive
 
 pub type Live = {
     pub mut id Int
@@ -53,7 +56,6 @@ pub fn createState() -> AppState {
 /* ------------------------------------------------------------------------- */
 /* Node table                                                                 */
 /* ------------------------------------------------------------------------- */
-
 fn allocNode(nodes: &mut Array[NodeRec], native: *mut u8) -> Int {
     let id = nodes.len().toInt().expect("node id")
     nodes.push(NodeRec {
@@ -65,13 +67,7 @@ fn allocNode(nodes: &mut Array[NodeRec], native: *mut u8) -> Int {
     id
 }
 
-fn setHandlers(
-    nodes: &mut Array[NodeRec],
-    id: Int,
-    click: escaping fn() -> Void,
-    text: escaping fn(String) -> Void,
-    b: escaping fn(Bool) -> Void,
-) {
+fn setHandlers(nodes: &mut Array[NodeRec], id: Int, click: escaping fn() -> Void, text: escaping fn(String) -> Void, b: escaping fn(Bool) -> Void) {
     let idx = id.toUsize().expect("node id")
     let _ = nodes.withMut(idx, (rec: &mut NodeRec) => {
         rec.on_click = click
@@ -108,7 +104,6 @@ pub fn getNodeRec(st: &AppState, node: Int) -> NodeRec {
 /* ------------------------------------------------------------------------- */
 /* Creation                                                                   */
 /* ------------------------------------------------------------------------- */
-
 fn mountAll(container: *mut u8, kids: Array[Live]) -> Array[Live] {
     for i in 0..kids.len() {
         let pos = i.toI32() || 0
@@ -171,7 +166,7 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut Array[NodeRec]) -> Live 
         }
         ui.Node.Scrolled(props, children) -> {
             let scroll = scrolledNew()
-            let inner = boxNew(true, 0)
+            let inner = boxNew(props.vertical, 0)
             scrolledSetChild(scroll, inner)
             scrolledSetVertical(scroll, props.vertical)
             let id = allocNode(nodes, scroll)
@@ -309,7 +304,6 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut Array[NodeRec]) -> Live 
 /* ------------------------------------------------------------------------- */
 /* Children reconciliation                                                    */
 /* ------------------------------------------------------------------------- */
-
 fn childOldIndex(m: &ui.ChildMatch) -> Int? {
     match m {
         ui.ChildMatch.Reuse(oldIdx) -> Some(oldIdx)
@@ -317,14 +311,7 @@ fn childOldIndex(m: &ui.ChildMatch) -> Int? {
     }
 }
 
-fn reconcileChildren(
-    ud: *mut u8,
-    oldChildren: &Array[ui.Element],
-    newChildren: &Array[ui.Element],
-    container: *mut u8,
-    oldKids: Array[Live],
-    nodes: &mut Array[NodeRec],
-) -> Array[Live] {
+fn reconcileChildren(ud: *mut u8, oldChildren: &Array[ui.Element], newChildren: &Array[ui.Element], container: *mut u8, oldKids: Array[Live], nodes: &mut Array[NodeRec]) -> Array[Live] {
     let plan = ui.planChildren(oldChildren, newChildren)
 
     let mut slots = Array.empty[Live?]()
@@ -386,14 +373,7 @@ fn reconcileChildren(
 /* ------------------------------------------------------------------------- */
 /* Update                                                                     */
 /* ------------------------------------------------------------------------- */
-
-fn updateNode(
-    ud: *mut u8,
-    oldEl: &ui.Element,
-    newEl: &ui.Element,
-    oldLive: Live,
-    nodes: &mut Array[NodeRec],
-) -> Live {
+fn updateNode(ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, oldLive: Live, nodes: &mut Array[NodeRec]) -> Live {
     let mut live = oldLive
     match &newEl.node {
         ui.Node.Window(props, newChildren) -> {
@@ -433,6 +413,7 @@ fn updateNode(
             match &oldEl.node {
                 ui.Node.Scrolled(_, oldChildren) -> {
                     scrolledSetVertical(live.native, props.vertical)
+                    boxSetVertical(live.container, props.vertical)
                     let container = live.container
                     let oldKids = move live.kids
                     live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)
@@ -509,7 +490,6 @@ fn updateNode(
 /* ------------------------------------------------------------------------- */
 /* Destroy                                                                    */
 /* ------------------------------------------------------------------------- */
-
 fn destroyLive(live: Live) {
     let kind = live.kind
     let native = live.native
@@ -542,13 +522,24 @@ fn destroyLive(live: Live) {
 /* ------------------------------------------------------------------------- */
 /* Render / shutdown                                                          */
 /* ------------------------------------------------------------------------- */
+fn rootElement(raw: ui.Element) -> ui.Element {
+    let isWindow = match &raw.node {
+        ui.Node.Window(_, _) -> true
+        _ -> false
+    }
+    if isWindow {
+        raw
+    } else {
+        ui.window(ui.WindowProps.default(), raw)
+    }
+}
 
 pub fn renderState(st: &mut AppState, ud: *mut u8) {
     if !st.activated {
         return
     }
     let vf = st.view_fn
-    let newEl = (vf)()
+    let newEl = rootElement((vf)())
 
     cSyncBegin()
     let oldElOpt = st.prev.take()

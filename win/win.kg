@@ -3,9 +3,10 @@
 // DispatcherQueue when a signal invalidates the Runtime, and
 // kg_chino_win_event for native control events.
 
-import ui from github.com/kigumi-dev/chino
 import alloc from std/alloc
+import error from std/error
 import ffi from std/ffi
+import ui from github.com/kigumi-dev/chino
 
 export(C) {
     pub fn kg_chino_win_activate(ud: *mut u8) -> i32 {
@@ -26,13 +27,7 @@ export(C) {
         0
     }
 
-    pub fn kg_chino_win_event(
-        ud: *mut u8,
-        node: i64,
-        kind: i32,
-        iparam: i64,
-        text: *const u8,
-    ) {
+    pub fn kg_chino_win_event(ud: *mut u8, node: i64, kind: i32, iparam: i64, text: *const u8) {
         let handler = unsafe {
             ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.with((st: &AppState) => {
                 handler_for(st, node, kind)
@@ -49,7 +44,9 @@ export(C) {
                     let value = if ffi.isNull(text) {
                         ""
                     } else {
-                        unsafe { ffi.stringLossy(text) }
+                        unsafe {
+                            ffi.stringLossy(text)
+                        }
                     }
                     (f)(value)
                 }
@@ -69,18 +66,32 @@ pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     let pin = ffi.Pin.new(state.clone())
     let ud = pin.ptr()
 
-    let rt = ui.Runtime {
-        markDirty: () => {
-            unsafe { kg_win_schedule(ud) }
-        },
-    }
+    let rt = ui.Runtime { markDirty: () => {
+        unsafe {
+            kg_win_schedule(ud)
+        }
+    } }
     let view = setup(rt)
     let _ = state.withMut((st: &mut AppState) => {
         st.runtime = rt
         st.view = view
     })
 
-    let _ = unsafe { kg_win_run(ud) }
-    let _ = pin.ptr()
+    let status = unsafe {
+        kg_win_run(ud)
+    }
+
+    unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+            destroy_state(st)
+        }))
+    }
+    unsafe {
+        kg_win_cleanup()
+    }
+    let _ = &pin
+    if status != 0 {
+        fail error.text("chino: windows application exited with status ${status}")
+    }
     Ok(())
 }

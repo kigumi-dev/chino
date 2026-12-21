@@ -7,7 +7,10 @@ pub type Signal[T] = {
 }
 
 pub fn Runtime.signal[T](self, initial: T) -> Signal[T] {
-    Signal { rt: self, cell: alloc.Local.new(initial) }
+    Signal {
+        rt: self
+        cell: alloc.Local.new(initial)
+    }
 }
 
 pub fn Signal[T].with[R](self, f: fn(&T) -> R) -> R {

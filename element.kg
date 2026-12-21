@@ -19,61 +19,106 @@ pub type Element = {
 }
 
 pub fn window(props: WindowProps, children: ...Element) -> Element {
-    Element { key: None, node: Node.Window(props, children) }
+    Element {
+        key: None
+        node: Node.Window(props, children)
+    }
 }
 
 pub fn column(props: BoxProps, children: ...Element) -> Element {
-    Element { key: None, node: Node.Column(props, children) }
+    Element {
+        key: None
+        node: Node.Column(props, children)
+    }
 }
 
 pub fn row(props: BoxProps, children: ...Element) -> Element {
-    Element { key: None, node: Node.Row(props, children) }
+    Element {
+        key: None
+        node: Node.Row(props, children)
+    }
 }
 
 pub fn scrolled(props: ScrolledProps, children: ...Element) -> Element {
-    Element { key: None, node: Node.Scrolled(props, children) }
+    Element {
+        key: None
+        node: Node.Scrolled(props, children)
+    }
 }
 
 pub fn list(props: ListProps, children: ...Element) -> Element {
-    Element { key: None, node: Node.List(props, children) }
+    Element {
+        key: None
+        node: Node.List(props, children)
+    }
 }
 
 pub fn label(props: LabelProps) -> Element {
-    Element { key: None, node: Node.Label(props) }
+    Element {
+        key: None
+        node: Node.Label(props)
+    }
 }
 
 pub fn button(props: ButtonProps) -> Element {
-    Element { key: None, node: Node.Button(props) }
+    Element {
+        key: None
+        node: Node.Button(props)
+    }
 }
 
 pub fn textField(props: TextFieldProps) -> Element {
-    Element { key: None, node: Node.TextField(props) }
+    Element {
+        key: None
+        node: Node.TextField(props)
+    }
 }
 
 pub fn checkbox(props: CheckboxProps) -> Element {
-    Element { key: None, node: Node.Checkbox(props) }
+    Element {
+        key: None
+        node: Node.Checkbox(props)
+    }
 }
 
 pub fn statusPage(props: StatusPageProps) -> Element {
-    Element { key: None, node: Node.StatusPage(props) }
+    Element {
+        key: None
+        node: Node.StatusPage(props)
+    }
 }
 
 pub fn progress(props: ProgressProps) -> Element {
-    Element { key: None, node: Node.Progress(props) }
+    Element {
+        key: None
+        node: Node.Progress(props)
+    }
 }
 
 pub fn separator() -> Element {
-    Element { key: None, node: Node.Separator }
+    Element {
+        key: None
+        node: Node.Separator
+    }
 }
 
 pub fn fragment(children: ...Element) -> Element {
-    Element { key: None, node: Node.Fragment(children) }
+    Element {
+        key: None
+        node: Node.Fragment(children)
+    }
 }
 
 pub fn keyed(key: Key, el: Element) -> Element {
-    Element { key: Some(key), node: move el.node }
+    Element {
+        key: Some(key)
+        node: move el.node
+    }
 }
 
 pub fn empty() -> Element {
-    Element { key: None, node: Node.Fragment(Array.empty[Element]()) }
+    Element {
+        key: None
+        node: Node.Fragment(Array.empty[Element]())
+    }
 }

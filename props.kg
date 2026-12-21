@@ -1,11 +1,18 @@
 pub type Key = KeyInt(Int) | KeyStr(String)
 
-pub type Space = NoSpace | Small | Medium | Large
+pub type Space =
+    | NoSpace
+    | Small
+    | Medium
+    | Large
 
-pub type ButtonStyle = Default | Suggested | Destructive | Flat
+pub type ButtonStyle =
+    | Default
+    | Suggested
+    | Destructive
+    | Flat
 
-fn nop() {
-}
+fn nop() {}
 
 fn nopText(text: String) {
     let _ = text
@@ -15,31 +22,41 @@ fn nopBool(v: Bool) {
     let _ = v
 }
 
-pub type WindowProps = { pub title String }
+pub type WindowProps = {
+    pub title String
+}
 
 pub fn WindowProps.default() -> WindowProps {
     WindowProps { title: "chino" }
 }
 
-pub type BoxProps = { pub spacing Space }
+pub type BoxProps = {
+    pub spacing Space
+}
 
 pub fn BoxProps.default() -> BoxProps {
     BoxProps { spacing: Space.Medium }
 }
 
-pub type ScrolledProps = { pub vertical Bool }
+pub type ScrolledProps = {
+    pub vertical Bool
+}
 
 pub fn ScrolledProps.default() -> ScrolledProps {
     ScrolledProps { vertical: true }
 }
 
-pub type ListProps = { pub spacing Space }
+pub type ListProps = {
+    pub spacing Space
+}
 
 pub fn ListProps.default() -> ListProps {
     ListProps { spacing: Space.Small }
 }
 
-pub type LabelProps = { pub text String }
+pub type LabelProps = {
+    pub text String
+}
 
 pub fn LabelProps.default() -> LabelProps {
     LabelProps { text: "" }
@@ -93,7 +110,10 @@ pub fn CheckboxProps.default() -> CheckboxProps {
     }
 }
 
-pub type StatusPageProps = { pub title String, pub description String }
+pub type StatusPageProps = {
+    pub title String
+    pub description String
+}
 
 pub fn StatusPageProps.default() -> StatusPageProps {
     StatusPageProps {
@@ -102,7 +122,9 @@ pub fn StatusPageProps.default() -> StatusPageProps {
     }
 }
 
-pub type ProgressProps = { pub fraction f64 }
+pub type ProgressProps = {
+    pub fraction f64
+}
 
 pub fn ProgressProps.default() -> ProgressProps {
     ProgressProps { fraction: 0.0 }
@@ -111,5 +133,6 @@ pub fn ProgressProps.default() -> ProgressProps {
 pub type SeparatorProps = {}
 
 pub fn SeparatorProps.default() -> SeparatorProps {
-    SeparatorProps {}
+    SeparatorProps {
+    }
 }

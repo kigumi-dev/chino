@@ -4,51 +4,54 @@
     "Qt6Widgets"
   ],
   "tool": {
-    "path": "/usr/bin/pkg-config",
-    "digest": "33fe3cef13ad2e476c13416867bf0ba152423738ce299e03cdd3859aff780a91"
+    "path": "/tmp/pcwrap.py",
+    "digest": "f017ee6293d548f29b594e9cd9b2d8d3ccc4d2169de3dedc9081762e0b2bfad2"
   },
-  "toolVersion": "2.5.1",
+  "toolVersion": "0.29.2",
   "environment": {
-    "PKG_CONFIG_PATH": "/nix/store/qgk8mvrqsn9f0fkv9c45v3ah0m2l9np7-wayland-1.26.0-dev/lib/pkgconfig:/nix/store/pvvxmbhzj6yy4wbl836ki48xvg402w47-wayland-scanner-1.26.0-dev/lib/pkgconfig:/nix/store/54rpj51py2gzk4wj220zqain9d2y0qi7-libxml2-2.15.4-dev/lib/pkgconfig:/nix/store/pk1w1qhyqijjrqnfdmxdzg1iqkclipvf-libxslt-1.1.45-dev/lib/pkgconfig:/nix/store/zsbf8mpsw357nk486p72k38j0lqsznq8-openssl-3.5.9-dev/lib/pkgconfig:/nix/store/bpiag5fh1wg3jj20haymv5cpfrnw57ab-sqlite-3.54.0-dev/lib/pkgconfig:/nix/store/mz2hywdfvzydizphbrl8svjn5bh4flxk-zlib-1.4-dev/share/pkgconfig:/nix/store/l7facpbmhwxcapa0m9lpmjw50162845z-libglvnd-1.7.0-dev/lib/pkgconfig:/nix/store/adj7pdmy1b0h48n0l6h6hs2mjb85rl50-vulkan-loader-1.4.363.0-dev/lib/pkgconfig:/nix/store/y829iiib901dnmw95i7dsk15nbvz7h2b-harfbuzz-14.5.1-dev/lib/pkgconfig:/nix/store/7chfinl6grg3v5m731q4wxkkd2l00b4q-graphite2-1.3.15-dev/lib/pkgconfig:/nix/store/3d6ya4ljyzvq4wf8749drxg296wgppj8-icu4c-78.3-dev/lib/pkgconfig:/nix/store/mv091nld1y4hlqkyih6725n3i40iz4j6-libjpeg-turbo-3.2.1-dev/lib/pkgconfig:/nix/store/g3i7klv91h1klilzdgswhg70yfgwd1s9-libpng-apng-1.6.59-dev/lib/pkgconfig:/nix/store/bc2g72fgs7hy8ksvfayp7x040qyfsbjh-pcre2-10.49-dev/lib/pkgconfig:/nix/store/sfnb4k5hrk4bh2m5jw2wfl6xpnq8ambf-zstd-1.5.7-dev/lib/pkgconfig:/nix/store/dgbx0i9bynx0g0jhdz0ddk76kv0iifwa-libb2-0.98.1/lib/pkgconfig:/nix/store/kl9z46b757gklm63rbc9dg0wv9gqdr7g-md4c-0.5.3-dev/lib/pkgconfig:/nix/store/0srpnliq5ghj26fjdy3kxzhyaqg4hdd2-double-conversion-3.4.0-dev/lib/pkgconfig:/nix/store/mlppc8bfp8wmnq41x8wfx1wd8xrqhihd-libproxy-0.5.12-dev/lib/pkgconfig:/nix/store/dsmg252pm3jqdrh797rp8j5n386dvclq-dbus-1.16.4-dev/lib/pkgconfig:/nix/store/zx7zsmfkdszvk01wfafvi8lg5shcjln9-glib-2.90.1-dev/lib/pkgconfig:/nix/store/r0n8shipbvwcs55dgx8z7phj1p7cziwi-libffi-3.8.0-dev/lib/pkgconfig:/nix/store/jg5xrvzxxqfbyx524n0jgn92q8bbkzsp-unixodbc-2.3.14/lib/pkgconfig:/nix/store/r7pq2v23la0qhxgwqpd5k19y8qsq4b9s-mariadb-connector-odbc-3.2.6/lib/pkgconfig:/nix/store/6kbrsk17rg58gkjwhxwi902m1jgg94kz-systemd-minimal-libs-262.2-dev/lib/pkgconfig:/nix/store/6kbrsk17rg58gkjwhxwi902m1jgg94kz-systemd-minimal-libs-262.2-dev/share/pkgconfig:/nix/store/4kq6hgwyivdaraa4slndbsr78gsns4hq-util-linux-2.42.4-dev/lib/pkgconfig:/nix/store/450cclk5xn4i21dizrzf9zbhw51bini4-mtdev-1.1.7/lib/pkgconfig:/nix/store/4wisam94q20gj82bn6wrbybgpdczdg3c-lksctp-tools-1.0.21/lib/pkgconfig:/nix/store/90j2wfqgnvqdn53yki9q8i9kb5rzp1vc-libselinux-3.11-dev/lib/pkgconfig:/nix/store/lwnibrr052kcagn1p1b4rndzcgrf1ikx-libsepol-3.11-dev/lib/pkgconfig:/nix/store/b6zkj1nwi25rg870b4kphw7qcqjvhb5v-lttng-ust-2.15.1-dev/lib/pkgconfig:/nix/store/gp63hir1bk31f1j0pbbllsqigmhh4ia4-liburcu-0.15.7-dev/lib/pkgconfig:/nix/store/jfwbqj4yf601lmcfhcws2zvia1w9fnmp-libthai-0.1.30-dev/lib/pkgconfig:/nix/store/1xmk6sssymc8rd8bswxl330p0i34xfaj-libdrm-2.4.134-dev/lib/pkgconfig:/nix/store/8bsy6rcf1yybx73sx2fsxm0v6niscgw0-mesa-libgbm-26.1.3/lib/pkgconfig:/nix/store/dg347ickrw5a471q0pj4adkivmmvfzbc-libdatrie-2019-12-20-dev/lib/pkgconfig:/nix/store/n1hcv1z11lb114lpl08wm6b8np3nbdak-fontconfig-2.18.3-dev/lib/pkgconfig:/nix/store/hv3fndqjr1bvk6095ycggj8rkkhq0fyl-freetype-2.14.3-dev/lib/pkgconfig:/nix/store/x5hvd392j647rh5mchdzmy0hq91y2byh-bzip2-1.0.8-dev/lib/pkgconfig:/nix/store/hyfrd30s8br21788jf4w25wybh673693-brotli-1.2.1-dev/lib/pkgconfig:/nix/store/fp7fg186gs1662zi03vkfmxgh8x9gz87-expat-2.10.0-dev/lib/pkgconfig:/nix/store/339qfwss25ayarxw66sg4bk3nf8769mm-libx11-1.8.14-dev/lib/pkgconfig:/nix/store/q16mi309ijgy4lxjlcsq2h5ll90q1lr4-xorgproto-2025.1/share/pkgconfig:/nix/store/679n10gqn3mavkb3zp11rlrn52qg3i47-libxcomposite-0.4.7-dev/lib/pkgconfig:/nix/store/vwn8h1h54b33qcdk5pclkbvgkh2g886k-libxfixes-6.0.2-dev/lib/pkgconfig:/nix/store/p5l12dqzcwcr9a2nmjd9jwy0fp7wjh72-libxext-1.3.7-dev/lib/pkgconfig:/nix/store/fwfvspdxbqa2rp6l7m97qy161dk6a72q-libxau-1.0.12-dev/lib/pkgconfig:/nix/store/y628fn6y839ngbyzjh16xl1gcdkd7jr4-libxi-1.8.4-dev/lib/pkgconfig:/nix/store/pxrslk4dxgrxk6ij7ml1jz3qb96bp5gz-libxrender-0.9.13-dev/lib/pkgconfig:/nix/store/kljinrxqwfpbqm3a5f5qhnkrcpkm3ik1-libxcb-1.17.0-dev/lib/pkgconfig:/nix/store/k2jdhifv92kxk5gsl5b8pjfhx4ihrsk7-libxkbcommon-1.13.2-dev/lib/pkgconfig:/nix/store/dpncqcnggh6raaj9y5zbv2zjsw1c2hkf-libxcb-util-0.4.1-dev/lib/pkgconfig:/nix/store/7fm3jaapqrksy052v5g9nlgmfgwwb2kg-libxcb-image-0.4.1-dev/lib/pkgconfig:/nix/store/y88h4489vxzijsy9mgpw07yx16zaznva-libxcb-keysyms-0.4.1-dev/lib/pkgconfig:/nix/store/smki5jjcp5bb0hpava3h6xir951ch13l-libxcb-render-util-0.3.10-dev/lib/pkgconfig:/nix/store/rx0bz9xq0v7mpy4x9fjd6haavc6n9djj-libxcb-wm-0.4.2-dev/lib/pkgconfig:/nix/store/v93dym5dmn88sapwjqw9s94fp3f30akw-libxdmcp-1.1.5-dev/lib/pkgconfig:/nix/store/dhcb30fkbfxh60b971x74g89gvpp3q9h-libxtst-1.2.6/lib/pkgconfig:/nix/store/6jjj4ajdc1i0rlcjngnalkpbp7pjmncv-libxcb-cursor-0.1.6-dev/lib/pkgconfig:/nix/store/413l5kzwp081ayk53lcvj04p1jvxdcin-libepoxy-1.5.10-dev/lib/pkgconfig:/nix/store/ffjw7nk90n25ppdqzws3mx5fcq40fd98-cups-2.4.20-dev/lib/pkgconfig:/nix/store/haw1m5w02mq8kfk0x0fxwl9jmr511ws0-gmp-with-cxx-6.3.0-dev/lib/pkgconfig:/nix/store/0xijbr6p1cdmzg7qhaf1gmyffjcjarhs-qtbase-6.12.0/lib/pkgconfig"
+    "PKG_CONFIG_PATH": "/nix/store/py742dlf2lknyw7p25xh6jc2vkappw5f-wayland-1.24.0-dev/lib/pkgconfig:/nix/store/ydyw5cyibh52kha27c47mmiczna27g6h-wayland-scanner-1.24.0-dev/lib/pkgconfig:/nix/store/yl9p47yg3qzw1xf9b3pnfav0mgy1qik9-libxml2-2.15.1-dev/lib/pkgconfig:/nix/store/bdbibvpvliswxvffbkjvzg9y4p7dmb7b-libxslt-1.1.45-dev/lib/pkgconfig:/nix/store/fgm3pz8486ksh3f94629lpb7xjr2wjp7-openssl-3.6.0-dev/lib/pkgconfig:/nix/store/6k6dpcdv1bxcipcgdbi89g9fxws0vhvc-sqlite-3.51.2-dev/lib/pkgconfig:/nix/store/wlafyp4d5mjdfvkj88m4l2a84fzcxjfv-zlib-1.3.1-dev/lib/pkgconfig:/nix/store/q9fb1ps2fxa8p4n13mbsijz9w0svhsd4-libglvnd-1.7.0-dev/lib/pkgconfig:/nix/store/4il80m1svmkzlyn1k6c8vsd7iwypih79-vulkan-loader-1.4.335.0-dev/lib/pkgconfig:/nix/store/x5ydpx2a4pcgzl5y0qklvr3znkdc3ab2-harfbuzz-12.3.0-dev/lib/pkgconfig:/nix/store/iwxsh5cnkipy9g0gjyd8i182srh89xfx-graphite2-1.3.14-dev/lib/pkgconfig:/nix/store/y3b549nnjrn2apah7mfwzz6zwnidpflq-icu4c-76.1-dev/lib/pkgconfig:/nix/store/zvgzs9fz5bsc8qlxpnw4q4d3c0lb5ibh-libjpeg-turbo-3.1.3-dev/lib/pkgconfig:/nix/store/d3z2mb1hqk0pmzal1i07bra1gwnj4k52-libpng-apng-1.6.53-dev/lib/pkgconfig:/nix/store/40b7k4xwy1w8wy1rsamd9rasqpwsb3p5-pcre2-10.46-dev/lib/pkgconfig:/nix/store/jqg7km1ki8in7njqn4q0095p10w8fgm0-zstd-1.5.7-dev/lib/pkgconfig:/nix/store/m8qvzsybaxgibwvfqxcyb8k2yhyc8v4a-libb2-0.98.1/lib/pkgconfig:/nix/store/0qs0n0bq16q24siq13yz9sz76xh1fhv6-md4c-0.5.2-dev/lib/pkgconfig:/nix/store/nvmrqgqa45v9m7srsqlvs35p2hnshfs1-double-conversion-3.3.1-dev/lib/pkgconfig:/nix/store/51h4spfn0w8gxkl65lf6r35dkqr2igzi-libproxy-0.5.11-dev/lib/pkgconfig:/nix/store/ay9nra38p5qqh19mznh2ksv31cvhrc1y-dbus-1.14.10-dev/lib/pkgconfig:/nix/store/6vwhdd1hzqdx5v1z1p5g5n8z5ljvna6f-expat-2.7.3-dev/lib/pkgconfig:/nix/store/50fnfi2484nn8dzbh7ric41a96ml3581-glib-2.86.3-dev/lib/pkgconfig:/nix/store/kp4j3zz6n72s20v636c3w85agj7c24s6-libffi-3.5.2-dev/lib/pkgconfig:/nix/store/25xxyxf4q907qqrxmqwwgvdvijh855d3-unixODBC-2.3.12/lib/pkgconfig:/nix/store/dxhnr961lw608ghvq8xf29qxl4v2wx1k-mariadb-connector-odbc-3.2.6/lib/pkgconfig:/nix/store/df1yhy4irss2qrm28v9d96fm0g7vij46-systemd-258.3-dev/lib/pkgconfig:/nix/store/df1yhy4irss2qrm28v9d96fm0g7vij46-systemd-258.3-dev/share/pkgconfig:/nix/store/11ilxig15yrbcvycacqpb0w6f72ikyyj-util-linux-2.41.3-dev/lib/pkgconfig:/nix/store/pbbcsg0rm4hjlmyxx99qf7r1xhcxksjr-mtdev-1.1.7/lib/pkgconfig:/nix/store/5y9iqhgc79gjjnk2pw7yyrs8qwdm52bs-lksctp-tools-1.0.21/lib/pkgconfig:/nix/store/phccqjzmp239zpcq9dvw59sb8vyd773w-libselinux-3.8.1-dev/lib/pkgconfig:/nix/store/mdq40zvpzki3nvcbgvwh8b3jxb45li77-libsepol-3.8.1-dev/lib/pkgconfig:/nix/store/ha0kfkrclmjigzkykzdgjdqfxsq60mdn-lttng-ust-2.14.0-dev/lib/pkgconfig:/nix/store/qhkzdrcm0y2jpaxf8njgmw9nxb1fk32r-liburcu-0.15.5-dev/lib/pkgconfig:/nix/store/jygryfi2mp7n9bkk0jmgsldi1awi60nc-libthai-0.1.30-dev/lib/pkgconfig:/nix/store/1hj17j5wchcgybd0654xk32806f7188p-libdrm-2.4.131-dev/lib/pkgconfig:/nix/store/cnp44ylrdkrnyiq28hk54k3vjwwdf25c-mesa-libgbm-25.1.0/lib/pkgconfig:/nix/store/liby248i9gyr1f67k5iy4mah22kd5fwc-libdatrie-2019-12-20-dev/lib/pkgconfig:/nix/store/1kw1drg8bbv97lpp7z6fsl7k78v0pnxs-systemd-minimal-libs-258.3-dev/lib/pkgconfig:/nix/store/1kw1drg8bbv97lpp7z6fsl7k78v0pnxs-systemd-minimal-libs-258.3-dev/share/pkgconfig:/nix/store/q7kqw6kpkpwqlwi51lj4aih5rjb7g9n0-fontconfig-2.17.1-dev/lib/pkgconfig:/nix/store/d4i1vzn8wsna9rjcc2h55qcsnd8mg815-freetype-2.13.3-dev/lib/pkgconfig:/nix/store/8wi90rgjxgdaxm1hn7w05c9j9lq4rj7p-bzip2-1.0.8-dev/lib/pkgconfig:/nix/store/gm1v2azbnb96yi4fapfd1jx9f0jrnpzq-brotli-1.2.0-dev/lib/pkgconfig:/nix/store/bd3w1kiylx50mbdq1qnghxnrk7rqw7ib-libx11-1.8.12-dev/lib/pkgconfig:/nix/store/v80f5g95bb540sz5qd3cjbzis091p015-xorgproto-2025.1/share/pkgconfig:/nix/store/8xmb0d22hbdh3fgww1zdb0ghfba0gnvc-libxcomposite-0.4.6-dev/lib/pkgconfig:/nix/store/wqgqkakj6zz8z2xkqc546b5qj1nrhmjs-libxfixes-6.0.2-dev/lib/pkgconfig:/nix/store/7bjf4y2jf16gbin2dz8zs7kzj7im6x5g-libxext-1.3.6-dev/lib/pkgconfig:/nix/store/gn4drv7qfx1irarq6s0gdvisb3vizcnw-libxau-1.0.12-dev/lib/pkgconfig:/nix/store/3ff2i1by76icng5azfy1lww2nmdw3wi4-libxi-1.8.2-dev/lib/pkgconfig:/nix/store/4b5ins5hx2b7cz3fynfhifdkz1icivka-libxrender-0.9.12-dev/lib/pkgconfig:/nix/store/p5njybaid5r8bzxg7h720icgf4jx105z-libxcb-1.17.0-dev/lib/pkgconfig:/nix/store/vi6gkki39fqlm3fhvrgkgfpb2b4f4x89-libxkbcommon-1.11.0-dev/lib/pkgconfig:/nix/store/gyq4kbip480jrfz7pdjrhkd40wfkhmb1-libxcb-util-0.4.1-dev/lib/pkgconfig:/nix/store/21b4k3ljdi173l114iwlj5dzz7vgizfs-libxcb-image-0.4.1-dev/lib/pkgconfig:/nix/store/6pyn0mj85ymmvhaawriv53yfr4x8335n-libxcb-keysyms-0.4.1-dev/lib/pkgconfig:/nix/store/r1m0ciwx8dph3jb98kdcsxaqfr5c00d1-libxcb-render-util-0.3.10-dev/lib/pkgconfig:/nix/store/n5n86vi5q9ibnd92hpd5gaym535xnsav-libxcb-wm-0.4.2-dev/lib/pkgconfig:/nix/store/9kbixh2s689yky3hzil5l1kni1gqdld9-libxdmcp-1.1.5-dev/lib/pkgconfig:/nix/store/fn1mml3gx70avmngk9yj014yaygw4j8i-libxtst-1.2.5/lib/pkgconfig:/nix/store/f37kxq0m4jql2cdg9473h32q9aqhp7b5-libxcb-cursor-0.1.6-dev/lib/pkgconfig:/nix/store/356dcr5xg1yw4h1gb7232jsbkhg8nj1f-libepoxy-1.5.10-dev/lib/pkgconfig:/nix/store/42bjj6vp4q6wj4gbs0v6kzjxl82v1rqk-cups-2.4.16-dev/lib/pkgconfig:/nix/store/fy6kfb982l4aalzlj00fzdmy1i481pjj-gmp-with-cxx-6.3.0-dev/lib/pkgconfig:/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/lib/pkgconfig"
   },
   "packages": [
     {
       "name": "Qt6Core",
-      "version": "6.12.0",
-      "path": "/nix/store/0xijbr6p1cdmzg7qhaf1gmyffjcjarhs-qtbase-6.12.0/lib/pkgconfig/Qt6Core.pc",
-      "digest": "07f22c5f572997522543ecce0f924a5fa5203b315d2fada29f1b094c71cd21b1"
+      "version": "6.10.1",
+      "path": "/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/lib/pkgconfig/Qt6Core.pc",
+      "digest": "65f6323ac4e9c5fb579be847aaeb1cedaf49472e0c503baf05cc10fa574c9bea"
     },
     {
       "name": "Qt6Gui",
-      "version": "6.12.0",
-      "path": "/nix/store/0xijbr6p1cdmzg7qhaf1gmyffjcjarhs-qtbase-6.12.0/lib/pkgconfig/Qt6Gui.pc",
-      "digest": "cd7bc09e871cb4e6d081bd24e3759e56e3d19ba1e1d312ffb8b8326334910fa4"
+      "version": "6.10.1",
+      "path": "/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/lib/pkgconfig/Qt6Gui.pc",
+      "digest": "ed0b1dd78aeb8425c62ba921f6ec822ff34ecb1da808a98d730f59a46131fd40"
     },
     {
       "name": "Qt6Platform",
-      "version": "6.12.0",
-      "path": "/nix/store/0xijbr6p1cdmzg7qhaf1gmyffjcjarhs-qtbase-6.12.0/lib/pkgconfig/Qt6Platform.pc",
-      "digest": "bfd57baeaad36cf6e5bcb7e9ec56f69a4e5eb9e96639292e008e43aea9cf00f2"
+      "version": "6.10.1",
+      "path": "/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/lib/pkgconfig/Qt6Platform.pc",
+      "digest": "9e551b27afbc3b9c296af36957e6cef6556481ca275a49320846d0db83d2ffa7"
     },
     {
       "name": "Qt6Widgets",
-      "version": "6.12.0",
-      "path": "/nix/store/0xijbr6p1cdmzg7qhaf1gmyffjcjarhs-qtbase-6.12.0/lib/pkgconfig/Qt6Widgets.pc",
-      "digest": "6501e76fd1505423acec7e0172932ba7fef94e07f66cef9064eba9a360c291f7"
+      "version": "6.10.1",
+      "path": "/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/lib/pkgconfig/Qt6Widgets.pc",
+      "digest": "cc94d3fb331633534419f116ed7b5672712d40ac7dc755f110379049529b66fb"
     }
   ],
   "cflags": [
-    "-I/nix/store/0xijbr6p1cdmzg7qhaf1gmyffjcjarhs-qtbase-6.12.0/include/QtWidgets",
-    "-I/nix/store/0xijbr6p1cdmzg7qhaf1gmyffjcjarhs-qtbase-6.12.0/include",
     "-DQT_WIDGETS_LIB",
-    "-I/nix/store/0xijbr6p1cdmzg7qhaf1gmyffjcjarhs-qtbase-6.12.0/include/QtGui",
     "-DQT_GUI_LIB",
-    "-I/nix/store/0xijbr6p1cdmzg7qhaf1gmyffjcjarhs-qtbase-6.12.0/include/QtCore",
     "-DQT_CORE_LIB",
-    "-I/nix/store/0xijbr6p1cdmzg7qhaf1gmyffjcjarhs-qtbase-6.12.0/mkspecs/linux-g++"
+    "-I/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/include/QtWidgets",
+    "-I/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/include",
+    "-I/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/include/QtGui",
+    "-I/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/include",
+    "-I/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/include/QtCore",
+    "-I/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/include",
+    "-I/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/mkspecs/linux-g++",
+    "-I/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/include"
   ],
   "ldflags": [
-    "-L/nix/store/0xijbr6p1cdmzg7qhaf1gmyffjcjarhs-qtbase-6.12.0/lib",
+    "-L/nix/store/kavwy4v9p1jhf952dzipkjj5l1hjx110-qtbase-6.10.1/lib",
     "-lQt6Widgets",
     "-lQt6Gui",
     "-lQt6Core"

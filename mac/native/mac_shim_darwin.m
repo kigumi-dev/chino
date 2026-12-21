@@ -26,6 +26,7 @@ extern void kg_chino_mac_event(void *ud, int64_t node, int32_t kind, int64_t ipa
 static bool g_syncing = false;
 static bool g_closed = false;
 static int g_scheduled = 0; // accessed via __atomic builtins
+static uint64_t g_generation = 0;
 static void *g_ud = NULL;
 static id g_app_delegate = nil;
 
@@ -189,6 +190,17 @@ static const char *KgCopyEntryText(NSString *value) {
 }
 @end
 
+@interface KgStackView : NSStackView
+@end
+
+@implementation KgStackView
+
+- (BOOL)isFlipped {
+    return YES;
+}
+
+@end
+
 // Status page: vertical stack that keeps its bold title and description labels.
 @interface KgStatusView : NSStackView {
     NSTextField *_titleField;
@@ -236,7 +248,7 @@ static NSTextField *KgMakeLabel(NSString *text, BOOL bold, BOOL wraps) {
 }
 
 static NSStackView *KgMakeStack(BOOL vertical, CGFloat spacing) {
-    NSStackView *stack = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    NSStackView *stack = [[KgStackView alloc] initWithFrame:NSZeroRect];
     stack.orientation = vertical
         ? NSUserInterfaceLayoutOrientationVertical
         : NSUserInterfaceLayoutOrientationHorizontal;
@@ -437,7 +449,8 @@ static void KgFreeHandle(KgHandle *h) {
 // ---------------------------------------------------------------------------
 // Host loop / scheduling / sync flag.
 // ---------------------------------------------------------------------------
-extern "C" int32_t kg_mac_run(void *ud) {
+int32_t kg_mac_run(void *ud) {
+    __atomic_add_fetch(&g_generation, 1, __ATOMIC_ACQ_REL);
     g_ud = ud;
     g_closed = false;
     g_syncing = false;
@@ -471,7 +484,7 @@ extern "C" int32_t kg_mac_run(void *ud) {
     return 0;
 }
 
-extern "C" void kg_mac_cleanup(void) {
+void kg_mac_cleanup(void) {
     g_syncing = false;
     g_closed = true;
     if (g_app_delegate) {
@@ -482,15 +495,19 @@ extern "C" void kg_mac_cleanup(void) {
     g_ud = NULL;
 }
 
-extern "C" void kg_mac_schedule(void *ud) {
+void kg_mac_schedule(void *ud) {
     if (g_closed) {
         return;
     }
     if (__atomic_exchange_n(&g_scheduled, 1, __ATOMIC_ACQ_REL)) {
         return;
     }
+    const uint64_t generation = __atomic_load_n(&g_generation, __ATOMIC_ACQUIRE);
     dispatch_async(dispatch_get_main_queue(), ^{
         @autoreleasepool {
+            if (__atomic_load_n(&g_generation, __ATOMIC_ACQUIRE) != generation) {
+                return;
+            }
             __atomic_store_n(&g_scheduled, 0, __ATOMIC_RELEASE);
             if (!g_closed) {
                 kg_chino_mac_render(ud);
@@ -499,18 +516,18 @@ extern "C" void kg_mac_schedule(void *ud) {
     });
 }
 
-extern "C" void kg_mac_sync_begin(void) {
+void kg_mac_sync_begin(void) {
     g_syncing = true;
 }
 
-extern "C" void kg_mac_sync_end(void) {
+void kg_mac_sync_end(void) {
     g_syncing = false;
 }
 
 // ---------------------------------------------------------------------------
 // Window.
 // ---------------------------------------------------------------------------
-extern "C" void *kg_mac_window_new(void) {
+void *kg_mac_window_new(void) {
     KgHandle *h = KgNewHandle();
     NSWindow *window = [[NSWindow alloc]
         initWithContentRect:NSMakeRect(0.0, 0.0, 480.0, 320.0)
@@ -531,7 +548,7 @@ extern "C" void *kg_mac_window_new(void) {
     return h;
 }
 
-extern "C" void kg_mac_window_set_title(void *win, const char *utf8) {
+void kg_mac_window_set_title(void *win, const char *utf8) {
     KgHandle *h = H(win);
     if (!h || !h->window) {
         return;
@@ -542,7 +559,7 @@ extern "C" void kg_mac_window_set_title(void *win, const char *utf8) {
     }
 }
 
-extern "C" void kg_mac_window_set_content(void *win, void *child) {
+void kg_mac_window_set_content(void *win, void *child) {
     KgHandle *h = H(win);
     if (!h || !h->window) {
         return;
@@ -564,7 +581,7 @@ extern "C" void kg_mac_window_set_content(void *win, void *child) {
     }
 }
 
-extern "C" void kg_mac_window_present(void *win) {
+void kg_mac_window_present(void *win) {
     KgHandle *h = H(win);
     if (!h || !h->window) {
         return;
@@ -574,14 +591,14 @@ extern "C" void kg_mac_window_present(void *win) {
     [NSApp activateIgnoringOtherApps:YES];
 }
 
-extern "C" void kg_mac_window_free(void *win) {
+void kg_mac_window_free(void *win) {
     KgFreeHandle(H(win));
 }
 
 // ---------------------------------------------------------------------------
 // Box (NSStackView) containers.
 // ---------------------------------------------------------------------------
-extern "C" void *kg_mac_box_new(int32_t vertical, int32_t spacing) {
+void *kg_mac_box_new(int32_t vertical, int32_t spacing) {
     KgHandle *h = KgNewHandle();
     const CGFloat sp = spacing < 0 ? 0.0 : (CGFloat)spacing;
     NSStackView *stack = KgMakeStack(vertical != 0 ? YES : NO, sp);
@@ -589,7 +606,7 @@ extern "C" void *kg_mac_box_new(int32_t vertical, int32_t spacing) {
     return h;
 }
 
-extern "C" void kg_mac_box_set_spacing(void *box, int32_t spacing) {
+void kg_mac_box_set_spacing(void *box, int32_t spacing) {
     KgHandle *h = H(box);
     if (!h || !h->widget) {
         return;
@@ -601,7 +618,7 @@ extern "C" void kg_mac_box_set_spacing(void *box, int32_t spacing) {
     }
 }
 
-extern "C" void kg_mac_box_set_vertical(void *box, int32_t vertical) {
+void kg_mac_box_set_vertical(void *box, int32_t vertical) {
     KgHandle *h = H(box);
     if (!h || !h->widget) {
         return;
@@ -614,7 +631,7 @@ extern "C" void kg_mac_box_set_vertical(void *box, int32_t vertical) {
     stack.alignment = isVertical ? NSLayoutAttributeWidth : NSLayoutAttributeHeight;
 }
 
-extern "C" void kg_mac_box_append(void *box, void *child) {
+void kg_mac_box_append(void *box, void *child) {
     KgHandle *b = H(box);
     KgHandle *c = H(child);
     if (!b || !c || !b->widget || !c->widget) {
@@ -624,7 +641,7 @@ extern "C" void kg_mac_box_append(void *box, void *child) {
     [c->widget setHidden:!c->visible];
 }
 
-extern "C" void kg_mac_box_insert(void *box, void *child, int32_t pos) {
+void kg_mac_box_insert(void *box, void *child, int32_t pos) {
     KgHandle *b = H(box);
     KgHandle *c = H(child);
     if (!b || !c || !b->widget || !c->widget) {
@@ -634,7 +651,7 @@ extern "C" void kg_mac_box_insert(void *box, void *child, int32_t pos) {
     [c->widget setHidden:!c->visible];
 }
 
-extern "C" void kg_mac_box_remove(void *box, void *child) {
+void kg_mac_box_remove(void *box, void *child) {
     KgHandle *b = H(box);
     KgHandle *c = H(child);
     if (!b || !c || !b->widget || !c->widget) {
@@ -643,7 +660,7 @@ extern "C" void kg_mac_box_remove(void *box, void *child) {
     KgStackDetach((NSStackView *)b->widget, c->widget);
 }
 
-extern "C" void kg_mac_box_reorder(void *box, void *child, int32_t pos) {
+void kg_mac_box_reorder(void *box, void *child, int32_t pos) {
     KgHandle *b = H(box);
     KgHandle *c = H(child);
     if (!b || !c || !b->widget || !c->widget) {
@@ -651,6 +668,17 @@ extern "C" void kg_mac_box_reorder(void *box, void *child, int32_t pos) {
     }
     NSStackView *stack = (NSStackView *)b->widget;
     NSView *view = c->widget;
+    NSArray<NSView *> *arranged = [stack arrangedSubviews];
+    const NSInteger count = (NSInteger)[arranged count];
+    NSInteger at = pos < 0 ? 0 : (NSInteger)pos;
+    if (at > count) {
+        at = count;
+    }
+    const NSUInteger current = [arranged indexOfObjectIdenticalTo:view];
+    if (current != NSNotFound && current == (NSUInteger)at) {
+        [view setHidden:!c->visible];
+        return;
+    }
     [view retain];
     KgStackInsert(stack, view, pos);
     [view setHidden:!c->visible];
@@ -660,7 +688,7 @@ extern "C" void kg_mac_box_reorder(void *box, void *child, int32_t pos) {
 // ---------------------------------------------------------------------------
 // Scrolled (NSScrollView + inner stack as documentView).
 // ---------------------------------------------------------------------------
-extern "C" void *kg_mac_scrolled_new(void) {
+void *kg_mac_scrolled_new(void) {
     KgHandle *h = KgNewHandle();
     NSScrollView *sv = [[NSScrollView alloc] initWithFrame:NSZeroRect];
     sv.hasVerticalScroller = YES;
@@ -673,7 +701,7 @@ extern "C" void *kg_mac_scrolled_new(void) {
     return h;
 }
 
-extern "C" void kg_mac_scrolled_set_child(void *scroll, void *child) {
+void kg_mac_scrolled_set_child(void *scroll, void *child) {
     KgHandle *h = H(scroll);
     if (!h || !h->widget) {
         return;
@@ -683,19 +711,26 @@ extern "C" void kg_mac_scrolled_set_child(void *scroll, void *child) {
         if (!c || !c->widget) {
             return;
         }
+        if (h->content == c->widget) {
+            [c->widget setHidden:!c->visible];
+            return;
+        }
         KgScrollAttach(h, c->widget);
     } else {
         KgScrollDetach(h);
     }
 }
 
-extern "C" void kg_mac_scrolled_set_vertical(void *scroll, int32_t vertical) {
+void kg_mac_scrolled_set_vertical(void *scroll, int32_t vertical) {
     KgHandle *h = H(scroll);
     if (!h || !h->widget) {
         return;
     }
     NSScrollView *sv = (NSScrollView *)h->widget;
     const BOOL isVertical = vertical != 0 ? YES : NO;
+    if (h->scrollVertical == isVertical) {
+        return;
+    }
     h->scrollVertical = isVertical;
     sv.hasVerticalScroller = isVertical;
     sv.hasHorizontalScroller = !isVertical;
@@ -708,14 +743,14 @@ extern "C" void kg_mac_scrolled_set_vertical(void *scroll, int32_t vertical) {
 // ---------------------------------------------------------------------------
 // Label.
 // ---------------------------------------------------------------------------
-extern "C" void *kg_mac_label_new(const char *utf8) {
+void *kg_mac_label_new(const char *utf8) {
     KgHandle *h = KgNewHandle();
     NSTextField *label = KgMakeLabel(KgFromUTF8(utf8), NO, NO);
     h->widget = [label retain];
     return h;
 }
 
-extern "C" void kg_mac_label_set_text(void *label, const char *utf8) {
+void kg_mac_label_set_text(void *label, const char *utf8) {
     KgHandle *h = H(label);
     if (!h || !h->widget) {
         return;
@@ -730,7 +765,7 @@ extern "C" void kg_mac_label_set_text(void *label, const char *utf8) {
 // ---------------------------------------------------------------------------
 // Button.
 // ---------------------------------------------------------------------------
-extern "C" void *kg_mac_button_new(const char *utf8) {
+void *kg_mac_button_new(const char *utf8) {
     KgHandle *h = KgNewHandle();
     NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
     [button setButtonType:NSButtonTypeMomentaryPushIn];
@@ -741,7 +776,7 @@ extern "C" void *kg_mac_button_new(const char *utf8) {
     return h;
 }
 
-extern "C" void kg_mac_button_set_label(void *btn, const char *utf8) {
+void kg_mac_button_set_label(void *btn, const char *utf8) {
     KgHandle *h = H(btn);
     if (!h || !h->widget) {
         return;
@@ -753,11 +788,11 @@ extern "C" void kg_mac_button_set_label(void *btn, const char *utf8) {
     }
 }
 
-extern "C" void kg_mac_button_set_style(void *btn, int32_t style) {
+void kg_mac_button_set_style(void *btn, int32_t style) {
     KgApplyButtonStyle(H(btn), style);
 }
 
-extern "C" void kg_mac_button_on_click(void *btn, void *ud, int64_t node) {
+void kg_mac_button_on_click(void *btn, void *ud, int64_t node) {
     KgHandle *h = H(btn);
     if (!h || !h->widget) {
         return;
@@ -768,7 +803,7 @@ extern "C" void kg_mac_button_on_click(void *btn, void *ud, int64_t node) {
 // ---------------------------------------------------------------------------
 // Common widget operations.
 // ---------------------------------------------------------------------------
-extern "C" void kg_mac_widget_set_visible(void *w, int32_t visible) {
+void kg_mac_widget_set_visible(void *w, int32_t visible) {
     KgHandle *h = H(w);
     if (!h || !h->widget) {
         return;
@@ -777,7 +812,7 @@ extern "C" void kg_mac_widget_set_visible(void *w, int32_t visible) {
     [h->widget setHidden:!h->visible];
 }
 
-extern "C" void kg_mac_widget_set_enabled(void *w, int32_t enabled) {
+void kg_mac_widget_set_enabled(void *w, int32_t enabled) {
     KgHandle *h = H(w);
     if (!h || !h->widget) {
         return;
@@ -791,14 +826,14 @@ extern "C" void kg_mac_widget_set_enabled(void *w, int32_t enabled) {
     }
 }
 
-extern "C" void kg_mac_widget_free(void *w) {
+void kg_mac_widget_free(void *w) {
     KgFreeHandle(H(w));
 }
 
 // ---------------------------------------------------------------------------
 // TextField (NSTextField).
 // ---------------------------------------------------------------------------
-extern "C" void *kg_mac_entry_new(const char *utf8, const char *placeholder) {
+void *kg_mac_entry_new(const char *utf8, const char *placeholder) {
     KgHandle *h = KgNewHandle();
     NSTextField *field = [[NSTextField alloc] initWithFrame:NSZeroRect];
     field.editable = YES;
@@ -812,7 +847,7 @@ extern "C" void *kg_mac_entry_new(const char *utf8, const char *placeholder) {
     return h;
 }
 
-extern "C" void kg_mac_entry_set_text(void *entry, const char *utf8) {
+void kg_mac_entry_set_text(void *entry, const char *utf8) {
     KgHandle *h = H(entry);
     if (!h || !h->widget) {
         return;
@@ -824,7 +859,7 @@ extern "C" void kg_mac_entry_set_text(void *entry, const char *utf8) {
     }
 }
 
-extern "C" const char *kg_mac_entry_text(void *entry) {
+const char *kg_mac_entry_text(void *entry) {
     KgHandle *h = H(entry);
     if (!h || !h->widget) {
         return "";
@@ -833,7 +868,7 @@ extern "C" const char *kg_mac_entry_text(void *entry) {
     return KgCopyEntryText(field.stringValue);
 }
 
-extern "C" void kg_mac_entry_set_placeholder(void *entry, const char *utf8) {
+void kg_mac_entry_set_placeholder(void *entry, const char *utf8) {
     KgHandle *h = H(entry);
     if (!h || !h->widget) {
         return;
@@ -846,7 +881,7 @@ extern "C" void kg_mac_entry_set_placeholder(void *entry, const char *utf8) {
     }
 }
 
-extern "C" void kg_mac_entry_on_change(void *entry, void *ud, int64_t node) {
+void kg_mac_entry_on_change(void *entry, void *ud, int64_t node) {
     KgHandle *h = H(entry);
     if (!h || !h->widget) {
         return;
@@ -857,7 +892,7 @@ extern "C" void kg_mac_entry_on_change(void *entry, void *ud, int64_t node) {
 // ---------------------------------------------------------------------------
 // Checkbox (NSButton switch).
 // ---------------------------------------------------------------------------
-extern "C" void *kg_mac_check_new(const char *utf8, int32_t active) {
+void *kg_mac_check_new(const char *utf8, int32_t active) {
     KgHandle *h = KgNewHandle();
     NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
     [button setButtonType:NSButtonTypeSwitch];
@@ -868,7 +903,7 @@ extern "C" void *kg_mac_check_new(const char *utf8, int32_t active) {
     return h;
 }
 
-extern "C" void kg_mac_check_set_active(void *check, int32_t active) {
+void kg_mac_check_set_active(void *check, int32_t active) {
     KgHandle *h = H(check);
     if (!h || !h->widget) {
         return;
@@ -881,7 +916,7 @@ extern "C" void kg_mac_check_set_active(void *check, int32_t active) {
     }
 }
 
-extern "C" int32_t kg_mac_check_active(void *check) {
+int32_t kg_mac_check_active(void *check) {
     KgHandle *h = H(check);
     if (!h || !h->widget) {
         return 0;
@@ -890,7 +925,7 @@ extern "C" int32_t kg_mac_check_active(void *check) {
     return (button.state == NSControlStateValueOn) ? 1 : 0;
 }
 
-extern "C" void kg_mac_check_set_label(void *check, const char *utf8) {
+void kg_mac_check_set_label(void *check, const char *utf8) {
     KgHandle *h = H(check);
     if (!h || !h->widget) {
         return;
@@ -902,7 +937,7 @@ extern "C" void kg_mac_check_set_label(void *check, const char *utf8) {
     }
 }
 
-extern "C" void kg_mac_check_on_toggle(void *check, void *ud, int64_t node) {
+void kg_mac_check_on_toggle(void *check, void *ud, int64_t node) {
     KgHandle *h = H(check);
     if (!h || !h->widget) {
         return;
@@ -913,7 +948,7 @@ extern "C" void kg_mac_check_on_toggle(void *check, void *ud, int64_t node) {
 // ---------------------------------------------------------------------------
 // StatusPage: vertical stack with bold title + wrapping description.
 // ---------------------------------------------------------------------------
-extern "C" void *kg_mac_status_new(void) {
+void *kg_mac_status_new(void) {
     KgHandle *h = KgNewHandle();
     KgStatusView *stack = [[KgStatusView alloc] initWithFrame:NSZeroRect];
     stack.orientation = NSUserInterfaceLayoutOrientationVertical;
@@ -934,7 +969,7 @@ extern "C" void *kg_mac_status_new(void) {
     return h;
 }
 
-extern "C" void kg_mac_status_set_title(void *page, const char *utf8) {
+void kg_mac_status_set_title(void *page, const char *utf8) {
     KgHandle *h = H(page);
     if (!h || !h->widget) {
         return;
@@ -950,7 +985,7 @@ extern "C" void kg_mac_status_set_title(void *page, const char *utf8) {
     }
 }
 
-extern "C" void kg_mac_status_set_description(void *page, const char *utf8) {
+void kg_mac_status_set_description(void *page, const char *utf8) {
     KgHandle *h = H(page);
     if (!h || !h->widget) {
         return;
@@ -969,7 +1004,7 @@ extern "C" void kg_mac_status_set_description(void *page, const char *utf8) {
 // ---------------------------------------------------------------------------
 // Progress (NSProgressIndicator, 0..1 mapped to 0..100).
 // ---------------------------------------------------------------------------
-extern "C" void *kg_mac_progress_new(void) {
+void *kg_mac_progress_new(void) {
     KgHandle *h = KgNewHandle();
     NSProgressIndicator *bar = [[NSProgressIndicator alloc] initWithFrame:NSZeroRect];
     bar.indeterminate = NO;
@@ -981,7 +1016,7 @@ extern "C" void *kg_mac_progress_new(void) {
     return h;
 }
 
-extern "C" void kg_mac_progress_set_fraction(void *p, double fraction) {
+void kg_mac_progress_set_fraction(void *p, double fraction) {
     KgHandle *h = H(p);
     if (!h || !h->widget) {
         return;
@@ -1002,7 +1037,7 @@ extern "C" void kg_mac_progress_set_fraction(void *p, double fraction) {
 // ---------------------------------------------------------------------------
 // Separator (NSBox separator).
 // ---------------------------------------------------------------------------
-extern "C" void *kg_mac_separator_new(void) {
+void *kg_mac_separator_new(void) {
     KgHandle *h = KgNewHandle();
     NSBox *box = [[NSBox alloc] initWithFrame:NSZeroRect];
     box.boxType = NSBoxSeparator;

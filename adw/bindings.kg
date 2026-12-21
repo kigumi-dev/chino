@@ -19,6 +19,7 @@ extern(C) {
     fn kg_adw_box_remove(box: *mut u8, child: *mut u8)
     fn kg_adw_box_reorder(box: *mut u8, child: *mut u8, pos: i32)
     fn kg_adw_box_set_spacing(box: *mut u8, spacing: i32)
+    fn kg_adw_box_set_vertical(box: *mut u8, vertical: i32)
 
     fn kg_adw_scrolled_new() -> *mut u8
     fn kg_adw_scrolled_set_child(scroll: *mut u8, child: *mut u8)
@@ -85,25 +86,34 @@ fn buttonStyleCode(style: ui.ButtonStyle) -> i32 {
 /* ------------------------------------------------------------------------- */
 /* Thin safe wrappers around the C shim                                       */
 /* ------------------------------------------------------------------------- */
-
 fn cRun(ud: *mut u8) -> i32 {
-    unsafe { kg_adw_run(ud) }
+    unsafe {
+        kg_adw_run(ud)
+    }
 }
 
 fn cSchedule(ud: *mut u8) {
-    unsafe { kg_adw_schedule(ud) }
+    unsafe {
+        kg_adw_schedule(ud)
+    }
 }
 
 fn cSyncBegin() {
-    unsafe { kg_adw_sync_begin() }
+    unsafe {
+        kg_adw_sync_begin()
+    }
 }
 
 fn cSyncEnd() {
-    unsafe { kg_adw_sync_end() }
+    unsafe {
+        kg_adw_sync_end()
+    }
 }
 
 fn windowNew() -> *mut u8 {
-    unsafe { kg_adw_window_new() }
+    unsafe {
+        kg_adw_window_new()
+    }
 }
 
 fn windowSetTitle(win: *mut u8, title: &String) {
@@ -116,105 +126,165 @@ fn windowSetTitle(win: *mut u8, title: &String) {
 }
 
 fn windowSetContent(win: *mut u8, child: *mut u8) {
-    unsafe { kg_adw_window_set_content(win, child) }
+    unsafe {
+        kg_adw_window_set_content(win, child)
+    }
 }
 
 fn windowPresent(win: *mut u8) {
-    unsafe { kg_adw_window_present(win) }
+    unsafe {
+        kg_adw_window_present(win)
+    }
 }
 
 fn windowFree(win: *mut u8) {
-    unsafe { kg_adw_window_free(win) }
+    unsafe {
+        kg_adw_window_free(win)
+    }
 }
 
 fn boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
     unsafe {
-        kg_adw_box_new(if vertical { 1 } else { 0 }, spacing)
+        kg_adw_box_new(if vertical {
+            1
+        } else {
+            0
+        }, spacing)
     }
 }
 
 fn boxAppend(box: *mut u8, child: *mut u8) {
-    unsafe { kg_adw_box_append(box, child) }
+    unsafe {
+        kg_adw_box_append(box, child)
+    }
 }
 
 fn boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
-    unsafe { kg_adw_box_insert(box, child, pos) }
+    unsafe {
+        kg_adw_box_insert(box, child, pos)
+    }
 }
 
 fn boxRemove(box: *mut u8, child: *mut u8) {
-    unsafe { kg_adw_box_remove(box, child) }
+    unsafe {
+        kg_adw_box_remove(box, child)
+    }
 }
 
 fn boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
-    unsafe { kg_adw_box_reorder(box, child, pos) }
+    unsafe {
+        kg_adw_box_reorder(box, child, pos)
+    }
 }
 
 fn boxSetSpacing(box: *mut u8, spacing: i32) {
-    unsafe { kg_adw_box_set_spacing(box, spacing) }
+    unsafe {
+        kg_adw_box_set_spacing(box, spacing)
+    }
+}
+
+fn boxSetVertical(box: *mut u8, vertical: Bool) {
+    unsafe {
+        kg_adw_box_set_vertical(box, if vertical {
+            1
+        } else {
+            0
+        })
+    }
 }
 
 fn scrolledNew() -> *mut u8 {
-    unsafe { kg_adw_scrolled_new() }
+    unsafe {
+        kg_adw_scrolled_new()
+    }
 }
 
 fn scrolledSetChild(scroll: *mut u8, child: *mut u8) {
-    unsafe { kg_adw_scrolled_set_child(scroll, child) }
+    unsafe {
+        kg_adw_scrolled_set_child(scroll, child)
+    }
 }
 
 fn scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     unsafe {
-        kg_adw_scrolled_set_vertical(scroll, if vertical { 1 } else { 0 })
+        kg_adw_scrolled_set_vertical(scroll, if vertical {
+            1
+        } else {
+            0
+        })
     }
 }
 
 fn labelNew() -> *mut u8 {
-    unsafe { kg_adw_label_new(ffi.null[u8]()) }
+    unsafe {
+        kg_adw_label_new(ffi.null[u8]())
+    }
 }
 
 fn labelSetText(label: *mut u8, text: &String) {
     text.withUtf8((p: *const u8, n: usize) => {
         let _ = n
-        unsafe { kg_adw_label_set_text(label, p) }
+        unsafe {
+            kg_adw_label_set_text(label, p)
+        }
     })
 }
 
 fn buttonNew() -> *mut u8 {
-    unsafe { kg_adw_button_new(ffi.null[u8]()) }
+    unsafe {
+        kg_adw_button_new(ffi.null[u8]())
+    }
 }
 
 fn buttonSetLabel(btn: *mut u8, text: &String) {
     text.withUtf8((p: *const u8, n: usize) => {
         let _ = n
-        unsafe { kg_adw_button_set_label(btn, p) }
+        unsafe {
+            kg_adw_button_set_label(btn, p)
+        }
     })
 }
 
 fn buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
-    unsafe { kg_adw_button_set_style(btn, buttonStyleCode(style)) }
+    unsafe {
+        kg_adw_button_set_style(btn, buttonStyleCode(style))
+    }
 }
 
 fn buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
-    unsafe { kg_adw_button_on_click(btn, ud, node) }
+    unsafe {
+        kg_adw_button_on_click(btn, ud, node)
+    }
 }
 
 fn widgetSetEnabled(w: *mut u8, enabled: Bool) {
     unsafe {
-        kg_adw_widget_set_enabled(w, if enabled { 1 } else { 0 })
+        kg_adw_widget_set_enabled(w, if enabled {
+            1
+        } else {
+            0
+        })
     }
 }
 
 fn widgetFree(w: *mut u8) {
-    unsafe { kg_adw_widget_free(w) }
+    unsafe {
+        kg_adw_widget_free(w)
+    }
 }
 
 fn entryNew() -> *mut u8 {
-    unsafe { kg_adw_entry_new(ffi.null[u8](), ffi.null[u8]()) }
+    unsafe {
+        kg_adw_entry_new(ffi.null[u8](), ffi.null[u8]())
+    }
 }
 
 fn entrySetText(entry: *mut u8, text: &String) {
     text.withUtf8((p: *const u8, n: usize) => {
         let _ = n
-        unsafe { kg_adw_entry_set_text(entry, p) }
+        unsafe {
+            kg_adw_entry_set_text(entry, p)
+        }
     })
 }
 
@@ -227,67 +297,97 @@ fn entryText(entry: *mut u8) -> String? {
 fn entrySetPlaceholder(entry: *mut u8, text: &String) {
     text.withUtf8((p: *const u8, n: usize) => {
         let _ = n
-        unsafe { kg_adw_entry_set_placeholder(entry, p) }
+        unsafe {
+            kg_adw_entry_set_placeholder(entry, p)
+        }
     })
 }
 
 fn entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
-    unsafe { kg_adw_entry_on_change(entry, ud, node) }
+    unsafe {
+        kg_adw_entry_on_change(entry, ud, node)
+    }
 }
 
 fn checkNew(active: Bool) -> *mut u8 {
     unsafe {
-        kg_adw_check_new(ffi.null[u8](), if active { 1 } else { 0 })
+        kg_adw_check_new(ffi.null[u8](), if active {
+            1
+        } else {
+            0
+        })
     }
 }
 
 fn checkSetActive(check: *mut u8, active: Bool) {
     unsafe {
-        kg_adw_check_set_active(check, if active { 1 } else { 0 })
+        kg_adw_check_set_active(check, if active {
+            1
+        } else {
+            0
+        })
     }
 }
 
 fn checkActive(check: *mut u8) -> Bool {
-    unsafe { kg_adw_check_active(check) != 0 }
+    unsafe {
+        kg_adw_check_active(check) != 0
+    }
 }
 
 fn checkSetLabel(check: *mut u8, text: &String) {
     text.withUtf8((p: *const u8, n: usize) => {
         let _ = n
-        unsafe { kg_adw_check_set_label(check, p) }
+        unsafe {
+            kg_adw_check_set_label(check, p)
+        }
     })
 }
 
 fn checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
-    unsafe { kg_adw_check_on_toggle(check, ud, node) }
+    unsafe {
+        kg_adw_check_on_toggle(check, ud, node)
+    }
 }
 
 fn statusNew() -> *mut u8 {
-    unsafe { kg_adw_status_new() }
+    unsafe {
+        kg_adw_status_new()
+    }
 }
 
 fn statusSetTitle(page: *mut u8, title: &String) {
     title.withUtf8((p: *const u8, n: usize) => {
         let _ = n
-        unsafe { kg_adw_status_set_title(page, p) }
+        unsafe {
+            kg_adw_status_set_title(page, p)
+        }
     })
 }
 
 fn statusSetDescription(page: *mut u8, description: &String) {
     description.withUtf8((p: *const u8, n: usize) => {
         let _ = n
-        unsafe { kg_adw_status_set_description(page, p) }
+        unsafe {
+            kg_adw_status_set_description(page, p)
+        }
     })
 }
 
 fn progressNew() -> *mut u8 {
-    unsafe { kg_adw_progress_new() }
+    unsafe {
+        kg_adw_progress_new()
+    }
 }
 
 fn progressSetFraction(bar: *mut u8, fraction: f64) {
-    unsafe { kg_adw_progress_set_fraction(bar, fraction) }
+    unsafe {
+        kg_adw_progress_set_fraction(bar, fraction)
+    }
 }
 
 fn separatorNew() -> *mut u8 {
-    unsafe { kg_adw_separator_new() }
+    unsafe {
+        kg_adw_separator_new()
+    }
 }

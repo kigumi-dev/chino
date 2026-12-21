@@ -19,6 +19,8 @@ static GApplication *g_app = NULL;
 static void *g_ud = NULL;
 static int g_sync_depth = 0;
 static bool g_render_pending = false;
+static bool g_closed = false;
+static guint g_idle_id = 0;
 
 static inline bool syncing(void) {
     return g_sync_depth > 0;
@@ -34,16 +36,19 @@ static void app_activate(GApplication *app, gpointer user_data) {
 }
 
 static void idle_render(gpointer data) {
+    g_idle_id = 0;
     g_render_pending = false;
-    kg_chino_adw_render(data);
+    if (!g_closed) {
+        kg_chino_adw_render(data);
+    }
 }
 
 void kg_adw_schedule(void *ud) {
-    if (g_render_pending) {
+    if (g_closed || g_render_pending) {
         return;
     }
     g_render_pending = true;
-    g_idle_add_once(idle_render, ud);
+    g_idle_id = g_idle_add_once(idle_render, ud);
 }
 
 void kg_adw_sync_begin(void) {
@@ -57,20 +62,33 @@ void kg_adw_sync_end(void) {
 }
 
 int32_t kg_adw_run(void *ud) {
+    if (g_idle_id != 0) {
+        g_source_remove(g_idle_id);
+        g_idle_id = 0;
+    }
     AdwApplication *app = adw_application_new("dev.kigumi.chino", G_APPLICATION_DEFAULT_FLAGS);
     if (!app) {
+        g_closed = true;
+        g_render_pending = false;
         return 1;
     }
     g_app = G_APPLICATION(app);
     g_ud = ud;
     g_sync_depth = 0;
     g_render_pending = false;
+    g_closed = false;
     g_signal_connect(app, "activate", G_CALLBACK(app_activate), ud);
 
     char arg0[] = "chino";
     char *argv[] = {arg0, NULL};
     int status = g_application_run(G_APPLICATION(app), 1, argv);
 
+    g_closed = true;
+    if (g_idle_id != 0) {
+        g_source_remove(g_idle_id);
+        g_idle_id = 0;
+    }
+    g_render_pending = false;
     g_app = NULL;
     g_ud = NULL;
     g_object_unref(app);
@@ -86,6 +104,7 @@ static gboolean window_close_request(GtkWindow *win, gpointer user_data) {
     (void)user_data;
     /* Stop the default destroy handler; Kigumi tears the tree down after the
      * main loop returns so widget refcounts stay well defined. */
+    g_closed = true;
     if (g_app) {
         g_application_quit(g_app);
     }
@@ -147,6 +166,25 @@ static GtkWidget *box_child_at(GtkWidget *box, int32_t pos) {
     return child;
 }
 
+static int32_t box_child_index(GtkWidget *box, GtkWidget *child) {
+    int32_t index = 0;
+    for (GtkWidget *c = gtk_widget_get_first_child(box); c; c = gtk_widget_get_next_sibling(c)) {
+        if (c == child) {
+            return index;
+        }
+        index++;
+    }
+    return -1;
+}
+
+static int32_t box_child_count(GtkWidget *box) {
+    int32_t count = 0;
+    for (GtkWidget *c = gtk_widget_get_first_child(box); c; c = gtk_widget_get_next_sibling(c)) {
+        count++;
+    }
+    return count;
+}
+
 static void box_insert_at(GtkWidget *box, GtkWidget *child, int32_t pos) {
     if (pos <= 0) {
         gtk_box_prepend(GTK_BOX(box), child);
@@ -197,10 +235,36 @@ void kg_adw_box_reorder(void *box, void *child, int32_t pos) {
     }
     GtkWidget *b = GTK_WIDGET(box);
     GtkWidget *c = GTK_WIDGET(child);
-    if (gtk_widget_get_parent(c) == b) {
-        gtk_box_remove(GTK_BOX(b), c);
+    const int32_t current = box_child_index(b, c);
+    if (current < 0) {
+        box_insert_at(b, c, pos);
+        return;
     }
-    box_insert_at(b, c, pos);
+    const int32_t count = box_child_count(b);
+    int32_t target = pos <= 0 ? 0 : pos;
+    if (target >= count) {
+        target = count - 1;
+    }
+    if (current == target) {
+        return;
+    }
+    GtkWidget *sibling = NULL;
+    if (target > 0) {
+        int32_t want = target - 1;
+        for (GtkWidget *candidate = gtk_widget_get_first_child(b);
+             candidate;
+             candidate = gtk_widget_get_next_sibling(candidate)) {
+            if (candidate == c) {
+                continue;
+            }
+            if (want == 0) {
+                sibling = candidate;
+                break;
+            }
+            want--;
+        }
+    }
+    gtk_box_reorder_child_after(GTK_BOX(b), c, sibling);
 }
 
 /* Extension beyond the minimum contract: apply BoxProps/ListProps spacing. */
@@ -209,6 +273,17 @@ void kg_adw_box_set_spacing(void *box, int32_t spacing) {
         return;
     }
     gtk_box_set_spacing(GTK_BOX(box), spacing);
+}
+
+void kg_adw_box_set_vertical(void *box, int32_t vertical) {
+    if (!box) {
+        return;
+    }
+    GtkWidget *b = GTK_WIDGET(box);
+    const GtkOrientation orientation = vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL;
+    if (gtk_orientable_get_orientation(GTK_ORIENTABLE(b)) != orientation) {
+        gtk_orientable_set_orientation(GTK_ORIENTABLE(b), orientation);
+    }
 }
 
 /* ------------------------------------------------------------------------- */
@@ -337,7 +412,7 @@ static void connect_event(void *instance, const char *signal, GCallback cb, void
 
 static void on_button_clicked(GtkButton *btn, gpointer user_data) {
     (void)btn;
-    if (syncing()) {
+    if (syncing() || g_closed) {
         return;
     }
     EventData *ev = user_data;
@@ -385,7 +460,7 @@ void kg_adw_entry_set_placeholder(void *entry, const char *utf8) {
 }
 
 static void on_entry_changed(GtkEditable *editable, gpointer user_data) {
-    if (syncing()) {
+    if (syncing() || g_closed) {
         return;
     }
     EventData *ev = user_data;
@@ -433,7 +508,7 @@ void kg_adw_check_set_label(void *check, const char *utf8) {
 }
 
 static void on_check_toggled(GtkCheckButton *check, gpointer user_data) {
-    if (syncing()) {
+    if (syncing() || g_closed) {
         return;
     }
     EventData *ev = user_data;
@@ -469,7 +544,13 @@ void kg_adw_status_set_description(void *page, const char *utf8) {
     if (!page) {
         return;
     }
-    adw_status_page_set_description(ADW_STATUS_PAGE(page), utf8 ? utf8 : NULL);
+    if (!utf8) {
+        adw_status_page_set_description(ADW_STATUS_PAGE(page), NULL);
+        return;
+    }
+    char *escaped = g_markup_escape_text(utf8, -1);
+    adw_status_page_set_description(ADW_STATUS_PAGE(page), escaped);
+    g_free(escaped);
 }
 
 /* ------------------------------------------------------------------------- */

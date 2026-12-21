@@ -2,6 +2,6 @@ pub type Runtime = {
     pub markDirty fn() -> Void
 }
 
-pub fn Runtime.invalidate(self) -> Void {
+pub fn Runtime.invalidate(self) {
     (self.markDirty)()
 }

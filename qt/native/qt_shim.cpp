@@ -106,6 +106,9 @@ extern "C" int32_t kg_qt_run(void* ud) {
 }
 
 extern "C" void kg_qt_cleanup(void) {
+    g_syncing = false;
+    g_closed.store(true);
+    g_scheduled.store(false);
     if (g_app) {
         delete g_app;
         g_app = nullptr;
@@ -296,14 +299,22 @@ extern "C" void kg_qt_box_reorder(void* box, void* child, int32_t pos) {
     if (!b || !c || !b->box || !c->widget) {
         return;
     }
+    const int count = b->box->count();
+    int at = pos <= 0 ? 0 : pos;
     const int idx = b->box->indexOf(c->widget);
     if (idx >= 0) {
+        if (count > 0 && at >= count) {
+            at = count - 1;
+        }
+        if (idx == at) {
+            c->widget->setVisible(c->visible);
+            return;
+        }
         b->box->removeWidget(c->widget);
     }
-    int at = pos <= 0 ? 0 : pos;
-    const int count = b->box->count();
-    if (at > count) {
-        at = count;
+    const int remaining = b->box->count();
+    if (at > remaining) {
+        at = remaining;
     }
     b->box->insertWidget(at, c->widget);
     c->widget->setVisible(c->visible);

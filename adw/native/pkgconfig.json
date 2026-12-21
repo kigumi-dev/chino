@@ -5,426 +5,300 @@
     "gtk4"
   ],
   "tool": {
-    "path": "/tmp/chino-gen-filter",
-    "digest": "f3710868cb64d128be51ab330811024217949fff499ed2f58c58e993451487b9"
+    "path": "/tmp/pcwrap.py",
+    "digest": "f017ee6293d548f29b594e9cd9b2d8d3ccc4d2169de3dedc9081762e0b2bfad2"
   },
-  "toolVersion": "2.5.1",
+  "toolVersion": "0.29.2",
   "environment": {
-    "PKG_CONFIG_PATH": "/nix/store/dwf376lb6q1ljqgrc4x242z83g7rz6ha-gtk4-4.24.1-dev/lib/pkgconfig:/nix/store/x07z669vb6piavf56c85ghhi2s3b6srk-cairo-1.18.6-dev/lib/pkgconfig:/nix/store/n1hcv1z11lb114lpl08wm6b8np3nbdak-fontconfig-2.18.3-dev/lib/pkgconfig:/nix/store/hv3fndqjr1bvk6095ycggj8rkkhq0fyl-freetype-2.14.3-dev/lib/pkgconfig:/nix/store/mz2hywdfvzydizphbrl8svjn5bh4flxk-zlib-1.4-dev/share/pkgconfig:/nix/store/x5hvd392j647rh5mchdzmy0hq91y2byh-bzip2-1.0.8-dev/lib/pkgconfig:/nix/store/hyfrd30s8br21788jf4w25wybh673693-brotli-1.2.1-dev/lib/pkgconfig:/nix/store/g3i7klv91h1klilzdgswhg70yfgwd1s9-libpng-apng-1.6.59-dev/lib/pkgconfig:/nix/store/fp7fg186gs1662zi03vkfmxgh8x9gz87-expat-2.10.0-dev/lib/pkgconfig:/nix/store/4dspqhpj5jb89cj8z1y4gnialbmhwz77-pixman-0.46.4/lib/pkgconfig:/nix/store/p5l12dqzcwcr9a2nmjd9jwy0fp7wjh72-libxext-1.3.7-dev/lib/pkgconfig:/nix/store/q16mi309ijgy4lxjlcsq2h5ll90q1lr4-xorgproto-2025.1/share/pkgconfig:/nix/store/fwfvspdxbqa2rp6l7m97qy161dk6a72q-libxau-1.0.12-dev/lib/pkgconfig:/nix/store/pxrslk4dxgrxk6ij7ml1jz3qb96bp5gz-libxrender-0.9.13-dev/lib/pkgconfig:/nix/store/339qfwss25ayarxw66sg4bk3nf8769mm-libx11-1.8.14-dev/lib/pkgconfig:/nix/store/kljinrxqwfpbqm3a5f5qhnkrcpkm3ik1-libxcb-1.17.0-dev/lib/pkgconfig:/nix/store/zx7zsmfkdszvk01wfafvi8lg5shcjln9-glib-2.90.1-dev/lib/pkgconfig:/nix/store/r0n8shipbvwcs55dgx8z7phj1p7cziwi-libffi-3.8.0-dev/lib/pkgconfig:/nix/store/mm6xbx0lssyraszmy5r87pwjjxrmnh78-gdk-pixbuf-2.44.8-dev/lib/pkgconfig:/nix/store/s4l4axsdiyg98qblgzk58hav94waknjj-libtiff-4.7.2-dev/lib/pkgconfig:/nix/store/mv091nld1y4hlqkyih6725n3i40iz4j6-libjpeg-turbo-3.2.1-dev/lib/pkgconfig:/nix/store/sfnb4k5hrk4bh2m5jw2wfl6xpnq8ambf-zstd-1.5.7-dev/lib/pkgconfig:/nix/store/2479x1m401clqkf2c91i1zrf0fnkplwn-libdeflate-1.26/lib/pkgconfig:/nix/store/sb7q2k8nrwpdqmpjcmwdq7lzgz86q0d8-xz-5.8.4-dev/lib/pkgconfig:/nix/store/qg88swfxxdcf4n694mk7vzimdxf78ajc-libwebp-1.6.0/lib/pkgconfig:/nix/store/8pkrjzv4ibvp67181rsk6nj8bh462svm-lerc-4.3.0-dev/lib/pkgconfig:/nix/store/3ff4d26sy8s2js3yfry13bi4c77wqm38-graphene-1.10.8-dev/lib/pkgconfig:/nix/store/jpcjb55p87knkfcwgk8nm0l1czf6njrd-pango-1.58.2-dev/lib/pkgconfig:/nix/store/y829iiib901dnmw95i7dsk15nbvz7h2b-harfbuzz-14.5.1-dev/lib/pkgconfig:/nix/store/7chfinl6grg3v5m731q4wxkkd2l00b4q-graphite2-1.3.15-dev/lib/pkgconfig:/nix/store/hhry5dxmch515jf1r7q25ajxppcnlpp5-libxft-2.3.9-dev/lib/pkgconfig:/nix/store/qgk8mvrqsn9f0fkv9c45v3ah0m2l9np7-wayland-1.26.0-dev/lib/pkgconfig:/nix/store/adj7pdmy1b0h48n0l6h6hs2mjb85rl50-vulkan-loader-1.4.363.0-dev/lib/pkgconfig:/nix/store/gxs4f3va43lbdy40vkg6lfaxqdzrnh7b-gsettings-desktop-schemas-51.0/share/pkgconfig:/nix/store/9n09aajiwh70f5asq289dl29719vzzcy-libadwaita-1.10.0-dev/lib/pkgconfig:/nix/store/pwkbkjp8zn8h90l9snrhddf2xw0gf1xr-libsysprof-capture-50.0/lib/pkgconfig:/tmp/chino-gen-pc"
+    "PKG_CONFIG_PATH": "/nix/store/cwfx8h013937pyn4ipvg7nf1s1v4la7x-gtk4-4.20.3-dev/lib/pkgconfig:/nix/store/bvk4cw5w1h1nw6fy1z7zn2hqkvcc6d2i-cairo-1.18.4-dev/lib/pkgconfig:/nix/store/q7kqw6kpkpwqlwi51lj4aih5rjb7g9n0-fontconfig-2.17.1-dev/lib/pkgconfig:/nix/store/d4i1vzn8wsna9rjcc2h55qcsnd8mg815-freetype-2.13.3-dev/lib/pkgconfig:/nix/store/wlafyp4d5mjdfvkj88m4l2a84fzcxjfv-zlib-1.3.1-dev/lib/pkgconfig:/nix/store/8wi90rgjxgdaxm1hn7w05c9j9lq4rj7p-bzip2-1.0.8-dev/lib/pkgconfig:/nix/store/gm1v2azbnb96yi4fapfd1jx9f0jrnpzq-brotli-1.2.0-dev/lib/pkgconfig:/nix/store/d3z2mb1hqk0pmzal1i07bra1gwnj4k52-libpng-apng-1.6.53-dev/lib/pkgconfig:/nix/store/fzlg63ychmmpwvb71asyp7x2n83kllv3-pixman-0.46.4/lib/pkgconfig:/nix/store/7bjf4y2jf16gbin2dz8zs7kzj7im6x5g-libxext-1.3.6-dev/lib/pkgconfig:/nix/store/v80f5g95bb540sz5qd3cjbzis091p015-xorgproto-2025.1/share/pkgconfig:/nix/store/gn4drv7qfx1irarq6s0gdvisb3vizcnw-libxau-1.0.12-dev/lib/pkgconfig:/nix/store/4b5ins5hx2b7cz3fynfhifdkz1icivka-libxrender-0.9.12-dev/lib/pkgconfig:/nix/store/bd3w1kiylx50mbdq1qnghxnrk7rqw7ib-libx11-1.8.12-dev/lib/pkgconfig:/nix/store/p5njybaid5r8bzxg7h720icgf4jx105z-libxcb-1.17.0-dev/lib/pkgconfig:/nix/store/50fnfi2484nn8dzbh7ric41a96ml3581-glib-2.86.3-dev/lib/pkgconfig:/nix/store/kp4j3zz6n72s20v636c3w85agj7c24s6-libffi-3.5.2-dev/lib/pkgconfig:/nix/store/4ndhnsp212zd65c80yvs9dvyhdkxndj7-gdk-pixbuf-2.44.4-dev/lib/pkgconfig:/nix/store/va7aw688kh63rssi5xq7wkcy23m0vrrj-libtiff-4.7.1-dev/lib/pkgconfig:/nix/store/zvgzs9fz5bsc8qlxpnw4q4d3c0lb5ibh-libjpeg-turbo-3.1.3-dev/lib/pkgconfig:/nix/store/pxflbf7xxl2z11q32c7cqfi41b3w5v8p-graphene-1.10.8-dev/lib/pkgconfig:/nix/store/3rb207jds7cqrr59x8yi7h44d7q8s0hm-pango-1.57.0-dev/lib/pkgconfig:/nix/store/x5ydpx2a4pcgzl5y0qklvr3znkdc3ab2-harfbuzz-12.3.0-dev/lib/pkgconfig:/nix/store/iwxsh5cnkipy9g0gjyd8i182srh89xfx-graphite2-1.3.14-dev/lib/pkgconfig:/nix/store/mdl8844gk86mwmf7j13xiyip901ip731-libxft-2.3.9-dev/lib/pkgconfig:/nix/store/py742dlf2lknyw7p25xh6jc2vkappw5f-wayland-1.24.0-dev/lib/pkgconfig:/nix/store/4il80m1svmkzlyn1k6c8vsd7iwypih79-vulkan-loader-1.4.335.0-dev/lib/pkgconfig:/nix/store/ardc48431c6fl1wjqcvjdngp2wd7aqpq-gsettings-desktop-schemas-49.1/share/pkgconfig:/nix/store/fasihsi14x3vrlaw9vmy656m6203hlwb-libadwaita-1.8.3-dev/lib/pkgconfig"
   },
   "packages": [
     {
-      "name": "Lerc",
-      "version": "4.3.0",
-      "path": "/nix/store/8pkrjzv4ibvp67181rsk6nj8bh462svm-lerc-4.3.0-dev/lib/pkgconfig/Lerc.pc",
-      "digest": "e5f64c66c479bad986163cd5157cfda4ca4d871bc0af2223ac318af3e854c9f8"
-    },
-    {
-      "name": "blkid",
-      "version": "2.41.3",
-      "path": "/usr/lib/x86_64-linux-gnu/pkgconfig/blkid.pc",
-      "digest": "4332d61c0f1035344626da7e5af69e341d5b5ef86de712e1e05551fc556cdb34"
-    },
-    {
       "name": "bzip2",
       "version": "1.0.8",
-      "path": "/nix/store/x5hvd392j647rh5mchdzmy0hq91y2byh-bzip2-1.0.8-dev/lib/pkgconfig/bzip2.pc",
-      "digest": "530c26faa69cb32cc02786299aa47f67c70f805e8b1c9733e7e63b4b02458c3f"
+      "path": "/nix/store/8wi90rgjxgdaxm1hn7w05c9j9lq4rj7p-bzip2-1.0.8-dev/lib/pkgconfig/bzip2.pc",
+      "digest": "116db6cb39ced15dedbb74961d1f0a87f622e60b341a97534cc0102ba2145a44"
     },
     {
       "name": "cairo",
-      "version": "1.18.6",
-      "path": "/nix/store/x07z669vb6piavf56c85ghhi2s3b6srk-cairo-1.18.6-dev/lib/pkgconfig/cairo.pc",
-      "digest": "e8cc2d6d4cbc0eefeffaa9f2f44e1d8f12c9b69d596e37dfb3d0ca16a23b7d57"
+      "version": "1.18.4",
+      "path": "/nix/store/bvk4cw5w1h1nw6fy1z7zn2hqkvcc6d2i-cairo-1.18.4-dev/lib/pkgconfig/cairo.pc",
+      "digest": "3811d1c35bd19253a4f4269b07a3ec329ffcdff11652455e14a1f7c76f1ce2c5"
     },
     {
       "name": "cairo-gobject",
-      "version": "1.18.6",
-      "path": "/nix/store/x07z669vb6piavf56c85ghhi2s3b6srk-cairo-1.18.6-dev/lib/pkgconfig/cairo-gobject.pc",
-      "digest": "96970e24ed1c036365c724e4670abfaff4d96bbd4820713dc1822f4e4f26c818"
-    },
-    {
-      "name": "datrie-0.2",
-      "version": "0.2.14",
-      "path": "/usr/lib/x86_64-linux-gnu/pkgconfig/datrie-0.2.pc",
-      "digest": "325664cf615e565f70dd35e691e7515a01c288229a2592385efc6c34a22eae0d"
-    },
-    {
-      "name": "expat",
-      "version": "2.10.0",
-      "path": "/nix/store/fp7fg186gs1662zi03vkfmxgh8x9gz87-expat-2.10.0-dev/lib/pkgconfig/expat.pc",
-      "digest": "44e03ebb6fdbd4b1b83bf49c5576862c5ac93f0317adef1655d12790df3484a4"
+      "version": "1.18.4",
+      "path": "/nix/store/bvk4cw5w1h1nw6fy1z7zn2hqkvcc6d2i-cairo-1.18.4-dev/lib/pkgconfig/cairo-gobject.pc",
+      "digest": "8d25865e9f963155ed88b495323c65991a25d634cf397fe014c82b09fd5da106"
     },
     {
       "name": "fontconfig",
-      "version": "2.18.3",
-      "path": "/nix/store/n1hcv1z11lb114lpl08wm6b8np3nbdak-fontconfig-2.18.3-dev/lib/pkgconfig/fontconfig.pc",
-      "digest": "1841acfb13b20712413b61bc6555ca355616fa7fd630d2e4cb58e030e38246a2"
+      "version": "2.17.1",
+      "path": "/nix/store/q7kqw6kpkpwqlwi51lj4aih5rjb7g9n0-fontconfig-2.17.1-dev/lib/pkgconfig/fontconfig.pc",
+      "digest": "84e362f210e29314abe3d2eff0a6b2685ca236568d0a701bf2c8b5883f219021"
     },
     {
       "name": "freetype2",
-      "version": "26.6.20",
-      "path": "/nix/store/hv3fndqjr1bvk6095ycggj8rkkhq0fyl-freetype-2.14.3-dev/lib/pkgconfig/freetype2.pc",
-      "digest": "80b6a81ae5717bbdd5b5e4cf8fc9dbdd88852071580d916db717a0df9c3d04cc"
-    },
-    {
-      "name": "fribidi",
-      "version": "1.0.16",
-      "path": "/usr/lib/x86_64-linux-gnu/pkgconfig/fribidi.pc",
-      "digest": "7084648ccea2622c7629427bfaee58fed1a33dcaf4f57fe1608598e6fa4f9fd6"
+      "version": "26.2.20",
+      "path": "/nix/store/d4i1vzn8wsna9rjcc2h55qcsnd8mg815-freetype-2.13.3-dev/lib/pkgconfig/freetype2.pc",
+      "digest": "b171f258d3e5192c0d2ea51c5e8a78a4d60a32769f0242992b4a8ccb2b025e42"
     },
     {
       "name": "gdk-pixbuf-2.0",
-      "version": "2.44.8",
-      "path": "/nix/store/mm6xbx0lssyraszmy5r87pwjjxrmnh78-gdk-pixbuf-2.44.8-dev/lib/pkgconfig/gdk-pixbuf-2.0.pc",
-      "digest": "673e42c4418e325555795678eadf4904c6f920bd973fd19f09c7771c3469ed95"
+      "version": "2.44.4",
+      "path": "/nix/store/4ndhnsp212zd65c80yvs9dvyhdkxndj7-gdk-pixbuf-2.44.4-dev/lib/pkgconfig/gdk-pixbuf-2.0.pc",
+      "digest": "a3e956b6ea476e8a94c828282c7af7a747061f63b8466c5279e398e008fb1c30"
     },
     {
       "name": "gio-2.0",
-      "version": "2.90.1",
-      "path": "/nix/store/zx7zsmfkdszvk01wfafvi8lg5shcjln9-glib-2.90.1-dev/lib/pkgconfig/gio-2.0.pc",
-      "digest": "c4ee1517015b7fc2b10889e645e103d87d5894cbc95bbde7393f4176cfbe6bc9"
+      "version": "2.86.3",
+      "path": "/nix/store/50fnfi2484nn8dzbh7ric41a96ml3581-glib-2.86.3-dev/lib/pkgconfig/gio-2.0.pc",
+      "digest": "dfa1925f8b2a1ab2dc3446dd4533c1bfd519fa3894df57e11e4dd6060ecc7012"
     },
     {
       "name": "glib-2.0",
-      "version": "2.90.1",
-      "path": "/nix/store/zx7zsmfkdszvk01wfafvi8lg5shcjln9-glib-2.90.1-dev/lib/pkgconfig/glib-2.0.pc",
-      "digest": "e080845dfb80624638f3761d1c5d49f9f948c5cd413b7a854ea12e9840da1afa"
+      "version": "2.86.3",
+      "path": "/nix/store/50fnfi2484nn8dzbh7ric41a96ml3581-glib-2.86.3-dev/lib/pkgconfig/glib-2.0.pc",
+      "digest": "108f57b34040b0c10c378c591cf9e1ca49948853e881701d4e1e5b574060d0a2"
     },
     {
       "name": "gmodule-no-export-2.0",
-      "version": "2.90.1",
-      "path": "/nix/store/zx7zsmfkdszvk01wfafvi8lg5shcjln9-glib-2.90.1-dev/lib/pkgconfig/gmodule-no-export-2.0.pc",
-      "digest": "6d96772c43d12270f6ef2d5b4e2965b53ddd18dda17309476e65e5b3e844c0ea"
+      "version": "2.86.3",
+      "path": "/nix/store/50fnfi2484nn8dzbh7ric41a96ml3581-glib-2.86.3-dev/lib/pkgconfig/gmodule-no-export-2.0.pc",
+      "digest": "0a6134fe16a0117e20f0132c9837bfe6dd9ccef4039f85f0c7a01fbf14609666"
     },
     {
       "name": "gobject-2.0",
-      "version": "2.90.1",
-      "path": "/nix/store/zx7zsmfkdszvk01wfafvi8lg5shcjln9-glib-2.90.1-dev/lib/pkgconfig/gobject-2.0.pc",
-      "digest": "5155d9cc909c007cddd146829c1beb78ddf1eb41ef408dfeab8ad5b9f0f5e767"
+      "version": "2.86.3",
+      "path": "/nix/store/50fnfi2484nn8dzbh7ric41a96ml3581-glib-2.86.3-dev/lib/pkgconfig/gobject-2.0.pc",
+      "digest": "357cd1506e6308be7ed02752600e20914b3814abaabb9c821c8aa399a6c06c86"
     },
     {
       "name": "graphene-1.0",
       "version": "1.10.8",
-      "path": "/nix/store/3ff4d26sy8s2js3yfry13bi4c77wqm38-graphene-1.10.8-dev/lib/pkgconfig/graphene-1.0.pc",
-      "digest": "00bc5892a31dbfa48385103c462ac8eb9c55eb8a95b1c3dba51c4d4a4a8ef665"
+      "path": "/nix/store/pxflbf7xxl2z11q32c7cqfi41b3w5v8p-graphene-1.10.8-dev/lib/pkgconfig/graphene-1.0.pc",
+      "digest": "5e9116b50a466e44218c8a5f5e3f0827efbcdf95ac193bdecd704402e04418cb"
     },
     {
       "name": "graphene-gobject-1.0",
       "version": "1.10.8",
-      "path": "/nix/store/3ff4d26sy8s2js3yfry13bi4c77wqm38-graphene-1.10.8-dev/lib/pkgconfig/graphene-gobject-1.0.pc",
-      "digest": "2b1dc745f024b4d357e2be78e4913b67d834c80b74a25a9aa2c2d178afac3b0d"
+      "path": "/nix/store/pxflbf7xxl2z11q32c7cqfi41b3w5v8p-graphene-1.10.8-dev/lib/pkgconfig/graphene-gobject-1.0.pc",
+      "digest": "4c2af9ee6b23935364ccf657dd53388e4daf88d393064995474112646d951628"
     },
     {
       "name": "graphite2",
-      "version": "3.3.1",
-      "path": "/nix/store/7chfinl6grg3v5m731q4wxkkd2l00b4q-graphite2-1.3.15-dev/lib/pkgconfig/graphite2.pc",
-      "digest": "08bb0712f260703f8ac585ae15ec0b7e1162fd45b1db13c08b1015d00c0d5e90"
+      "version": "3.0.1",
+      "path": "/nix/store/iwxsh5cnkipy9g0gjyd8i182srh89xfx-graphite2-1.3.14-dev/lib/pkgconfig/graphite2.pc",
+      "digest": "4a1e1aa938703f928b8887a773a4e409b80f7c6ba51b2720cb914595b6c5a27d"
     },
     {
       "name": "gtk4",
-      "version": "4.24.1",
-      "path": "/nix/store/dwf376lb6q1ljqgrc4x242z83g7rz6ha-gtk4-4.24.1-dev/lib/pkgconfig/gtk4.pc",
-      "digest": "e484af69040310e64b05504d6025f83f616eaf60b2cf5190d15aa3d6b657450f"
+      "version": "4.20.3",
+      "path": "/nix/store/cwfx8h013937pyn4ipvg7nf1s1v4la7x-gtk4-4.20.3-dev/lib/pkgconfig/gtk4.pc",
+      "digest": "daab0070e3656d9111e0470a8c2f6a98af4c01b50db74286bcaa7e1cbeadd057"
     },
     {
       "name": "harfbuzz",
-      "version": "14.5.1",
-      "path": "/nix/store/y829iiib901dnmw95i7dsk15nbvz7h2b-harfbuzz-14.5.1-dev/lib/pkgconfig/harfbuzz.pc",
-      "digest": "aa715991cb55e1f6087292c0e62bb4b0d7f669c4759808bebc7867bc65f2c78d"
+      "version": "12.3.0",
+      "path": "/nix/store/x5ydpx2a4pcgzl5y0qklvr3znkdc3ab2-harfbuzz-12.3.0-dev/lib/pkgconfig/harfbuzz.pc",
+      "digest": "0bf59e1733e5648d9ed9ddc1a68b847adcb2f0de334cf3f7e31d498b13780007"
     },
     {
       "name": "harfbuzz-gobject",
-      "version": "14.5.1",
-      "path": "/nix/store/y829iiib901dnmw95i7dsk15nbvz7h2b-harfbuzz-14.5.1-dev/lib/pkgconfig/harfbuzz-gobject.pc",
-      "digest": "ce7085333c0fa38e811338db762a406850ee68761a1ecd78336ec439adc0a151"
+      "version": "12.3.0",
+      "path": "/nix/store/x5ydpx2a4pcgzl5y0qklvr3znkdc3ab2-harfbuzz-12.3.0-dev/lib/pkgconfig/harfbuzz-gobject.pc",
+      "digest": "d429c8476d0d41d8ea28ee9a50bcb5b4e897dc54fc1319569535665af553670b"
     },
     {
       "name": "kbproto",
       "version": "1.0.7",
-      "path": "/nix/store/q16mi309ijgy4lxjlcsq2h5ll90q1lr4-xorgproto-2025.1/share/pkgconfig/kbproto.pc",
-      "digest": "cdc415f4c85cd8ebab06b3f2e889aa532649c37236ce92a5e34e5f5b61215377"
+      "path": "/nix/store/v80f5g95bb540sz5qd3cjbzis091p015-xorgproto-2025.1/share/pkgconfig/kbproto.pc",
+      "digest": "2dfd7c844967fc9705c814ecc5235196d0ed44bbdd179292a5154453b166df34"
     },
     {
       "name": "libadwaita-1",
-      "version": "1.10.0",
-      "path": "/nix/store/9n09aajiwh70f5asq289dl29719vzzcy-libadwaita-1.10.0-dev/lib/pkgconfig/libadwaita-1.pc",
-      "digest": "02a5b0e9a4c467da59489b6521307cc20967f40d37ad006128c853cec4b5ed8d"
+      "version": "1.8.3",
+      "path": "/nix/store/fasihsi14x3vrlaw9vmy656m6203hlwb-libadwaita-1.8.3-dev/lib/pkgconfig/libadwaita-1.pc",
+      "digest": "2834024545a45726abafc724fa05938a575fa2384b5e8df133254a12f852220b"
     },
     {
       "name": "libbrotlicommon",
-      "version": "1.2.1",
-      "path": "/nix/store/hyfrd30s8br21788jf4w25wybh673693-brotli-1.2.1-dev/lib/pkgconfig/libbrotlicommon.pc",
-      "digest": "d3fda77dd4bd7434bd57612e339d3dbfc4044127e745a2961ad39d751bd0fe03"
+      "version": "1.2.0",
+      "path": "/nix/store/gm1v2azbnb96yi4fapfd1jx9f0jrnpzq-brotli-1.2.0-dev/lib/pkgconfig/libbrotlicommon.pc",
+      "digest": "96fa2b33df10e38034c95e4da605142bdcf279cec925ed1b4fa4bfed11c9d1b6"
     },
     {
       "name": "libbrotlidec",
-      "version": "1.2.1",
-      "path": "/nix/store/hyfrd30s8br21788jf4w25wybh673693-brotli-1.2.1-dev/lib/pkgconfig/libbrotlidec.pc",
-      "digest": "25fa22a59f5b34bdc8d90090eecfdb5d6c612462629deaa1cebec90b1fbc0fea"
-    },
-    {
-      "name": "libdeflate",
-      "version": "1.26",
-      "path": "/nix/store/2479x1m401clqkf2c91i1zrf0fnkplwn-libdeflate-1.26/lib/pkgconfig/libdeflate.pc",
-      "digest": "71b76b8dcf7be633873ea0772bc6f7b4ffadd84c79ed395ce326ed224f045d59"
+      "version": "1.2.0",
+      "path": "/nix/store/gm1v2azbnb96yi4fapfd1jx9f0jrnpzq-brotli-1.2.0-dev/lib/pkgconfig/libbrotlidec.pc",
+      "digest": "7a528bd60573125f70f7b0531fa9a63a1faf8026926b85d3c0f98a702e70e914"
     },
     {
       "name": "libffi",
-      "version": "3.8.0",
-      "path": "/nix/store/r0n8shipbvwcs55dgx8z7phj1p7cziwi-libffi-3.8.0-dev/lib/pkgconfig/libffi.pc",
-      "digest": "425dd1cf449685dd3fa5d2b8a1c3db7f6a5b7265c1d5fc915153f83d63b6cb02"
+      "version": "3.5.2",
+      "path": "/nix/store/kp4j3zz6n72s20v636c3w85agj7c24s6-libffi-3.5.2-dev/lib/pkgconfig/libffi.pc",
+      "digest": "79b6b2374a5ae67186ae7dd383cbfcde44845be27ca909102a44720c04906361"
     },
     {
       "name": "libjpeg",
-      "version": "3.2.1",
-      "path": "/nix/store/mv091nld1y4hlqkyih6725n3i40iz4j6-libjpeg-turbo-3.2.1-dev/lib/pkgconfig/libjpeg.pc",
-      "digest": "7d3170cdb15323dea15f3eb26dba6c49ab499d77376995dc91eb2d4432e733c6"
-    },
-    {
-      "name": "liblzma",
-      "version": "5.8.4",
-      "path": "/nix/store/sb7q2k8nrwpdqmpjcmwdq7lzgz86q0d8-xz-5.8.4-dev/lib/pkgconfig/liblzma.pc",
-      "digest": "6763f6283c352be39172d1dc5b15ed8f2d23ebe24a2ae523187cf025a86e52b8"
-    },
-    {
-      "name": "libpcre2-8",
-      "version": "10.46",
-      "path": "/usr/lib/x86_64-linux-gnu/pkgconfig/libpcre2-8.pc",
-      "digest": "e8a4f06ff365fd5b5879b89b44ab740709de28e1947f6a08a8efa8948fd827d4"
+      "version": "3.1.3",
+      "path": "/nix/store/zvgzs9fz5bsc8qlxpnw4q4d3c0lb5ibh-libjpeg-turbo-3.1.3-dev/lib/pkgconfig/libjpeg.pc",
+      "digest": "0272a687ae4ca7e02c46c65230476bd2f33d4f21112bc86018ac3c38c02fe227"
     },
     {
       "name": "libpng",
-      "version": "1.6.59",
-      "path": "/nix/store/g3i7klv91h1klilzdgswhg70yfgwd1s9-libpng-apng-1.6.59-dev/lib/pkgconfig/libpng.pc",
-      "digest": "e04eddf11597f16eb8f31dda2812498210ac0fa0ff357927316b2ffef69973d9"
-    },
-    {
-      "name": "libselinux",
-      "version": "3.9",
-      "path": "/usr/lib/x86_64-linux-gnu/pkgconfig/libselinux.pc",
-      "digest": "959ea2688c83eae0c692ab795a37fbe59c9c0d7f4b4b7c9c8862f5ed4532a71a"
-    },
-    {
-      "name": "libsepol",
-      "version": "3.9",
-      "path": "/usr/lib/x86_64-linux-gnu/pkgconfig/libsepol.pc",
-      "digest": "8651b2d8f2cf937787923bdea85969f9d3aeeed2b71fece366bb2c5bb633b8d1"
-    },
-    {
-      "name": "libsharpyuv",
-      "version": "1.6.0",
-      "path": "/nix/store/qg88swfxxdcf4n694mk7vzimdxf78ajc-libwebp-1.6.0/lib/pkgconfig/libsharpyuv.pc",
-      "digest": "da2eb47ad5510f1a3d1f0f96289acabe2267508c17a3922aeb6d923e9976c3f7"
-    },
-    {
-      "name": "libthai",
-      "version": "0.1.30",
-      "path": "/usr/lib/x86_64-linux-gnu/pkgconfig/libthai.pc",
-      "digest": "87c713f3b8a89eece4ccda422ba21d33d07e99f3ae12bbe04aebf33197ff8001"
+      "version": "1.6.53",
+      "path": "/nix/store/d3z2mb1hqk0pmzal1i07bra1gwnj4k52-libpng-apng-1.6.53-dev/lib/pkgconfig/libpng.pc",
+      "digest": "6fad8e366176f4a03bd31023e56c72c1ea47bbd90bfecad5be49f29881e34bd4"
     },
     {
       "name": "libtiff-4",
-      "version": "4.7.2",
-      "path": "/nix/store/s4l4axsdiyg98qblgzk58hav94waknjj-libtiff-4.7.2-dev/lib/pkgconfig/libtiff-4.pc",
-      "digest": "4e011f111a02309f05c8b4c9161630f2ca12f7320dd71282ccd8584ceb29d025"
-    },
-    {
-      "name": "libwebp",
-      "version": "1.6.0",
-      "path": "/nix/store/qg88swfxxdcf4n694mk7vzimdxf78ajc-libwebp-1.6.0/lib/pkgconfig/libwebp.pc",
-      "digest": "9337071edcff26c1fd4edda3a02151e6f0acf90f2961a61fcc0f44970b4667bb"
-    },
-    {
-      "name": "libzstd",
-      "version": "1.5.7",
-      "path": "/nix/store/sfnb4k5hrk4bh2m5jw2wfl6xpnq8ambf-zstd-1.5.7-dev/lib/pkgconfig/libzstd.pc",
-      "digest": "8ffd378e66418fad65be1c0348df4c9e0bbb1364737ad245f49fae0b50323580"
-    },
-    {
-      "name": "mount",
-      "version": "2.41.3",
-      "path": "/usr/lib/x86_64-linux-gnu/pkgconfig/mount.pc",
-      "digest": "0635a5502ea1e5b6a66c4d9c2afbbac0fbda78c1706247393a98e605beeca961"
+      "version": "4.7.1",
+      "path": "/nix/store/va7aw688kh63rssi5xq7wkcy23m0vrrj-libtiff-4.7.1-dev/lib/pkgconfig/libtiff-4.pc",
+      "digest": "cd59a3c27667db7583747226f78ce4b885d347b10180406a3af36b7241cce433"
     },
     {
       "name": "pango",
-      "version": "1.58.2",
-      "path": "/nix/store/jpcjb55p87knkfcwgk8nm0l1czf6njrd-pango-1.58.2-dev/lib/pkgconfig/pango.pc",
-      "digest": "959877765f62bf5d6c894d5e401ddf118affc47fe18893d8c10d96844ed80af1"
+      "version": "1.57.0",
+      "path": "/nix/store/3rb207jds7cqrr59x8yi7h44d7q8s0hm-pango-1.57.0-dev/lib/pkgconfig/pango.pc",
+      "digest": "6b16d1fd20431f095041f7bb309b68c5823a333a58d75ece268cdec774e9ae71"
     },
     {
       "name": "pangocairo",
-      "version": "1.58.2",
-      "path": "/nix/store/jpcjb55p87knkfcwgk8nm0l1czf6njrd-pango-1.58.2-dev/lib/pkgconfig/pangocairo.pc",
-      "digest": "bf800ba5bfea3fecc02ec77f52e2c3ea7d4e3e4b93c6f35995baa76b7c49d69f"
+      "version": "1.57.0",
+      "path": "/nix/store/3rb207jds7cqrr59x8yi7h44d7q8s0hm-pango-1.57.0-dev/lib/pkgconfig/pangocairo.pc",
+      "digest": "7e6c8234b756380a1d327ab7006feb415705ac2ea348764de07cc5faae45c05e"
     },
     {
       "name": "pangoft2",
-      "version": "1.58.2",
-      "path": "/nix/store/jpcjb55p87knkfcwgk8nm0l1czf6njrd-pango-1.58.2-dev/lib/pkgconfig/pangoft2.pc",
-      "digest": "0e8a23a5590b6505fe569b947c8c5c0fa49ab0c6c2c74466e6e6b71dab34a464"
+      "version": "1.57.0",
+      "path": "/nix/store/3rb207jds7cqrr59x8yi7h44d7q8s0hm-pango-1.57.0-dev/lib/pkgconfig/pangoft2.pc",
+      "digest": "c8ea46967049c7a43d6812395f492f4d50e2bf2920a82886bf6c4d6d92ac4549"
     },
     {
       "name": "pixman-1",
       "version": "0.46.4",
-      "path": "/nix/store/4dspqhpj5jb89cj8z1y4gnialbmhwz77-pixman-0.46.4/lib/pkgconfig/pixman-1.pc",
-      "digest": "584b2e2328dde745c66da816302eb550a19d091eb4690b8cbadc16610ef469b8"
+      "path": "/nix/store/fzlg63ychmmpwvb71asyp7x2n83kllv3-pixman-0.46.4/lib/pkgconfig/pixman-1.pc",
+      "digest": "2e2e6f48f63adf05e580e391845451df60ab55f7d79bf8a7b3eacbc62ea3e32a"
     },
     {
       "name": "renderproto",
       "version": "0.11.1",
-      "path": "/nix/store/q16mi309ijgy4lxjlcsq2h5ll90q1lr4-xorgproto-2025.1/share/pkgconfig/renderproto.pc",
-      "digest": "add2683794549c72671aeba137d5e6200e8c6a17fecb50f7b00b8377ac6ddb06"
+      "path": "/nix/store/v80f5g95bb540sz5qd3cjbzis091p015-xorgproto-2025.1/share/pkgconfig/renderproto.pc",
+      "digest": "35eeb0b45c63a3cb664445e7cb9478e8b80267a5bca4a08883b626982e9b89de"
     },
     {
       "name": "vulkan",
-      "version": "1.4.363",
-      "path": "/nix/store/adj7pdmy1b0h48n0l6h6hs2mjb85rl50-vulkan-loader-1.4.363.0-dev/lib/pkgconfig/vulkan.pc",
-      "digest": "4d7f517a41d01c774f8f9d9be66b6321a7c343545ad0d7d12507f089d9b0bf51"
+      "version": "1.4.335",
+      "path": "/nix/store/4il80m1svmkzlyn1k6c8vsd7iwypih79-vulkan-loader-1.4.335.0-dev/lib/pkgconfig/vulkan.pc",
+      "digest": "83024500ff77bd5c3fb7afc62359bc25bc8b17a6c5cd24a7fa075dad5d22774a"
     },
     {
       "name": "x11",
-      "version": "1.8.14",
-      "path": "/nix/store/339qfwss25ayarxw66sg4bk3nf8769mm-libx11-1.8.14-dev/lib/pkgconfig/x11.pc",
-      "digest": "a48b09b34fdd4ebcf9d39cc016cc4fe785f892922d13756ff2745dda91e5f2f3"
+      "version": "1.8.12",
+      "path": "/nix/store/bd3w1kiylx50mbdq1qnghxnrk7rqw7ib-libx11-1.8.12-dev/lib/pkgconfig/x11.pc",
+      "digest": "f694626f0c4d9422942b509422b661a890f93e1d4408b299b3dab9731ad96470"
     },
     {
       "name": "xau",
       "version": "1.0.12",
-      "path": "/nix/store/fwfvspdxbqa2rp6l7m97qy161dk6a72q-libxau-1.0.12-dev/lib/pkgconfig/xau.pc",
-      "digest": "e7a09eca0dda937392c6f54b03654e4d6101afe6d667fe7c1540cb819ce4e38a"
+      "path": "/nix/store/gn4drv7qfx1irarq6s0gdvisb3vizcnw-libxau-1.0.12-dev/lib/pkgconfig/xau.pc",
+      "digest": "dc002627c99533ca02bdeba9cc1d90dc72ead03b43ba87670581d6d4a02bfce1"
     },
     {
       "name": "xcb",
       "version": "1.17.0",
-      "path": "/nix/store/kljinrxqwfpbqm3a5f5qhnkrcpkm3ik1-libxcb-1.17.0-dev/lib/pkgconfig/xcb.pc",
-      "digest": "478c10e55d7ef7282bfc98bccbcf3b16980adda18441e42ef4c87d215de4647c"
+      "path": "/nix/store/p5njybaid5r8bzxg7h720icgf4jx105z-libxcb-1.17.0-dev/lib/pkgconfig/xcb.pc",
+      "digest": "fedf16229c0652a891238ef125ec296d927cd648a65a24436e982b868344118d"
     },
     {
       "name": "xcb-render",
       "version": "1.17.0",
-      "path": "/nix/store/kljinrxqwfpbqm3a5f5qhnkrcpkm3ik1-libxcb-1.17.0-dev/lib/pkgconfig/xcb-render.pc",
-      "digest": "453308f6580a56d7f98d43e8d3444d5d4fef8b2b2e58dc57c26de9e59232d063"
+      "path": "/nix/store/p5njybaid5r8bzxg7h720icgf4jx105z-libxcb-1.17.0-dev/lib/pkgconfig/xcb-render.pc",
+      "digest": "124ba1df540fcf7f80209c30f2175ae81c345ac08e7db67fccae43b7e5eeab97"
     },
     {
       "name": "xcb-shm",
       "version": "1.17.0",
-      "path": "/nix/store/kljinrxqwfpbqm3a5f5qhnkrcpkm3ik1-libxcb-1.17.0-dev/lib/pkgconfig/xcb-shm.pc",
-      "digest": "b192aa84b18ff27fd0f472987560cdd5a9e4b45311faec7703c174ceddffad41"
-    },
-    {
-      "name": "xdmcp",
-      "version": "1.1.5",
-      "path": "/usr/lib/x86_64-linux-gnu/pkgconfig/xdmcp.pc",
-      "digest": "7e0bb7d12dc495af8b07466efd15796a988388b75c47b65139e915222969cee7"
+      "path": "/nix/store/p5njybaid5r8bzxg7h720icgf4jx105z-libxcb-1.17.0-dev/lib/pkgconfig/xcb-shm.pc",
+      "digest": "efe3e68d3603f13db730aba6114246ab8d8aa888785a17eca42725ffd7ce6e3a"
     },
     {
       "name": "xext",
-      "version": "1.3.7",
-      "path": "/nix/store/p5l12dqzcwcr9a2nmjd9jwy0fp7wjh72-libxext-1.3.7-dev/lib/pkgconfig/xext.pc",
-      "digest": "50a6485a89a1c62c3e5527c17738e73e2f80b1c2abdd6b23a131f5e902bac0f7"
+      "version": "1.3.6",
+      "path": "/nix/store/7bjf4y2jf16gbin2dz8zs7kzj7im6x5g-libxext-1.3.6-dev/lib/pkgconfig/xext.pc",
+      "digest": "acc15156a15e93226a0c446a3ab681ad2780075a673ab57215a6d71a57d51ab7"
     },
     {
       "name": "xextproto",
       "version": "7.3.0",
-      "path": "/nix/store/q16mi309ijgy4lxjlcsq2h5ll90q1lr4-xorgproto-2025.1/share/pkgconfig/xextproto.pc",
-      "digest": "c1a74246896ee61e840913c6d92177064c0e5e00082971c2b3130faa6bbb2b3b"
+      "path": "/nix/store/v80f5g95bb540sz5qd3cjbzis091p015-xorgproto-2025.1/share/pkgconfig/xextproto.pc",
+      "digest": "7ead415315ff29135e793ded61c57d77ddbdad2e55410b082ddec156f3f3cf5a"
     },
     {
       "name": "xft",
       "version": "2.3.9",
-      "path": "/nix/store/hhry5dxmch515jf1r7q25ajxppcnlpp5-libxft-2.3.9-dev/lib/pkgconfig/xft.pc",
-      "digest": "42220d9042abceeb45be539fc7bdf2bef9e4cee15cc73518d51a79c51009db5c"
+      "path": "/nix/store/mdl8844gk86mwmf7j13xiyip901ip731-libxft-2.3.9-dev/lib/pkgconfig/xft.pc",
+      "digest": "4202e80aba2fee23da84c279fce0ec0e8ab6f6dfb04dce099c772a28548f4f88"
     },
     {
       "name": "xproto",
       "version": "7.0.34",
-      "path": "/nix/store/q16mi309ijgy4lxjlcsq2h5ll90q1lr4-xorgproto-2025.1/share/pkgconfig/xproto.pc",
-      "digest": "bc8fc54b356baa0a550079afa386848f3bb9baa1443befc85c81a7c7cacb61db"
+      "path": "/nix/store/v80f5g95bb540sz5qd3cjbzis091p015-xorgproto-2025.1/share/pkgconfig/xproto.pc",
+      "digest": "5168648b4f9ac19d458bdb96f14b06de9f708305d44bae6bbfb00c3b1a8e683c"
     },
     {
       "name": "xrender",
-      "version": "0.9.13",
-      "path": "/nix/store/pxrslk4dxgrxk6ij7ml1jz3qb96bp5gz-libxrender-0.9.13-dev/lib/pkgconfig/xrender.pc",
-      "digest": "926f7d4fd023f3c21296ad7960d64fff0a8514a92d2c783dbd654b2f73477adf"
+      "version": "0.9.12",
+      "path": "/nix/store/4b5ins5hx2b7cz3fynfhifdkz1icivka-libxrender-0.9.12-dev/lib/pkgconfig/xrender.pc",
+      "digest": "de9649755de4963bfe609721a762805e345d231272d1c746b65e566c288daa44"
     },
     {
       "name": "zlib",
-      "version": "1.4",
-      "path": "/nix/store/mz2hywdfvzydizphbrl8svjn5bh4flxk-zlib-1.4-dev/share/pkgconfig/zlib.pc",
-      "digest": "2668b86439867f1500c275c57d28535b0d7277e93f93504a1e459dcaf5f3842b"
+      "version": "1.3.1",
+      "path": "/nix/store/wlafyp4d5mjdfvkj88m4l2a84fzcxjfv-zlib-1.3.1-dev/lib/pkgconfig/zlib.pc",
+      "digest": "fdc94e2aeb49e421761efdf4447217f158796c581ad1a9f728883de40f1dd85d"
     }
   ],
   "cflags": [
-    "-I/nix/store/9n09aajiwh70f5asq289dl29719vzzcy-libadwaita-1.10.0-dev/include/libadwaita-1",
-    "-I/nix/store/dwf376lb6q1ljqgrc4x242z83g7rz6ha-gtk4-4.24.1-dev/include/gtk-4.0",
-    "-I/nix/store/jpcjb55p87knkfcwgk8nm0l1czf6njrd-pango-1.58.2-dev/include/pango-1.0",
-    "-I/usr/include/fribidi",
-    "-I/usr/include",
-    "-I/nix/store/hhry5dxmch515jf1r7q25ajxppcnlpp5-libxft-2.3.9-dev/include",
-    "-I/nix/store/y829iiib901dnmw95i7dsk15nbvz7h2b-harfbuzz-14.5.1-dev/include/harfbuzz",
-    "-I/nix/store/7chfinl6grg3v5m731q4wxkkd2l00b4q-graphite2-1.3.15-dev/include",
-    "-I/nix/store/mm6xbx0lssyraszmy5r87pwjjxrmnh78-gdk-pixbuf-2.44.8-dev/include/gdk-pixbuf-2.0",
-    "-I/nix/store/s4l4axsdiyg98qblgzk58hav94waknjj-libtiff-4.7.2-dev/include",
-    "-I/nix/store/2479x1m401clqkf2c91i1zrf0fnkplwn-libdeflate-1.26/include",
-    "-I/nix/store/mv091nld1y4hlqkyih6725n3i40iz4j6-libjpeg-turbo-3.2.1-dev/include",
-    "-I/nix/store/8pkrjzv4ibvp67181rsk6nj8bh462svm-lerc-4.3.0-dev/include",
-    "-I/nix/store/sb7q2k8nrwpdqmpjcmwdq7lzgz86q0d8-xz-5.8.4-dev/include",
-    "-I/nix/store/sfnb4k5hrk4bh2m5jw2wfl6xpnq8ambf-zstd-1.5.7-dev/include",
-    "-I/nix/store/qg88swfxxdcf4n694mk7vzimdxf78ajc-libwebp-1.6.0/include",
-    "-I/nix/store/qg88swfxxdcf4n694mk7vzimdxf78ajc-libwebp-1.6.0/include/webp",
-    "-I/nix/store/x07z669vb6piavf56c85ghhi2s3b6srk-cairo-1.18.6-dev/include/cairo",
-    "-I/nix/store/hv3fndqjr1bvk6095ycggj8rkkhq0fyl-freetype-2.14.3-dev/include/freetype2",
-    "-I/nix/store/hv3fndqjr1bvk6095ycggj8rkkhq0fyl-freetype-2.14.3-dev/include",
-    "-I/nix/store/n1hcv1z11lb114lpl08wm6b8np3nbdak-fontconfig-2.18.3-dev/include",
-    "-I/nix/store/fp7fg186gs1662zi03vkfmxgh8x9gz87-expat-2.10.0-dev/include",
-    "-I/nix/store/x5hvd392j647rh5mchdzmy0hq91y2byh-bzip2-1.0.8-dev/include",
-    "-I/nix/store/g3i7klv91h1klilzdgswhg70yfgwd1s9-libpng-apng-1.6.59-dev/include/libpng16",
-    "-I/nix/store/hyfrd30s8br21788jf4w25wybh673693-brotli-1.2.1-dev/include",
-    "-I/nix/store/p5l12dqzcwcr9a2nmjd9jwy0fp7wjh72-libxext-1.3.7-dev/include",
-    "-I/nix/store/q16mi309ijgy4lxjlcsq2h5ll90q1lr4-xorgproto-2025.1/include",
-    "-I/nix/store/pxrslk4dxgrxk6ij7ml1jz3qb96bp5gz-libxrender-0.9.13-dev/include",
-    "-I/nix/store/339qfwss25ayarxw66sg4bk3nf8769mm-libx11-1.8.14-dev/include",
-    "-I/nix/store/kljinrxqwfpbqm3a5f5qhnkrcpkm3ik1-libxcb-1.17.0-dev/include",
-    "-I/nix/store/fwfvspdxbqa2rp6l7m97qy161dk6a72q-libxau-1.0.12-dev/include",
-    "-I/nix/store/4dspqhpj5jb89cj8z1y4gnialbmhwz77-pixman-0.46.4/include/pixman-1",
-    "-I/nix/store/lj3snf2y3m9y7qzqizza1mcj0am90y1l-vulkan-headers-1.4.363.0/include",
-    "-I/nix/store/3ff4d26sy8s2js3yfry13bi4c77wqm38-graphene-1.10.8-dev/include/graphene-1.0",
-    "-I/nix/store/dilw12r676443y49v9k67xmphsvmz98i-graphene-1.10.8/lib/graphene-1.0/include",
     "-mfpmath=sse",
     "-msse",
     "-msse2",
-    "-I/nix/store/zx7zsmfkdszvk01wfafvi8lg5shcjln9-glib-2.90.1-dev/include",
-    "-I/nix/store/r0n8shipbvwcs55dgx8z7phj1p7cziwi-libffi-3.8.0-dev/include",
-    "-I/nix/store/zx7zsmfkdszvk01wfafvi8lg5shcjln9-glib-2.90.1-dev/include/glib-2.0",
-    "-I/nix/store/72hvf71q0vfmbyms50qgf59cnzabawm9-glib-2.90.1/lib/glib-2.0/include",
-    "-I/nix/store/mz2hywdfvzydizphbrl8svjn5bh4flxk-zlib-1.4-dev/include",
-    "-I/usr/include/libmount",
-    "-I/usr/include/blkid",
-    "-I/nix/store/pwkbkjp8zn8h90l9snrhddf2xw0gf1xr-libsysprof-capture-50.0/include/sysprof-6",
-    "-pthread"
+    "-I/nix/store/cwfx8h013937pyn4ipvg7nf1s1v4la7x-gtk4-4.20.3-dev/include/gtk-4.0",
+    "-I/nix/store/bvk4cw5w1h1nw6fy1z7zn2hqkvcc6d2i-cairo-1.18.4-dev/include/cairo",
+    "-I/nix/store/d4i1vzn8wsna9rjcc2h55qcsnd8mg815-freetype-2.13.3-dev/include/freetype2",
+    "-I/nix/store/d4i1vzn8wsna9rjcc2h55qcsnd8mg815-freetype-2.13.3-dev/include",
+    "-I/nix/store/50fnfi2484nn8dzbh7ric41a96ml3581-glib-2.86.3-dev/include",
+    "-I/nix/store/50fnfi2484nn8dzbh7ric41a96ml3581-glib-2.86.3-dev/include/glib-2.0",
+    "-I/nix/store/fgzpllmvbk3l258j0f3ib7k44lksbqnp-glib-2.86.3/lib/glib-2.0/include",
+    "-I/nix/store/4ndhnsp212zd65c80yvs9dvyhdkxndj7-gdk-pixbuf-2.44.4-dev/include/gdk-pixbuf-2.0",
+    "-I/nix/store/pxflbf7xxl2z11q32c7cqfi41b3w5v8p-graphene-1.10.8-dev/include/graphene-1.0",
+    "-I/nix/store/shs7lb1n1d7d1jb9cdlqsgpjxdgr83av-graphene-1.10.8/lib/graphene-1.0/include",
+    "-I/nix/store/3rb207jds7cqrr59x8yi7h44d7q8s0hm-pango-1.57.0-dev/include/pango-1.0",
+    "-I/nix/store/x5ydpx2a4pcgzl5y0qklvr3znkdc3ab2-harfbuzz-12.3.0-dev/include/harfbuzz",
+    "-I/nix/store/lhzl3zl3mfl46grkmxda6j5921bki81j-vulkan-headers-1.4.335.0/include",
+    "-I/nix/store/fasihsi14x3vrlaw9vmy656m6203hlwb-libadwaita-1.8.3-dev/include/libadwaita-1"
   ],
   "ldflags": [
-    "-L/nix/store/s6c66brsgwcgmc8ryx3hwvp4jw83bgn9-libadwaita-1.10.0/lib",
+    "-L/nix/store/lr2pkj2kcxiw6pppnknn3szkg8h9kl4x-gtk4-4.20.3/lib",
+    "-L/nix/store/5nbvsm40g4pdl8dyjil3zi426czf39qv-cairo-1.18.4/lib",
+    "-L/nix/store/fgzpllmvbk3l258j0f3ib7k44lksbqnp-glib-2.86.3/lib",
+    "-L/nix/store/izs6bs8fflbyg7djv7p1c753jyinxvx3-gdk-pixbuf-2.44.4/lib",
+    "-L/nix/store/shs7lb1n1d7d1jb9cdlqsgpjxdgr83av-graphene-1.10.8/lib",
+    "-L/nix/store/pv79l02aklsd6sjh9wxrs9ip3k0a5rln-pango-1.57.0/lib",
+    "-L/nix/store/vcxhs9a9ywm72vcxci2rfjgrmqw32mdl-harfbuzz-12.3.0/lib",
+    "-L/nix/store/p571ddsdkd75dilqibr5ly79yb6v88n3-vulkan-loader-1.4.335.0/lib",
+    "-L/nix/store/kz5hzb0jk4qk6y1vnyikazhmn52yvd9l-libadwaita-1.8.3/lib",
     "-ladwaita-1",
-    "-L/nix/store/xvw5x4mnyx8mdbwcsclvfyq7ka04s2nz-gtk4-4.24.1/lib",
     "-lgtk-4",
-    "-L/nix/store/rp06wc3qjpvqc0jh5wxf8av9dxm86z4n-pango-1.58.2/lib",
     "-lpangocairo-1.0",
     "-lpango-1.0",
-    "-L/nix/store/0llbv4nbq7pjvwpczincg5lijnqpmmyv-harfbuzz-14.5.1/lib",
     "-lharfbuzz",
-    "-L/nix/store/6h49cc6j7g6ai94gcf2f8ag7hp1k7z38-gdk-pixbuf-2.44.8/lib",
     "-lgdk_pixbuf-2.0",
-    "-L/nix/store/xczxw5b4id054yzma9s89wk0pbc1l28s-cairo-1.18.6/lib",
     "-lcairo-gobject",
     "-lcairo",
-    "-L/nix/store/2d3l709s1prpmqdl8dfr2nmrzrcjfw0w-vulkan-loader-1.4.363.0/lib",
     "-lvulkan",
-    "-L/nix/store/dilw12r676443y49v9k67xmphsvmz98i-graphene-1.10.8/lib",
     "-lgraphene-1.0",
-    "-L/nix/store/72hvf71q0vfmbyms50qgf59cnzabawm9-glib-2.90.1/lib",
     "-lgio-2.0",
     "-lgobject-2.0",
     "-lglib-2.0"

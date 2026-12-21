@@ -3,7 +3,9 @@ import test from std/test
 fn expectKeyNone(el: &Element) -> Void! {
     match &el.key {
         None -> {}
-        Some(_) -> { fail test.failure("expected key None") }
+        Some(_) -> {
+            fail test.failure("expected key None")
+        }
     }
 }
 
@@ -15,7 +17,9 @@ test "constructors set nodes and key None" {
             test.expectEq(p.title.clone(), "chino")?
             test.expectEq(kids.len(), 1)?
         }
-        _ -> { fail test.failure("expected Window") }
+        _ -> {
+            fail test.failure("expected Window")
+        }
     }
 
     let c = column(BoxProps.default(), label(LabelProps.default()), separator())
@@ -25,7 +29,9 @@ test "constructors set nodes and key None" {
             test.expectEq(p.spacing == Space.Medium, true)?
             test.expectEq(kids.len(), 2)?
         }
-        _ -> { fail test.failure("expected Column") }
+        _ -> {
+            fail test.failure("expected Column")
+        }
     }
 
     let r = row(BoxProps { spacing: Space.Small }, label(LabelProps.default()))
@@ -34,7 +40,9 @@ test "constructors set nodes and key None" {
             test.expectEq(p.spacing == Space.Small, true)?
             test.expectEq(kids.len(), 1)?
         }
-        _ -> { fail test.failure("expected Row") }
+        _ -> {
+            fail test.failure("expected Row")
+        }
     }
 
     let s = scrolled(ScrolledProps.default(), label(LabelProps { text: "x".clone() }))
@@ -43,7 +51,9 @@ test "constructors set nodes and key None" {
             test.expectEq(p.vertical, true)?
             test.expectEq(kids.len(), 1)?
         }
-        _ -> { fail test.failure("expected Scrolled") }
+        _ -> {
+            fail test.failure("expected Scrolled")
+        }
     }
 
     let l = list(ListProps.default(), label(LabelProps.default()))
@@ -52,13 +62,19 @@ test "constructors set nodes and key None" {
             test.expectEq(p.spacing == Space.Small, true)?
             test.expectEq(kids.len(), 1)?
         }
-        _ -> { fail test.failure("expected List") }
+        _ -> {
+            fail test.failure("expected List")
+        }
     }
 
     let lbl = label(LabelProps { text: "hi".clone() })
     match &lbl.node {
-        Label(p) -> { test.expectEq(p.text.clone(), "hi")? }
-        _ -> { fail test.failure("expected Label") }
+        Label(p) -> {
+            test.expectEq(p.text.clone(), "hi")?
+        }
+        _ -> {
+            fail test.failure("expected Label")
+        }
     }
 
     let b = button(ButtonProps.default())
@@ -68,7 +84,9 @@ test "constructors set nodes and key None" {
             test.expectEq(p.enabled, true)?
             (p.on_click)()
         }
-        _ -> { fail test.failure("expected Button") }
+        _ -> {
+            fail test.failure("expected Button")
+        }
     }
 
     let t = textField(TextFieldProps.default())
@@ -78,7 +96,9 @@ test "constructors set nodes and key None" {
             test.expectEq(p.enabled, true)?
             (p.on_change)("ignored".clone())
         }
-        _ -> { fail test.failure("expected TextField") }
+        _ -> {
+            fail test.failure("expected TextField")
+        }
     }
 
     let ch = checkbox(CheckboxProps.default())
@@ -88,7 +108,9 @@ test "constructors set nodes and key None" {
             test.expectEq(p.enabled, true)?
             (p.on_change)(true)
         }
-        _ -> { fail test.failure("expected Checkbox") }
+        _ -> {
+            fail test.failure("expected Checkbox")
+        }
     }
 
     let sp = statusPage(StatusPageProps.default())
@@ -97,19 +119,27 @@ test "constructors set nodes and key None" {
             test.expectEq(p.title.len(), 0)?
             test.expectEq(p.description.len(), 0)?
         }
-        _ -> { fail test.failure("expected StatusPage") }
+        _ -> {
+            fail test.failure("expected StatusPage")
+        }
     }
 
     let pr = progress(ProgressProps.default())
     match &pr.node {
-        Progress(p) -> { test.expectEq(p.fraction == 0.0, true)? }
-        _ -> { fail test.failure("expected Progress") }
+        Progress(p) -> {
+            test.expectEq(p.fraction == 0.0, true)?
+        }
+        _ -> {
+            fail test.failure("expected Progress")
+        }
     }
 
     let sep = separator()
     match &sep.node {
         Separator -> {}
-        _ -> { fail test.failure("expected Separator") }
+        _ -> {
+            fail test.failure("expected Separator")
+        }
     }
 }
 
@@ -133,36 +163,58 @@ test "props defaults" {
 test "keyed sets key and preserves node" {
     let el = keyed(Key.KeyInt(42), label(LabelProps { text: "k".clone() }))
     match &el.key {
-        Some(KeyInt(n)) -> { test.expectEq(n, 42)? }
-        _ -> { fail test.failure("expected KeyInt(42)") }
+        Some(KeyInt(n)) -> {
+            test.expectEq(n, 42)?
+        }
+        _ -> {
+            fail test.failure("expected KeyInt(42)")
+        }
     }
     match &el.node {
-        Label(p) -> { test.expectEq(p.text.clone(), "k")? }
-        _ -> { fail test.failure("expected Label") }
+        Label(p) -> {
+            test.expectEq(p.text.clone(), "k")?
+        }
+        _ -> {
+            fail test.failure("expected Label")
+        }
     }
 
     let el2 = keyed(Key.KeyStr("name".clone()), separator())
     match &el2.key {
-        Some(KeyStr(s)) -> { test.expectEq(s.clone(), "name")? }
-        _ -> { fail test.failure("expected KeyStr") }
+        Some(KeyStr(s)) -> {
+            test.expectEq(s.clone(), "name")?
+        }
+        _ -> {
+            fail test.failure("expected KeyStr")
+        }
     }
     match &el2.node {
         Separator -> {}
-        _ -> { fail test.failure("expected Separator") }
+        _ -> {
+            fail test.failure("expected Separator")
+        }
     }
 }
 
 test "fragment and empty" {
     let f = fragment(label(LabelProps.default()), separator())
     match &f.node {
-        Fragment(kids) -> { test.expectEq(kids.len(), 2)? }
-        _ -> { fail test.failure("expected Fragment") }
+        Fragment(kids) -> {
+            test.expectEq(kids.len(), 2)?
+        }
+        _ -> {
+            fail test.failure("expected Fragment")
+        }
     }
 
     let e = empty()
     expectKeyNone(&e)?
     match &e.node {
-        Fragment(kids) -> { test.expectEq(kids.len(), 0)? }
-        _ -> { fail test.failure("expected Fragment") }
+        Fragment(kids) -> {
+            test.expectEq(kids.len(), 0)?
+        }
+        _ -> {
+            fail test.failure("expected Fragment")
+        }
     }
 }

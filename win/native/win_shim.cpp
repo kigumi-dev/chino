@@ -64,6 +64,9 @@ void kg_chino_win_event(void* ud, int64_t node, int32_t kind, int64_t iparam, co
 static bool g_syncing = false;
 static std::atomic<bool> g_closed{ false };
 static std::atomic<bool> g_scheduled{ false };
+static bool g_apartment_initialized = false;
+static bool g_bootstrap_initialized = false;
+static std::atomic<uint64_t> g_generation{ 0 };
 static void* g_ud = nullptr;
 static wdisp::DispatcherQueue g_dispatcher{ nullptr };
 static wux::Application g_app{ nullptr };
@@ -166,6 +169,7 @@ void ChinoApp::OnLaunched(wux::LaunchActivatedEventArgs const&) {
 // Host loop.
 // ---------------------------------------------------------------------------
 extern "C" int32_t kg_win_run(void* ud) {
+    g_generation.fetch_add(1, std::memory_order_acq_rel);
     g_ud = ud;
     g_closed.store(false);
     g_syncing = false;
@@ -173,6 +177,7 @@ extern "C" int32_t kg_win_run(void* ud) {
 
     try {
         winrt::init_apartment(winrt::apartment_type::single_threaded);
+        g_apartment_initialized = true;
     } catch (...) {
         return 1;
     }
@@ -186,6 +191,7 @@ extern "C" int32_t kg_win_run(void* ud) {
     if (FAILED(hr)) {
         return 1;
     }
+    g_bootstrap_initialized = true;
 #endif
 
     int32_t rc = 0;
@@ -200,11 +206,26 @@ extern "C" int32_t kg_win_run(void* ud) {
     g_app = nullptr;
     g_dispatcher = nullptr;
     g_ud = nullptr;
-
-#if defined(CHINO_WIN_BOOTSTRAP)
-    MddBootstrapShutdown();
-#endif
     return rc;
+}
+
+extern "C" void kg_win_cleanup(void) {
+    g_syncing = false;
+    g_closed.store(true);
+    g_scheduled.store(false);
+    g_ud = nullptr;
+    g_app = nullptr;
+    g_dispatcher = nullptr;
+#if defined(CHINO_WIN_BOOTSTRAP)
+    if (g_bootstrap_initialized) {
+        MddBootstrapShutdown();
+        g_bootstrap_initialized = false;
+    }
+#endif
+    if (g_apartment_initialized) {
+        winrt::uninit_apartment();
+        g_apartment_initialized = false;
+    }
 }
 
 extern "C" void kg_win_schedule(void* ud) {
@@ -220,7 +241,11 @@ extern "C" void kg_win_schedule(void* ud) {
         g_scheduled.store(false);
         return;
     }
-    const bool ok = dq.TryEnqueue([ud]() {
+    const uint64_t generation = g_generation.load(std::memory_order_acquire);
+    const bool ok = dq.TryEnqueue([ud, generation]() {
+        if (g_generation.load(std::memory_order_acquire) != generation) {
+            return;
+        }
         g_scheduled.store(false);
         if (g_closed.load()) {
             return;
@@ -388,10 +413,24 @@ extern "C" void kg_win_box_reorder(void* box, void* child, int32_t pos) {
     }
     Widget* b = W(box);
     Widget* c = W(child);
-    // Removing first and inserting at the final index also handles a fresh
-    // widget that is not in the collection yet (IndexOf misses, Insert adds it).
-    BoxRemove(b, c);
-    BoxInsert(b, c, pos);
+    auto children = b->panel.Children();
+    uint32_t count = children.Size();
+    uint32_t current = 0;
+    uint32_t at = pos <= 0 ? 0u : static_cast<uint32_t>(pos);
+    if (children.IndexOf(c->element, current)) {
+        if (count > 0 && at >= count) {
+            at = count - 1;
+        }
+        if (current == at) {
+            return;
+        }
+        children.RemoveAt(current);
+    }
+    count = children.Size();
+    if (at > count) {
+        at = count;
+    }
+    children.InsertAt(at, c->element);
 }
 
 // ---------------------------------------------------------------------------

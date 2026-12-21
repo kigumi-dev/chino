@@ -1,14 +1,16 @@
-import test from std/test
 import sync from std/sync
+import test from std/test
 
-type SignalRow = { pub name String }
+type SignalRow = {
+    pub name String
+}
 
 fn countingRuntime(count: sync.Mutex[sync.Mutex[Int]]) -> Runtime {
-    Runtime {
-        markDirty: () => {
-            count.withLock((outer: &mut sync.Mutex[Int]) => outer.withLock((n: &mut Int) => { *n = *n + 1 }))
-        }
-    }
+    Runtime { markDirty: () => {
+        count.withLock((outer: &mut sync.Mutex[Int]) => outer.withLock((n: &mut Int) => {
+            *n = *n + 1
+        }))
+    } }
 }
 
 fn countOf(count: &sync.Mutex[sync.Mutex[Int]]) -> Int {
@@ -24,7 +26,9 @@ test "signal int get/set/update invalidate counts" {
     sig.set(20)
     test.expectEq(sig.get(), 20)?
     test.expectEq(countOf(&count), 1)?
-    sig.update((v: &mut Int) => { *v = *v + 5 })
+    sig.update((v: &mut Int) => {
+        *v = *v + 5
+    })
     test.expectEq(sig.get(), 25)?
     test.expectEq(countOf(&count), 2)?
 }
@@ -34,7 +38,9 @@ test "signal handles are Copy and callable from plain fn closure" {
     let rt = countingRuntime(count)
     let sig = rt.signal(0)
     let bump = () => {
-        sig.update((v: &mut Int) => { *v = *v + 1 })
+        sig.update((v: &mut Int) => {
+            *v = *v + 1
+        })
     }
     (bump)()
     (bump)()
@@ -54,7 +60,9 @@ test "signal string set/update moves value" {
     test.expectEq(sig.with((s: &String) => s.len()), 5)?
     test.expectEq(countOf(&count), 1)?
 
-    sig.update((s: &mut String) => { *s = "next".clone() })
+    sig.update((s: &mut String) => {
+        *s = "next".clone()
+    })
     let got = sig.with((s: &String) => s.clone())
     test.expectEq(got, "next")?
     test.expectEq(countOf(&count), 2)?
@@ -74,7 +82,9 @@ test "signal array of records set/update moves value" {
     test.expectEq(first, "a")?
     test.expectEq(countOf(&count), 1)?
 
-    sig.update((xs: &mut Array[SignalRow]) => { xs.push(SignalRow { name: "b".clone() }) })
+    sig.update((xs: &mut Array[SignalRow]) => {
+        xs.push(SignalRow { name: "b".clone() })
+    })
     test.expectEq(sig.with((xs: &Array[SignalRow]) => xs.len()), 2)?
     let second = sig.with((xs: &Array[SignalRow]) => xs[1].name.clone())
     test.expectEq(second, "b")?

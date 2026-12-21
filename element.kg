@@ -3,6 +3,7 @@ pub type Node =
     | Column(BoxProps, Array[Element])
     | Row(BoxProps, Array[Element])
     | Scrolled(ScrolledProps, Array[Element])
+    | Split(SplitProps, Array[Element])
     | List(ListProps, Array[Element])
     | Label(LabelProps)
     | Button(ButtonProps)
@@ -32,6 +33,10 @@ pub fn row(props: BoxProps, children: ...Element) -> Element {
 
 pub fn scrolled(props: ScrolledProps, children: ...Element) -> Element {
     Element { key: None, node: Node.Scrolled(props, children) }
+}
+
+pub fn split(props: SplitProps, first: Element, second: Element) -> Element {
+    Element { key: None, node: Node.Split(props, Array.of(first, second)) }
 }
 
 pub fn list(props: ListProps, children: ...Element) -> Element {

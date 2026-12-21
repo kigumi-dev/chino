@@ -33,6 +33,12 @@ pub fn ScrolledProps.default() -> ScrolledProps {
     ScrolledProps { vertical: true }
 }
 
+pub type SplitProps = { pub vertical Bool, pub position Int }
+
+pub fn SplitProps.default() -> SplitProps {
+    SplitProps { vertical: false, position: 320 }
+}
+
 pub type ListProps = { pub spacing Space }
 
 pub fn ListProps.default() -> ListProps {

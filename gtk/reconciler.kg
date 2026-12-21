@@ -11,7 +11,7 @@ fn nopBool(v: Bool) {
     let _ = v
 }
 
-pub type LiveKind = WindowLive | BoxLive | ScrolledLive | LeafLive
+pub type LiveKind = WindowLive | BoxLive | ScrolledLive | SplitLive | LeafLive
 
 pub type Live = {
     pub mut id Int
@@ -190,6 +190,18 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut Array[NodeRec]) -> Live 
                 kind: ScrolledLive
             }
         }
+        ui.Node.Split(props, children) -> {
+            let pane = splitNew(props.vertical, props.position)
+            let id = allocNode(nodes, pane)
+            let kids = createChildren(ud, children, nodes)
+            Live {
+                id: id
+                native: pane
+                container: pane
+                kids: mountAll(pane, kids)
+                kind: SplitLive
+            }
+        }
         ui.Node.List(props, children) -> {
             let box = boxNew(true, spacePx(props.spacing))
             let id = allocNode(nodes, box)
@@ -253,6 +265,20 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut Array[NodeRec]) -> Live 
             Live {
                 id: id
                 native: entry
+                container: nullMut()
+                kids: Array.empty[Live]()
+                kind: LeafLive
+            }
+        }
+        ui.Node.TextArea(props) -> {
+            let area = textAreaNew()
+            textAreaSet(area, props)
+            let id = allocNode(nodes, area)
+            setHandlers(nodes, id, nop, props.on_change, nopBool)
+            textAreaOnChange(area, ud, id)
+            Live {
+                id: id
+                native: area
                 container: nullMut()
                 kids: Array.empty[Live]()
                 kind: LeafLive
@@ -446,6 +472,17 @@ fn updateNode(
                 _ -> {}
             }
         }
+        ui.Node.Split(props, newChildren) -> {
+            match &oldEl.node {
+                ui.Node.Split(oldProps, oldChildren) -> {
+                    splitSet(live.native, props.vertical, props.position, oldProps.position != props.position)
+                    let container = live.container
+                    let oldKids = move live.kids
+                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)
+                }
+                _ -> {}
+            }
+        }
         ui.Node.List(props, newChildren) -> {
             match &oldEl.node {
                 ui.Node.List(_, oldChildren) -> {
@@ -492,6 +529,10 @@ fn updateNode(
             widgetSetEnabled(live.native, props.enabled)
             setHandlers(nodes, live.id, nop, props.on_change, nopBool)
         }
+        ui.Node.TextArea(props) -> {
+            textAreaSet(live.native, props)
+            setHandlers(nodes, live.id, nop, props.on_change, nopBool)
+        }
         ui.Node.Checkbox(props) -> {
             checkSetLabel(live.native, &props.label)
             if checkActive(live.native) != props.checked {
@@ -534,6 +575,9 @@ fn destroyLive(live: Live) {
         ScrolledLive -> {
             scrolledSetChild(native, nullMut())
             widgetFree(container)
+            widgetFree(native)
+        }
+        SplitLive -> {
             widgetFree(native)
         }
         BoxLive -> {

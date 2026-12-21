@@ -163,6 +163,21 @@ static GtkWidget *box_child_at(GtkWidget *box, int32_t pos) {
 }
 
 static void box_insert_at(GtkWidget *box, GtkWidget *child, int32_t pos) {
+    if (GTK_IS_PANED(box)) {
+        GtkPaned *pane = GTK_PANED(box);
+        if (gtk_paned_get_start_child(pane) == child) {
+            gtk_paned_set_start_child(pane, NULL);
+        }
+        if (gtk_paned_get_end_child(pane) == child) {
+            gtk_paned_set_end_child(pane, NULL);
+        }
+        if (pos == 0) {
+            gtk_paned_set_start_child(pane, child);
+        } else {
+            gtk_paned_set_end_child(pane, child);
+        }
+        return;
+    }
     if (pos <= 0) {
         gtk_box_prepend(GTK_BOX(box), child);
         return;
@@ -201,7 +216,15 @@ void kg_gtk_box_remove(void *box, void *child) {
     }
     GtkWidget *b = GTK_WIDGET(box);
     GtkWidget *c = GTK_WIDGET(child);
-    if (gtk_widget_get_parent(c) == b) {
+    if (GTK_IS_PANED(b)) {
+        GtkPaned *pane = GTK_PANED(b);
+        if (gtk_paned_get_start_child(pane) == c) {
+            gtk_paned_set_start_child(pane, NULL);
+        }
+        if (gtk_paned_get_end_child(pane) == c) {
+            gtk_paned_set_end_child(pane, NULL);
+        }
+    } else if (gtk_widget_get_parent(c) == b) {
         gtk_box_remove(GTK_BOX(b), c);
     }
 }
@@ -212,10 +235,20 @@ void kg_gtk_box_reorder(void *box, void *child, int32_t pos) {
     }
     GtkWidget *b = GTK_WIDGET(box);
     GtkWidget *c = GTK_WIDGET(child);
-    if (gtk_widget_get_parent(c) == b) {
-        gtk_box_remove(GTK_BOX(b), c);
+    if (GTK_IS_PANED(b)) {
+        GtkPaned *pane = GTK_PANED(b);
+        GtkWidget *current = pos == 0 ? gtk_paned_get_start_child(pane) : gtk_paned_get_end_child(pane);
+        if (current != c) {
+            box_insert_at(b, c, pos);
+        }
+    } else if (gtk_widget_get_parent(c) == b) {
+        if (box_child_at(b, pos) != c) {
+            GtkWidget *previous = pos > 0 ? box_child_at(b, pos - 1) : NULL;
+            gtk_box_reorder_child_after(GTK_BOX(b), c, previous);
+        }
+    } else {
+        box_insert_at(b, c, pos);
     }
-    box_insert_at(b, c, pos);
 }
 
 /* Extension beyond the minimum contract: apply BoxProps/ListProps spacing. */
@@ -232,6 +265,8 @@ void kg_gtk_box_set_spacing(void *box, int32_t spacing) {
 
 void *kg_gtk_scrolled_new(void) {
     GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_widget_set_hexpand(scroll, TRUE);
+    gtk_widget_set_vexpand(scroll, TRUE);
     g_object_ref_sink(scroll);
     return scroll;
 }
@@ -260,8 +295,34 @@ void kg_gtk_scrolled_set_vertical(void *scroll, int32_t vertical) {
 /* Label                                                                      */
 /* ------------------------------------------------------------------------- */
 
+void *kg_gtk_split_new(int32_t vertical, int32_t position) {
+    GtkWidget *pane = gtk_paned_new(vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL);
+    gtk_paned_set_position(GTK_PANED(pane), position);
+    /* Keep the divider fixed when the split's allocation changes. */
+    gtk_paned_set_resize_start_child(GTK_PANED(pane), FALSE);
+    gtk_paned_set_resize_end_child(GTK_PANED(pane), TRUE);
+    gtk_paned_set_shrink_start_child(GTK_PANED(pane), FALSE);
+    gtk_paned_set_shrink_end_child(GTK_PANED(pane), FALSE);
+    gtk_widget_set_hexpand(pane, TRUE);
+    gtk_widget_set_vexpand(pane, TRUE);
+    g_object_ref_sink(pane);
+    return pane;
+}
+
+void kg_gtk_split_set(void *pane, int32_t vertical, int32_t position, int32_t update_position) {
+    gtk_orientable_set_orientation(GTK_ORIENTABLE(pane), vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL);
+    if (update_position) {
+        gtk_paned_set_position(GTK_PANED(pane), position);
+    }
+}
+
 void *kg_gtk_label_new(const char *utf8) {
     GtkWidget *label = gtk_label_new(utf8 ? utf8 : "");
+    gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+    gtk_label_set_yalign(GTK_LABEL(label), 0.0f);
+    gtk_label_set_selectable(GTK_LABEL(label), TRUE);
+    gtk_label_set_wrap(GTK_LABEL(label), TRUE);
+    gtk_label_set_wrap_mode(GTK_LABEL(label), PANGO_WRAP_WORD_CHAR);
     g_object_ref_sink(label);
     return label;
 }
@@ -418,6 +479,57 @@ void kg_gtk_entry_on_change(void *entry, void *ud, int64_t node) {
 /* ------------------------------------------------------------------------- */
 /* CheckButton / Checkbox                                                     */
 /* ------------------------------------------------------------------------- */
+
+static GtkTextView *text_area_view(void *area) {
+    return GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(area)));
+}
+
+void *kg_gtk_text_area_new(void) {
+    GtkWidget *area = gtk_scrolled_window_new();
+    GtkWidget *view = gtk_text_view_new();
+    gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(view), GTK_WRAP_NONE);
+    gtk_text_view_set_left_margin(GTK_TEXT_VIEW(view), 8);
+    gtk_text_view_set_right_margin(GTK_TEXT_VIEW(view), 8);
+    gtk_text_view_set_top_margin(GTK_TEXT_VIEW(view), 6);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(area), view);
+    gtk_widget_set_hexpand(area, TRUE);
+    gtk_widget_set_vexpand(area, TRUE);
+    g_object_ref_sink(area);
+    return area;
+}
+
+void kg_gtk_text_area_set(void *area, const char *utf8, int32_t editable, int32_t monospace) {
+    GtkTextView *view = text_area_view(area);
+    GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+    GtkTextIter start, end;
+    gtk_text_buffer_get_bounds(buffer, &start, &end);
+    char *current = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
+    const char *value = utf8 ? utf8 : "";
+    if (strcmp(current, value) != 0) {
+        gtk_text_buffer_set_text(buffer, value, -1);
+    }
+    g_free(current);
+    gtk_text_view_set_editable(view, editable != 0);
+    gtk_text_view_set_cursor_visible(view, editable != 0);
+    gtk_text_view_set_monospace(view, monospace != 0);
+}
+
+static void on_text_area_changed(GtkTextBuffer *buffer, gpointer user_data) {
+    if (syncing() || ((EventData *)user_data)->ud != g_ud) {
+        return;
+    }
+    EventData *ev = user_data;
+    GtkTextIter start, end;
+    gtk_text_buffer_get_bounds(buffer, &start, &end);
+    char *text = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
+    kg_chino_gtk_event(ev->ud, ev->node, 1, 0, text);
+    g_free(text);
+}
+
+void kg_gtk_text_area_on_change(void *area, void *ud, int64_t node) {
+    GtkTextBuffer *buffer = gtk_text_view_get_buffer(text_area_view(area));
+    connect_event(buffer, "changed", G_CALLBACK(on_text_area_changed), ud, node);
+}
 
 void *kg_gtk_check_new(const char *utf8, int32_t active) {
     GtkWidget *check = gtk_check_button_new_with_label(utf8 ? utf8 : "");

@@ -26,6 +26,9 @@ extern(C) {
     fn kg_gtk_scrolled_set_child(scroll: *mut u8, child: *mut u8)
     fn kg_gtk_scrolled_set_vertical(scroll: *mut u8, vertical: i32)
 
+    fn kg_gtk_split_new(vertical: i32, position: i32) -> *mut u8
+    fn kg_gtk_split_set(pane: *mut u8, vertical: i32, position: i32, update_position: i32)
+
     fn kg_gtk_label_new(utf8: *const u8) -> *mut u8
     fn kg_gtk_label_set_text(label: *mut u8, utf8: *const u8)
 
@@ -43,6 +46,10 @@ extern(C) {
     fn kg_gtk_entry_text(entry: *mut u8) -> *const u8
     fn kg_gtk_entry_set_placeholder(entry: *mut u8, utf8: *const u8)
     fn kg_gtk_entry_on_change(entry: *mut u8, ud: *mut u8, node: i64)
+
+    fn kg_gtk_text_area_new() -> *mut u8
+    fn kg_gtk_text_area_set(area: *mut u8, utf8: *const u8, editable: i32, monospace: i32)
+    fn kg_gtk_text_area_on_change(area: *mut u8, ud: *mut u8, node: i64)
 
     fn kg_gtk_check_new(utf8: *const u8, active: i32) -> *mut u8
     fn kg_gtk_check_set_active(check: *mut u8, active: i32)
@@ -83,10 +90,6 @@ fn buttonStyleCode(style: ui.ButtonStyle) -> i32 {
         ui.ButtonStyle.Flat -> 3
     }
 }
-
-/* ------------------------------------------------------------------------- */
-/* Thin safe wrappers around the C shim                                       */
-/* ------------------------------------------------------------------------- */
 
 fn cRun(ud: *mut u8, applicationId: &String, width: i32, height: i32) -> i32 {
     applicationId.withUtf8((p: *const u8, n: usize) => {
@@ -180,6 +183,18 @@ fn scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     }
 }
 
+fn splitNew(vertical: Bool, position: Int) -> *mut u8 {
+    unsafe {
+        kg_gtk_split_new(if vertical { 1 } else { 0 }, position.toI32().expect("split position"))
+    }
+}
+
+fn splitSet(pane: *mut u8, vertical: Bool, position: Int, updatePosition: Bool) {
+    unsafe {
+        kg_gtk_split_set(pane, if vertical { 1 } else { 0 }, position.toI32().expect("split position"), if updatePosition { 1 } else { 0 })
+    }
+}
+
 fn labelNew() -> *mut u8 {
     unsafe { kg_gtk_label_new(ffi.null[u8]()) }
 }
@@ -246,6 +261,23 @@ fn entrySetPlaceholder(entry: *mut u8, text: &String) {
 
 fn entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
     unsafe { kg_gtk_entry_on_change(entry, ud, node) }
+}
+
+fn textAreaNew() -> *mut u8 {
+    unsafe { kg_gtk_text_area_new() }
+}
+
+fn textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
+    props.value.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe {
+            kg_gtk_text_area_set(area, p, if props.editable { 1 } else { 0 }, if props.monospace { 1 } else { 0 })
+        }
+    })
+}
+
+fn textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
+    unsafe { kg_gtk_text_area_on_change(area, ud, node) }
 }
 
 fn checkNew(active: Bool) -> *mut u8 {

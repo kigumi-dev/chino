@@ -184,17 +184,39 @@ static int32_t box_child_count(GtkWidget *box) {
     return count;
 }
 
+static void box_apply_child_align(GtkWidget *box, GtkWidget *child) {
+    const int32_t align = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(box), "chino-align"));
+    if (gtk_orientable_get_orientation(GTK_ORIENTABLE(box)) == GTK_ORIENTATION_VERTICAL) {
+        if (align == 1) {
+            gtk_widget_set_halign(child, GTK_ALIGN_CENTER);
+        } else if (align == 2) {
+            gtk_widget_set_halign(child, GTK_ALIGN_END);
+        } else {
+            gtk_widget_set_halign(child, GTK_ALIGN_FILL);
+        }
+    } else {
+        if (align == 1) {
+            gtk_widget_set_valign(child, GTK_ALIGN_CENTER);
+        } else if (align == 2) {
+            gtk_widget_set_valign(child, GTK_ALIGN_END);
+        } else {
+            gtk_widget_set_valign(child, GTK_ALIGN_FILL);
+        }
+    }
+}
+
 static void box_insert_at(GtkWidget *box, GtkWidget *child, int32_t pos) {
     if (pos <= 0) {
         gtk_box_prepend(GTK_BOX(box), child);
-        return;
-    }
-    GtkWidget *prev = box_child_at(box, pos - 1);
-    if (prev) {
-        gtk_box_insert_child_after(GTK_BOX(box), child, prev);
     } else {
-        gtk_box_append(GTK_BOX(box), child);
+        GtkWidget *prev = box_child_at(box, pos - 1);
+        if (prev) {
+            gtk_box_insert_child_after(GTK_BOX(box), child, prev);
+        } else {
+            gtk_box_append(GTK_BOX(box), child);
+        }
     }
+    box_apply_child_align(box, child);
 }
 
 void *kg_gtk_box_new(int32_t vertical, int32_t spacing) {
@@ -207,7 +229,10 @@ void kg_gtk_box_append(void *box, void *child) {
     if (!box || !child) {
         return;
     }
-    gtk_box_append(GTK_BOX(box), GTK_WIDGET(child));
+    GtkWidget *b = GTK_WIDGET(box);
+    GtkWidget *c = GTK_WIDGET(child);
+    gtk_box_append(GTK_BOX(b), c);
+    box_apply_child_align(b, c);
 }
 
 void kg_gtk_box_insert(void *box, void *child, int32_t pos) {
@@ -283,6 +308,31 @@ void kg_gtk_box_set_vertical(void *box, int32_t vertical) {
     if (gtk_orientable_get_orientation(GTK_ORIENTABLE(b)) != orientation) {
         gtk_orientable_set_orientation(GTK_ORIENTABLE(b), orientation);
     }
+}
+
+void kg_gtk_box_set_align(void *box, int32_t align) {
+    if (!box) {
+        return;
+    }
+    GtkWidget *b = GTK_WIDGET(box);
+    g_object_set_data(G_OBJECT(b), "chino-align", GINT_TO_POINTER(align));
+    for (GtkWidget *child = gtk_widget_get_first_child(b);
+         child;
+         child = gtk_widget_get_next_sibling(child)) {
+        box_apply_child_align(b, child);
+    }
+}
+
+void kg_gtk_box_set_margin(void *box, int32_t margin) {
+    if (!box) {
+        return;
+    }
+    const int32_t value = margin < 0 ? 0 : margin;
+    GtkWidget *b = GTK_WIDGET(box);
+    gtk_widget_set_margin_top(b, value);
+    gtk_widget_set_margin_bottom(b, value);
+    gtk_widget_set_margin_start(b, value);
+    gtk_widget_set_margin_end(b, value);
 }
 
 /* ------------------------------------------------------------------------- */

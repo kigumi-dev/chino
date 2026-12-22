@@ -142,6 +142,8 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut Array[NodeRec]) -> Live 
         }
         ui.Node.Column(props, children) -> {
             let box = boxNew(true, spacePx(props.spacing))
+            boxSetAlign(box, props.align)
+            boxSetMargin(box, spacePx(props.margin))
             let id = allocNode(nodes, box)
             let kids = createChildren(ud, children, nodes)
             Live {
@@ -154,6 +156,8 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut Array[NodeRec]) -> Live 
         }
         ui.Node.Row(props, children) -> {
             let box = boxNew(false, spacePx(props.spacing))
+            boxSetAlign(box, props.align)
+            boxSetMargin(box, spacePx(props.margin))
             let id = allocNode(nodes, box)
             let kids = createChildren(ud, children, nodes)
             Live {
@@ -391,6 +395,8 @@ fn updateNode(ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, oldLive: Live
             match &oldEl.node {
                 ui.Node.Column(_, oldChildren) -> {
                     boxSetSpacing(live.native, spacePx(props.spacing))
+                    boxSetAlign(live.native, props.align)
+                    boxSetMargin(live.native, spacePx(props.margin))
                     let container = live.container
                     let oldKids = move live.kids
                     live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)
@@ -402,6 +408,8 @@ fn updateNode(ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, oldLive: Live
             match &oldEl.node {
                 ui.Node.Row(_, oldChildren) -> {
                     boxSetSpacing(live.native, spacePx(props.spacing))
+                    boxSetAlign(live.native, props.align)
+                    boxSetMargin(live.native, spacePx(props.margin))
                     let container = live.container
                     let oldKids = move live.kids
                     live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)

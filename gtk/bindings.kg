@@ -20,6 +20,8 @@ extern(C) {
     fn kg_gtk_box_reorder(box: *mut u8, child: *mut u8, pos: i32)
     fn kg_gtk_box_set_spacing(box: *mut u8, spacing: i32)
     fn kg_gtk_box_set_vertical(box: *mut u8, vertical: i32)
+    fn kg_gtk_box_set_align(box: *mut u8, align: i32)
+    fn kg_gtk_box_set_margin(box: *mut u8, margin: i32)
 
     fn kg_gtk_scrolled_new() -> *mut u8
     fn kg_gtk_scrolled_set_child(scroll: *mut u8, child: *mut u8)
@@ -80,6 +82,14 @@ fn buttonStyleCode(style: ui.ButtonStyle) -> i32 {
         ui.ButtonStyle.Suggested -> 1
         ui.ButtonStyle.Destructive -> 2
         ui.ButtonStyle.Flat -> 3
+    }
+}
+
+fn alignCode(align: ui.Align) -> i32 {
+    match align {
+        ui.Align.Start -> 0
+        ui.Align.Center -> 1
+        ui.Align.End -> 2
     }
 }
 
@@ -190,6 +200,18 @@ fn boxSetVertical(box: *mut u8, vertical: Bool) {
         } else {
             0
         })
+    }
+}
+
+fn boxSetAlign(box: *mut u8, align: ui.Align) {
+    unsafe {
+        kg_gtk_box_set_align(box, alignCode(align))
+    }
+}
+
+fn boxSetMargin(box: *mut u8, margin: i32) {
+    unsafe {
+        kg_gtk_box_set_margin(box, margin)
     }
 }
 

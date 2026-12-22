@@ -413,12 +413,21 @@ fn sync_fresh(new_el: &ui.Element, host: Host, nodes: &mut Array[NodeRec], ud: *
         ui.Node.Scrolled(props, children) -> {
             sync_scrolled_fresh(props, children, host, nodes, ud)
         }
+        ui.Node.Split(props, children) -> {
+            let vertical: i32 = if props.vertical {
+                1
+            } else {
+                0
+            }
+            sync_box_fresh(children, vertical, 0, host, nodes, ud)
+        }
         ui.Node.List(props, children) -> {
             sync_box_fresh(children, 1, space_px(&props.spacing), host, nodes, ud)
         }
         ui.Node.Label(props) -> sync_label_fresh(props, nodes)
         ui.Node.Button(props) -> sync_button_fresh(props, nodes, ud)
         ui.Node.TextField(props) -> sync_entry_fresh(props, nodes, ud)
+        ui.Node.TextArea(props) -> sync_text_area_fresh(props, nodes, ud)
         ui.Node.Checkbox(props) -> sync_check_fresh(props, nodes, ud)
         ui.Node.StatusPage(props) -> sync_status_fresh(props, nodes)
         ui.Node.Progress(props) -> sync_progress_fresh(props, nodes)
@@ -441,12 +450,21 @@ fn sync_reused(old_el: &ui.Element, new_el: &ui.Element, live: Live, host: Host,
         ui.Node.Scrolled(props, children) -> {
             sync_scrolled_reused(old_el, props, children, live, host, nodes, ud)
         }
+        ui.Node.Split(props, children) -> {
+            let vertical: i32 = if props.vertical {
+                1
+            } else {
+                0
+            }
+            sync_box_reused(old_el, children, live, vertical, 0, host, nodes, ud)
+        }
         ui.Node.List(props, children) -> {
             sync_box_reused(old_el, children, live, 1, space_px(&props.spacing), host, nodes, ud)
         }
         ui.Node.Label(props) -> sync_label_reused(props, live, nodes)
         ui.Node.Button(props) -> sync_button_reused(props, live, nodes)
         ui.Node.TextField(props) -> sync_entry_reused(props, live, nodes)
+        ui.Node.TextArea(props) -> sync_text_area_reused(props, live, nodes)
         ui.Node.Checkbox(props) -> sync_check_reused(props, live, nodes)
         ui.Node.StatusPage(props) -> sync_status_reused(props, live, nodes)
         ui.Node.Progress(props) -> sync_progress_reused(props, live, nodes)
@@ -587,6 +605,7 @@ fn sync_box_reused(old_el: &ui.Element, children: &Array[ui.Element], live: Live
     let old_children: &Array[ui.Element] = match &old_el.node {
         ui.Node.Column(_, c) -> c
         ui.Node.Row(_, c) -> c
+        ui.Node.Split(_, c) -> c
         ui.Node.List(_, c) -> c
         ui.Node.Fragment(c) -> c
         _ -> &empty_children
@@ -747,6 +766,46 @@ fn sync_entry_reused(props: &ui.TextFieldProps, live: Live, nodes: &mut Array[No
         }
     })
     let enabled: i32 = if props.enabled {
+        1
+    } else {
+        0
+    }
+    unsafe {
+        kg_win_widget_set_enabled(native, enabled)
+    }
+    update_rec(nodes, id, native, no_click, props.on_change, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_text_area_fresh(props: &ui.TextAreaProps, nodes: &mut Array[NodeRec], ud: *mut u8) -> Live {
+    let native = with_utf8_ret(&props.value, (vp: *const u8) => {
+        unsafe {
+            kg_win_entry_new(vp, ffi.null[u8]())
+        }
+    })
+    let id = alloc_id(nodes)
+    let enabled: i32 = if props.editable {
+        1
+    } else {
+        0
+    }
+    unsafe {
+        kg_win_widget_set_enabled(native, enabled)
+        kg_win_entry_on_change(native, ud, id)
+    }
+    update_rec(nodes, id, native, no_click, props.on_change, no_bool)
+    leaf_live(id, native)
+}
+
+fn sync_text_area_reused(props: &ui.TextAreaProps, live: Live, nodes: &mut Array[NodeRec]) -> Live {
+    let id = live.id
+    let native = live.native
+    with_utf8(&props.value, (vp: *const u8) => {
+        unsafe {
+            kg_win_entry_set_text(native, vp)
+        }
+    })
+    let enabled: i32 = if props.editable {
         1
     } else {
         0

@@ -3,10 +3,12 @@ pub type Node =
     | Column(BoxProps, Array[Element])
     | Row(BoxProps, Array[Element])
     | Scrolled(ScrolledProps, Array[Element])
+    | Split(SplitProps, Array[Element])
     | List(ListProps, Array[Element])
     | Label(LabelProps)
     | Button(ButtonProps)
     | TextField(TextFieldProps)
+    | TextArea(TextAreaProps)
     | Checkbox(CheckboxProps)
     | StatusPage(StatusPageProps)
     | Progress(ProgressProps)
@@ -46,6 +48,13 @@ pub fn scrolled(props: ScrolledProps, children: ...Element) -> Element {
     }
 }
 
+pub fn split(props: SplitProps, first: Element, second: Element) -> Element {
+    Element {
+        key: None
+        node: Node.Split(props, Array.of(first, second))
+    }
+}
+
 pub fn list(props: ListProps, children: ...Element) -> Element {
     Element {
         key: None
@@ -71,6 +80,13 @@ pub fn textField(props: TextFieldProps) -> Element {
     Element {
         key: None
         node: Node.TextField(props)
+    }
+}
+
+pub fn textArea(props: TextAreaProps) -> Element {
+    Element {
+        key: None
+        node: Node.TextArea(props)
     }
 }
 

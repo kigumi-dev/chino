@@ -7,19 +7,9 @@ Source {
     package: "adw"
     when: "linux"
 }
-Native {
-    config: "adw/native/pkgconfig.json"
-    package: "adw"
-    when: "linux"
-}
 
 Source {
     c: "gtk/native"
-    package: "gtk"
-    when: "linux"
-}
-Native {
-    config: "gtk/native/pkgconfig.json"
     package: "gtk"
     when: "linux"
 }
@@ -29,11 +19,6 @@ Source {
     compiler: "g++"
     cxx_std: "c++17"
     cxx_runtime: "libstdc++"
-    package: "qt"
-    when: "linux"
-}
-Native {
-    config: "qt/native/pkgconfig.json"
     package: "qt"
     when: "linux"
 }

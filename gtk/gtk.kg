@@ -3,7 +3,32 @@ import error from std/error
 import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
 
+pub type RunOptions = {
+    pub application_id String
+    pub width Int
+    pub height Int
+}
+
+pub fn RunOptions.default() -> RunOptions {
+    RunOptions {
+        application_id: "dev.kigumi.chino"
+        width: 800
+        height: 600
+    }
+}
+
 export(C) {
+    pub fn kg_chino_gtk_can_close(ud: *mut u8) -> i32 {
+        let guard = unsafe {
+            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.with((st: &AppState) => st.can_close))
+        }
+        if guard() {
+            1
+        } else {
+            0
+        }
+    }
+
     pub fn kg_chino_gtk_activate(ud: *mut u8) -> i32 {
         unsafe {
             ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
@@ -49,16 +74,37 @@ fn renderFromC(ud: *mut u8) {
     }
 }
 
-pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+pub fn setCloseGuard(guard: escaping fn() -> Bool) {
+    let ud = cCurrentState()
+    if ffi.isNull(ffi.toConst(ud)) {
+        return
+    }
+    unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+            st.can_close = guard
+        }))
+    }
+}
+
+pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    let width = options.width.toI32() || fail error.text("window width exceeds native range")
+    let height = options.height.toI32() || fail error.text("window height exceeds native range")
+    if width <= 0 || height <= 0 {
+        fail error.text("window dimensions must be positive")
+    }
     let state = createState()
     let shared = alloc.Shared.new(state)
     let pin = ffi.Pin.new(shared)
     let ud = pin.ptr()
 
-    let rt = ui.Runtime { markDirty: () => {
-        cSchedule(ud)
-    } }
+    let rt = ui.Runtime {
+        markDirty: () => {
+            cSchedule(ud)
+        }
+    }
+    cPrepare(ud)
     let viewFn = setup(rt)
+    cPrepare(nullMut())
 
     unsafe {
         ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
@@ -66,7 +112,7 @@ pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
         }))
     }
 
-    let status = cRun(ud)
+    let status = cRun(ud, &options.application_id, width, height)
 
     unsafe {
         ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
@@ -77,9 +123,13 @@ pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     }
     let _ = &pin
     if status != 0 {
-        fail error.text("chino: gtk application exited with status ${status}")
+        fail error.text("GTK application exited with status ${status}")
     }
     Ok(())
+}
+
+pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    runConfigured(RunOptions.default(), setup)
 }
 
 pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {

@@ -20,6 +20,8 @@ fn nodeTag(node: &Node) -> Int {
         Progress(_) -> 10
         Separator -> 11
         Fragment(_) -> 12
+        Split(_, _) -> 13
+        TextArea(_) -> 14
     }
 }
 

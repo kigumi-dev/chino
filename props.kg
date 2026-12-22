@@ -54,6 +54,18 @@ pub fn ScrolledProps.default() -> ScrolledProps {
     ScrolledProps { vertical: true }
 }
 
+pub type SplitProps = {
+    pub vertical Bool
+    pub position Int
+}
+
+pub fn SplitProps.default() -> SplitProps {
+    SplitProps {
+        vertical: false
+        position: 320
+    }
+}
+
 pub type ListProps = {
     pub spacing Space
 }
@@ -99,6 +111,22 @@ pub fn TextFieldProps.default() -> TextFieldProps {
         placeholder: ""
         on_change: nopText
         enabled: true
+    }
+}
+
+pub type TextAreaProps = {
+    pub value String
+    pub on_change fn(String) -> Void
+    pub editable Bool
+    pub monospace Bool
+}
+
+pub fn TextAreaProps.default() -> TextAreaProps {
+    TextAreaProps {
+        value: ""
+        on_change: nopText
+        editable: true
+        monospace: false
     }
 }
 

@@ -59,6 +59,18 @@ test "constructors set nodes and key None" {
         }
     }
 
+    let splitEl = split(SplitProps.default(), label(LabelProps.default()), separator())
+    match &splitEl.node {
+        Split(p, kids) -> {
+            test.expectEq(p.vertical, false)?
+            test.expectEq(p.position, 320)?
+            test.expectEq(kids.len(), 2)?
+        }
+        _ -> {
+            fail test.failure("expected Split")
+        }
+    }
+
     let l = list(ListProps.default(), label(LabelProps.default()))
     match &l.node {
         List(p, kids) -> {
@@ -101,6 +113,18 @@ test "constructors set nodes and key None" {
         }
         _ -> {
             fail test.failure("expected TextField")
+        }
+    }
+
+    let ta = textArea(TextAreaProps.default())
+    match &ta.node {
+        TextArea(p) -> {
+            test.expectEq(p.editable, true)?
+            test.expectEq(p.monospace, false)?
+            (p.on_change)("ignored".clone())
+        }
+        _ -> {
+            fail test.failure("expected TextArea")
         }
     }
 
@@ -150,12 +174,17 @@ test "props defaults" {
     test.expectEq(WindowProps.default().title.clone(), "chino")?
     test.expectEq(BoxProps.default().spacing == Space.Medium, true)?
     test.expectEq(ScrolledProps.default().vertical, true)?
+    test.expectEq(SplitProps.default().vertical, false)?
+    test.expectEq(SplitProps.default().position, 320)?
     test.expectEq(ListProps.default().spacing == Space.Small, true)?
     test.expectEq(LabelProps.default().text.len(), 0)?
     test.expectEq(ButtonProps.default().style == ButtonStyle.Default, true)?
     test.expectEq(ButtonProps.default().enabled, true)?
     test.expectEq(TextFieldProps.default().value.len(), 0)?
     test.expectEq(TextFieldProps.default().enabled, true)?
+    test.expectEq(TextAreaProps.default().value.len(), 0)?
+    test.expectEq(TextAreaProps.default().editable, true)?
+    test.expectEq(TextAreaProps.default().monospace, false)?
     test.expectEq(CheckboxProps.default().checked, false)?
     test.expectEq(CheckboxProps.default().enabled, true)?
     test.expectEq(StatusPageProps.default().title.len(), 0)?

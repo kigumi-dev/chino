@@ -179,6 +179,18 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut Array[NodeRec]) -> Live 
                 kind: ScrolledLive
             }
         }
+        ui.Node.Split(props, children) -> {
+            let box = boxNew(props.vertical, 0)
+            let id = allocNode(nodes, box)
+            let kids = createChildren(ud, children, nodes)
+            Live {
+                id: id
+                native: box
+                container: box
+                kids: mountAll(box, kids)
+                kind: BoxLive
+            }
+        }
         ui.Node.List(props, children) -> {
             let box = boxNew(true, spacePx(props.spacing))
             let id = allocNode(nodes, box)
@@ -236,6 +248,21 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut Array[NodeRec]) -> Live 
             entrySetText(entry, &props.value)
             entrySetPlaceholder(entry, &props.placeholder)
             widgetSetEnabled(entry, props.enabled)
+            let id = allocNode(nodes, entry)
+            setHandlers(nodes, id, nop, props.on_change, nopBool)
+            entryOnChange(entry, ud, id)
+            Live {
+                id: id
+                native: entry
+                container: nullMut()
+                kids: Array.empty[Live]()
+                kind: LeafLive
+            }
+        }
+        ui.Node.TextArea(props) -> {
+            let entry = entryNew()
+            entrySetText(entry, &props.value)
+            widgetSetEnabled(entry, props.editable)
             let id = allocNode(nodes, entry)
             setHandlers(nodes, id, nop, props.on_change, nopBool)
             entryOnChange(entry, ud, id)
@@ -421,6 +448,17 @@ fn updateNode(ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, oldLive: Live
                 _ -> {}
             }
         }
+        ui.Node.Split(props, newChildren) -> {
+            match &oldEl.node {
+                ui.Node.Split(_, oldChildren) -> {
+                    boxSetVertical(live.native, props.vertical)
+                    let container = live.container
+                    let oldKids = move live.kids
+                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)
+                }
+                _ -> {}
+            }
+        }
         ui.Node.List(props, newChildren) -> {
             match &oldEl.node {
                 ui.Node.List(_, oldChildren) -> {
@@ -465,6 +503,21 @@ fn updateNode(ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, oldLive: Live
                 }
             }
             widgetSetEnabled(live.native, props.enabled)
+            setHandlers(nodes, live.id, nop, props.on_change, nopBool)
+        }
+        ui.Node.TextArea(props) -> {
+            let nativeText = entryText(live.native)
+            match nativeText {
+                Some(cur) -> {
+                    if !cur.equals(&props.value) {
+                        entrySetText(live.native, &props.value)
+                    }
+                }
+                None -> {
+                    entrySetText(live.native, &props.value)
+                }
+            }
+            widgetSetEnabled(live.native, props.editable)
             setHandlers(nodes, live.id, nop, props.on_change, nopBool)
         }
         ui.Node.Checkbox(props) -> {

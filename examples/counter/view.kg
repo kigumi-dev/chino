@@ -7,6 +7,8 @@ pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
     () => ui.window(ui.WindowProps { title: "chino counter" }, ui.column(ui.BoxProps {
         ..ui.BoxProps.default()
         spacing: ui.Space.Medium
+        margin: ui.Space.Large
+        align: ui.Align.Center
     }, ui.label(ui.LabelProps { text: "Count: ${count.get()}" }), ui.row(ui.BoxProps {
         ..ui.BoxProps.default()
         spacing: ui.Space.Small

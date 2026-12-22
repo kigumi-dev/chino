@@ -34,7 +34,10 @@ test "constructors set nodes and key None" {
         }
     }
 
-    let r = row(BoxProps { spacing: Space.Small }, label(LabelProps.default()))
+    let r = row(BoxProps {
+        ..BoxProps.default()
+        spacing: Space.Small
+    }, label(LabelProps.default()))
     match &r.node {
         Row(p, kids) -> {
             test.expectEq(p.spacing == Space.Small, true)?

@@ -12,6 +12,8 @@ pub type ButtonStyle =
     | Destructive
     | Flat
 
+pub type Align = Start | Center | End
+
 fn nop() {}
 
 fn nopText(text: String) {
@@ -32,10 +34,16 @@ pub fn WindowProps.default() -> WindowProps {
 
 pub type BoxProps = {
     pub spacing Space
+    pub margin Space
+    pub align Align
 }
 
 pub fn BoxProps.default() -> BoxProps {
-    BoxProps { spacing: Space.Medium }
+    BoxProps {
+        spacing: Space.Medium
+        margin: Space.NoSpace
+        align: Align.Start
+    }
 }
 
 pub type ScrolledProps = {

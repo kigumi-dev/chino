@@ -4,7 +4,13 @@ pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
     let count = rt.signal(0)
     let name = rt.signal("")
 
-    () => ui.window(ui.WindowProps { title: "chino counter" }, ui.column(ui.BoxProps { spacing: ui.Space.Medium }, ui.label(ui.LabelProps { text: "Count: ${count.get()}" }), ui.row(ui.BoxProps { spacing: ui.Space.Small }, ui.button(ui.ButtonProps {
+    () => ui.window(ui.WindowProps { title: "chino counter" }, ui.column(ui.BoxProps {
+        ..ui.BoxProps.default()
+        spacing: ui.Space.Medium
+    }, ui.label(ui.LabelProps { text: "Count: ${count.get()}" }), ui.row(ui.BoxProps {
+        ..ui.BoxProps.default()
+        spacing: ui.Space.Small
+    }, ui.button(ui.ButtonProps {
         ..ui.ButtonProps.default()
         label: "+"
         style: ui.ButtonStyle.Suggested

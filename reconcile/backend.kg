@@ -1,0 +1,78 @@
+import ui from github.com/kigumi-dev/chino
+
+pub type Feature =
+    | SplitPane
+    | MultilineText
+
+/// Native widget operations a backend provides; handles are opaque pointers owned by the native side.
+/// `boxRemove` only detaches; `widgetFree` releases a detached widget together with the children it still holds.
+pub interface Backend {
+    fn spacePx(space: ui.Space) -> i32
+    fn syncBegin()
+    fn syncEnd()
+    fn supports(feature: Feature) -> Bool
+
+    fn windowNew() -> *mut u8
+    fn windowSetTitle(win: *mut u8, title: &String)
+    fn windowSetContent(win: *mut u8, child: *mut u8)
+    fn windowPresent(win: *mut u8)
+    fn windowFree(win: *mut u8)
+
+    fn boxNew(vertical: Bool, spacing: i32) -> *mut u8
+    fn boxInsert(box: *mut u8, child: *mut u8, pos: i32)
+    fn boxRemove(box: *mut u8, child: *mut u8)
+    fn boxReorder(box: *mut u8, child: *mut u8, pos: i32)
+    fn boxSetSpacing(box: *mut u8, spacing: i32)
+    fn boxSetVertical(box: *mut u8, vertical: Bool)
+    /// Hint; backends may ignore this property.
+    fn boxSetAlign(box: *mut u8, align: ui.Align)
+    /// Hint; backends may ignore this property.
+    fn boxSetMargin(box: *mut u8, margin: i32)
+
+    fn scrolledNew(vertical: Bool) -> *mut u8
+    fn scrolledSetChild(scroll: *mut u8, child: *mut u8)
+    /// Hint; backends may ignore this property.
+    fn scrolledSetVertical(scroll: *mut u8, vertical: Bool)
+
+    fn splitNew(vertical: Bool, position: Int) -> *mut u8
+    fn splitSet(pane: *mut u8, vertical: Bool, position: Int, updatePosition: Bool)
+
+    fn labelNew() -> *mut u8
+    fn labelSetText(label: *mut u8, text: &String)
+    /// Hint; backends may ignore this property.
+    fn labelSetSelectable(label: *mut u8, selectable: Bool)
+
+    fn buttonNew() -> *mut u8
+    fn buttonSetLabel(btn: *mut u8, text: &String)
+    fn buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle)
+    fn buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int)
+
+    fn widgetSetEnabled(w: *mut u8, enabled: Bool)
+    fn widgetFree(w: *mut u8)
+
+    fn entryNew() -> *mut u8
+    fn entrySetText(entry: *mut u8, text: &String)
+    fn entryText(entry: *mut u8) -> String?
+    fn entrySetPlaceholder(entry: *mut u8, text: &String)
+    fn entryOnChange(entry: *mut u8, ud: *mut u8, node: Int)
+
+    fn textAreaNew() -> *mut u8
+    /// Hint; backends may ignore `monospace`.
+    fn textAreaSet(area: *mut u8, props: &ui.TextAreaProps)
+    fn textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int)
+
+    fn checkNew(checked: Bool) -> *mut u8
+    fn checkSetLabel(check: *mut u8, text: &String)
+    fn checkActive(check: *mut u8) -> Bool
+    fn checkSetActive(check: *mut u8, checked: Bool)
+    fn checkOnToggle(check: *mut u8, ud: *mut u8, node: Int)
+
+    fn statusNew() -> *mut u8
+    fn statusSetTitle(page: *mut u8, text: &String)
+    fn statusSetDescription(page: *mut u8, text: &String)
+
+    fn progressNew() -> *mut u8
+    fn progressSetFraction(bar: *mut u8, fraction: f64)
+
+    fn separatorNew() -> *mut u8
+}

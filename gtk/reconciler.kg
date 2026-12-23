@@ -1,5 +1,12 @@
-import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
+
+@impl(reconcile.Backend)
+pub type Gtk = {}
+
+pub fn Gtk.supports(feature: reconcile.Feature) -> Bool {
+    let _ = feature
+    true
+}
 
 fn nopText(text: String) {
     let _ = text
@@ -7,59 +14,6 @@ fn nopText(text: String) {
 
 fn nopBool(v: Bool) {
     let _ = v
-}
-
-pub fn gtkOps() -> reconcile.Ops {
-    reconcile.Ops {
-        window_new: () => windowNew()
-        window_set_title: (win: *mut u8, title: &String) => windowSetTitle(win, title)
-        window_set_content: (win: *mut u8, child: *mut u8) => windowSetContent(win, child)
-        window_present: (win: *mut u8) => windowPresent(win)
-        window_free: (win: *mut u8) => windowFree(win)
-        box_new: (vertical: Bool, spacing: i32) => boxNew(vertical, spacing)
-        box_insert: (box: *mut u8, child: *mut u8, pos: i32) => boxInsert(box, child, pos)
-        box_remove: (box: *mut u8, child: *mut u8) => boxRemove(box, child)
-        box_reorder: (box: *mut u8, child: *mut u8, pos: i32) => boxReorder(box, child, pos)
-        box_set_spacing: (box: *mut u8, spacing: i32) => boxSetSpacing(box, spacing)
-        box_set_vertical: (box: *mut u8, vertical: Bool) => boxSetVertical(box, vertical)
-        box_set_align: (box: *mut u8, align: ui.Align) => boxSetAlign(box, align)
-        box_set_margin: (box: *mut u8, margin: i32) => boxSetMargin(box, margin)
-        scrolled_new: () => scrolledNew()
-        scrolled_set_child: (scroll: *mut u8, child: *mut u8) => scrolledSetChild(scroll, child)
-        scrolled_set_vertical: (scroll: *mut u8, vertical: Bool) => scrolledSetVertical(scroll, vertical)
-        split_new: (vertical: Bool, position: Int) => splitNew(vertical, position)
-        split_set: (pane: *mut u8, vertical: Bool, position: Int, update: Bool) => splitSet(pane, vertical, position, update)
-        label_new: () => labelNew()
-        label_set_text: (label: *mut u8, text: &String) => labelSetText(label, text)
-        label_set_selectable: (label: *mut u8, selectable: Bool) => labelSetSelectable(label, selectable)
-        button_new: () => buttonNew()
-        button_set_label: (btn: *mut u8, label: &String) => buttonSetLabel(btn, label)
-        button_set_style: (btn: *mut u8, style: ui.ButtonStyle) => buttonSetStyle(btn, style)
-        button_on_click: (btn: *mut u8, ud: *mut u8, node: Int) => buttonOnClick(btn, ud, node)
-        widget_set_enabled: (w: *mut u8, enabled: Bool) => widgetSetEnabled(w, enabled)
-        widget_free: (w: *mut u8) => widgetFree(w)
-        entry_new: () => entryNew()
-        entry_set_text: (entry: *mut u8, text: &String) => entrySetText(entry, text)
-        entry_text: (entry: *mut u8) => entryText(entry)
-        entry_set_placeholder: (entry: *mut u8, text: &String) => entrySetPlaceholder(entry, text)
-        entry_on_change: (entry: *mut u8, ud: *mut u8, node: Int) => entryOnChange(entry, ud, node)
-        text_area_new: () => textAreaNew()
-        text_area_set: (area: *mut u8, props: &ui.TextAreaProps) => textAreaSet(area, props)
-        text_area_on_change: (area: *mut u8, ud: *mut u8, node: Int) => textAreaOnChange(area, ud, node)
-        check_new: (active: Bool) => checkNew(active)
-        check_set_active: (check: *mut u8, active: Bool) => checkSetActive(check, active)
-        check_active: (check: *mut u8) => checkActive(check)
-        check_set_label: (check: *mut u8, label: &String) => checkSetLabel(check, label)
-        check_on_toggle: (check: *mut u8, ud: *mut u8, node: Int) => checkOnToggle(check, ud, node)
-        status_new: () => statusNew()
-        status_set_title: (page: *mut u8, title: &String) => statusSetTitle(page, title)
-        status_set_description: (page: *mut u8, description: &String) => statusSetDescription(page, description)
-        progress_new: () => progressNew()
-        progress_set_fraction: (bar: *mut u8, fraction: f64) => progressSetFraction(bar, fraction)
-        separator_new: () => separatorNew()
-        sync_begin: () => cSyncBegin()
-        sync_end: () => cSyncEnd()
-    }
 }
 
 pub fn createState() -> reconcile.State {
@@ -86,20 +40,4 @@ pub fn removeNode(nodes: &mut reconcile.NodeTable, id: Int) {
 
 pub fn getNodeRec(st: &reconcile.State, node: Int) -> reconcile.NodeRec {
     reconcile.getNodeRec(st, node)
-}
-
-pub fn viewToRender(st: &reconcile.State) -> (fn() -> ui.Element)? {
-    reconcile.viewToRender(st)
-}
-
-pub fn rootElement(raw: ui.Element) -> ui.Element {
-    reconcile.rootElement(raw)
-}
-
-pub fn commitRender(st: &mut reconcile.State, ud: *mut u8, newEl: ui.Element) {
-    reconcile.commitRender(st, ud, newEl, &gtkOps())
-}
-
-pub fn destroyState(st: &mut reconcile.State) {
-    reconcile.destroyState(st, &gtkOps())
 }

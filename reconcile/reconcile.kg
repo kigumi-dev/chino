@@ -2,57 +2,6 @@ import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
 import {Map} from std/map
 
-pub type Ops = {
-    pub window_new fn() -> *mut u8
-    pub window_set_title fn(*mut u8, &String) -> Void
-    pub window_set_content fn(*mut u8, *mut u8) -> Void
-    pub window_present fn(*mut u8) -> Void
-    pub window_free fn(*mut u8) -> Void
-    pub box_new fn(Bool, i32) -> *mut u8
-    pub box_insert fn(*mut u8, *mut u8, i32) -> Void
-    pub box_remove fn(*mut u8, *mut u8) -> Void
-    pub box_reorder fn(*mut u8, *mut u8, i32) -> Void
-    pub box_set_spacing fn(*mut u8, i32) -> Void
-    pub box_set_vertical fn(*mut u8, Bool) -> Void
-    pub box_set_align fn(*mut u8, ui.Align) -> Void
-    pub box_set_margin fn(*mut u8, i32) -> Void
-    pub scrolled_new fn() -> *mut u8
-    pub scrolled_set_child fn(*mut u8, *mut u8) -> Void
-    pub scrolled_set_vertical fn(*mut u8, Bool) -> Void
-    pub split_new fn(Bool, Int) -> *mut u8
-    pub split_set fn(*mut u8, Bool, Int, Bool) -> Void
-    pub label_new fn() -> *mut u8
-    pub label_set_text fn(*mut u8, &String) -> Void
-    pub label_set_selectable fn(*mut u8, Bool) -> Void
-    pub button_new fn() -> *mut u8
-    pub button_set_label fn(*mut u8, &String) -> Void
-    pub button_set_style fn(*mut u8, ui.ButtonStyle) -> Void
-    pub button_on_click fn(*mut u8, *mut u8, Int) -> Void
-    pub widget_set_enabled fn(*mut u8, Bool) -> Void
-    pub widget_free fn(*mut u8) -> Void
-    pub entry_new fn() -> *mut u8
-    pub entry_set_text fn(*mut u8, &String) -> Void
-    pub entry_text fn(*mut u8) -> String?
-    pub entry_set_placeholder fn(*mut u8, &String) -> Void
-    pub entry_on_change fn(*mut u8, *mut u8, Int) -> Void
-    pub text_area_new fn() -> *mut u8
-    pub text_area_set fn(*mut u8, &ui.TextAreaProps) -> Void
-    pub text_area_on_change fn(*mut u8, *mut u8, Int) -> Void
-    pub check_new fn(Bool) -> *mut u8
-    pub check_set_active fn(*mut u8, Bool) -> Void
-    pub check_active fn(*mut u8) -> Bool
-    pub check_set_label fn(*mut u8, &String) -> Void
-    pub check_on_toggle fn(*mut u8, *mut u8, Int) -> Void
-    pub status_new fn() -> *mut u8
-    pub status_set_title fn(*mut u8, &String) -> Void
-    pub status_set_description fn(*mut u8, &String) -> Void
-    pub progress_new fn() -> *mut u8
-    pub progress_set_fraction fn(*mut u8, f64) -> Void
-    pub separator_new fn() -> *mut u8
-    pub sync_begin fn() -> Void
-    pub sync_end fn() -> Void
-}
-
 pub type LiveKind =
     | WindowLive
     | BoxLive
@@ -174,134 +123,139 @@ pub fn getNodeRec(st: &State, node: Int) -> NodeRec {
     })
 }
 
-fn spacePx(space: ui.Space) -> i32 {
-    match space {
-        ui.Space.NoSpace -> 0
-        ui.Space.Small -> 6
-        ui.Space.Medium -> 12
-        ui.Space.Large -> 18
-    }
-}
-
-fn mountAll(container: *mut u8, kids: Array[Live], ops: &Ops) -> Array[Live] {
+fn mountAll[B: Backend](container: *mut u8, kids: Array[Live]) -> Array[Live] {
     for i in 0..kids.len() {
-        let pos = i.toI32() || 0
+        let pos = i.toI32().expect("native child index")
         let _ = kids.with(i, (kid: &Live) => {
-            (ops.box_insert)(container, kid.native, pos)
+            B.boxInsert(container, kid.native, pos)
         })
     }
     kids
 }
 
-fn createChildren(ud: *mut u8, children: &Array[ui.Element], nodes: &mut NodeTable, ops: &Ops) -> Array[Live] {
+fn createChildren[B: Backend](ud: *mut u8, children: &Array[ui.Element], nodes: &mut NodeTable) -> Array[Live] {
     let mut kids = Array.empty[Live]()
     for i in 0..children.len() {
-        let kid = createNode(ud, &children[i], nodes, ops)
+        let kid = createNode[B](ud, &children[i], nodes)
         kids.push(kid)
     }
     kids
 }
 
-fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, ops: &Ops) -> Live {
+fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -> Live {
     match &el.node {
         ui.Node.Window(props, children) -> {
-            let win = (ops.window_new)()
-            let root = (ops.box_new)(true, 0)
-            (ops.window_set_content)(win, root)
-            (ops.window_set_title)(win, &props.title)
+            let win = B.windowNew()
+            let root = B.boxNew(true, 0)
+            B.windowSetContent(win, root)
+            B.windowSetTitle(win, &props.title)
             let id = allocNode(nodes, win)
-            let kids = createChildren(ud, children, nodes, ops)
+            let kids = createChildren[B](ud, children, nodes)
             Live {
                 id: id
                 native: win
                 container: root
-                kids: mountAll(root, kids, ops)
+                kids: mountAll[B](root, kids)
                 kind: WindowLive
             }
         }
         ui.Node.Column(props, children) -> {
-            let box = (ops.box_new)(true, spacePx(props.spacing))
-            (ops.box_set_align)(box, props.align)
-            (ops.box_set_margin)(box, spacePx(props.margin))
+            let box = B.boxNew(true, B.spacePx(props.spacing))
+            B.boxSetAlign(box, props.align)
+            B.boxSetMargin(box, B.spacePx(props.margin))
             let id = allocNode(nodes, box)
-            let kids = createChildren(ud, children, nodes, ops)
+            let kids = createChildren[B](ud, children, nodes)
             Live {
                 id: id
                 native: box
                 container: box
-                kids: mountAll(box, kids, ops)
+                kids: mountAll[B](box, kids)
                 kind: BoxLive
             }
         }
         ui.Node.Row(props, children) -> {
-            let box = (ops.box_new)(false, spacePx(props.spacing))
-            (ops.box_set_align)(box, props.align)
-            (ops.box_set_margin)(box, spacePx(props.margin))
+            let box = B.boxNew(false, B.spacePx(props.spacing))
+            B.boxSetAlign(box, props.align)
+            B.boxSetMargin(box, B.spacePx(props.margin))
             let id = allocNode(nodes, box)
-            let kids = createChildren(ud, children, nodes, ops)
+            let kids = createChildren[B](ud, children, nodes)
             Live {
                 id: id
                 native: box
                 container: box
-                kids: mountAll(box, kids, ops)
+                kids: mountAll[B](box, kids)
                 kind: BoxLive
             }
         }
         ui.Node.Scrolled(props, children) -> {
-            let scroll = (ops.scrolled_new)()
-            let inner = (ops.box_new)(props.vertical, 0)
-            (ops.scrolled_set_child)(scroll, inner)
-            (ops.scrolled_set_vertical)(scroll, props.vertical)
+            let scroll = B.scrolledNew(props.vertical)
+            let inner = B.boxNew(props.vertical, 0)
+            B.scrolledSetChild(scroll, inner)
+            B.scrolledSetVertical(scroll, props.vertical)
             let id = allocNode(nodes, scroll)
-            let kids = createChildren(ud, children, nodes, ops)
+            let kids = createChildren[B](ud, children, nodes)
             Live {
                 id: id
                 native: scroll
                 container: inner
-                kids: mountAll(inner, kids, ops)
+                kids: mountAll[B](inner, kids)
                 kind: ScrolledLive
             }
         }
         ui.Node.Split(props, children) -> {
-            let pane = (ops.split_new)(props.vertical, props.position)
-            let id = allocNode(nodes, pane)
-            let kids = createChildren(ud, children, nodes, ops)
-            Live {
-                id: id
-                native: pane
-                container: pane
-                kids: mountAll(pane, kids, ops)
-                kind: SplitLive
+            if B.supports(Feature.SplitPane) {
+                let pane = B.splitNew(props.vertical, props.position)
+                let id = allocNode(nodes, pane)
+                let kids = createChildren[B](ud, children, nodes)
+                Live {
+                    id: id
+                    native: pane
+                    container: pane
+                    kids: mountAll[B](pane, kids)
+                    kind: SplitLive
+                }
+            } else {
+                let box = B.boxNew(props.vertical, B.spacePx(ui.Space.Small))
+                let id = allocNode(nodes, box)
+                let kids = createChildren[B](ud, children, nodes)
+                Live {
+                    id: id
+                    native: box
+                    container: box
+                    kids: mountAll[B](box, kids)
+                    kind: BoxLive
+                }
             }
         }
         ui.Node.List(props, children) -> {
-            let box = (ops.box_new)(true, spacePx(props.spacing))
+            let box = B.boxNew(true, B.spacePx(props.spacing))
             let id = allocNode(nodes, box)
-            let kids = createChildren(ud, children, nodes, ops)
+            let kids = createChildren[B](ud, children, nodes)
             Live {
                 id: id
                 native: box
                 container: box
-                kids: mountAll(box, kids, ops)
+                kids: mountAll[B](box, kids)
                 kind: BoxLive
             }
         }
         ui.Node.Fragment(children) -> {
-            let box = (ops.box_new)(true, 0)
+            // normalizeRoot removes fragments before reconcile reaches this arm.
+            let box = B.boxNew(true, 0)
             let id = allocNode(nodes, box)
-            let kids = createChildren(ud, children, nodes, ops)
+            let kids = createChildren[B](ud, children, nodes)
             Live {
                 id: id
                 native: box
                 container: box
-                kids: mountAll(box, kids, ops)
+                kids: mountAll[B](box, kids)
                 kind: BoxLive
             }
         }
         ui.Node.Label(props) -> {
-            let label = (ops.label_new)()
-            (ops.label_set_text)(label, &props.text)
-            (ops.label_set_selectable)(label, props.selectable)
+            let label = B.labelNew()
+            B.labelSetText(label, &props.text)
+            B.labelSetSelectable(label, props.selectable)
             let id = allocNode(nodes, label)
             Live {
                 id: id
@@ -312,13 +266,13 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, ops: &Ops) ->
             }
         }
         ui.Node.Button(props) -> {
-            let btn = (ops.button_new)()
-            (ops.button_set_label)(btn, &props.label)
-            (ops.button_set_style)(btn, props.style)
-            (ops.widget_set_enabled)(btn, props.enabled)
+            let btn = B.buttonNew()
+            B.buttonSetLabel(btn, &props.label)
+            B.buttonSetStyle(btn, props.style)
+            B.widgetSetEnabled(btn, props.enabled)
             let id = allocNode(nodes, btn)
             setHandlers(nodes, id, props.on_click, nopText, nopBool)
-            (ops.button_on_click)(btn, ud, id)
+            B.buttonOnClick(btn, ud, id)
             Live {
                 id: id
                 native: btn
@@ -328,13 +282,13 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, ops: &Ops) ->
             }
         }
         ui.Node.TextField(props) -> {
-            let entry = (ops.entry_new)()
-            (ops.entry_set_text)(entry, &props.value)
-            (ops.entry_set_placeholder)(entry, &props.placeholder)
-            (ops.widget_set_enabled)(entry, props.enabled)
+            let entry = B.entryNew()
+            B.entrySetText(entry, &props.value)
+            B.entrySetPlaceholder(entry, &props.placeholder)
+            B.widgetSetEnabled(entry, props.enabled)
             let id = allocNode(nodes, entry)
             setHandlers(nodes, id, nop, props.on_change, nopBool)
-            (ops.entry_on_change)(entry, ud, id)
+            B.entryOnChange(entry, ud, id)
             Live {
                 id: id
                 native: entry
@@ -344,26 +298,42 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, ops: &Ops) ->
             }
         }
         ui.Node.TextArea(props) -> {
-            let area = (ops.text_area_new)()
-            (ops.text_area_set)(area, props)
-            let id = allocNode(nodes, area)
-            setHandlers(nodes, id, nop, props.on_change, nopBool)
-            (ops.text_area_on_change)(area, ud, id)
-            Live {
-                id: id
-                native: area
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
+            if B.supports(Feature.MultilineText) {
+                let area = B.textAreaNew()
+                B.textAreaSet(area, props)
+                let id = allocNode(nodes, area)
+                setHandlers(nodes, id, nop, props.on_change, nopBool)
+                B.textAreaOnChange(area, ud, id)
+                Live {
+                    id: id
+                    native: area
+                    container: nullMut()
+                    kids: Array.empty[Live]()
+                    kind: LeafLive
+                }
+            } else {
+                let entry = B.entryNew()
+                B.entrySetText(entry, &props.value)
+                B.widgetSetEnabled(entry, props.editable)
+                let id = allocNode(nodes, entry)
+                setHandlers(nodes, id, nop, props.on_change, nopBool)
+                B.entryOnChange(entry, ud, id)
+                Live {
+                    id: id
+                    native: entry
+                    container: nullMut()
+                    kids: Array.empty[Live]()
+                    kind: LeafLive
+                }
             }
         }
         ui.Node.Checkbox(props) -> {
-            let check = (ops.check_new)(props.checked)
-            (ops.check_set_label)(check, &props.label)
-            (ops.widget_set_enabled)(check, props.enabled)
+            let check = B.checkNew(props.checked)
+            B.checkSetLabel(check, &props.label)
+            B.widgetSetEnabled(check, props.enabled)
             let id = allocNode(nodes, check)
             setHandlers(nodes, id, nop, nopText, props.on_change)
-            (ops.check_on_toggle)(check, ud, id)
+            B.checkOnToggle(check, ud, id)
             Live {
                 id: id
                 native: check
@@ -373,9 +343,9 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, ops: &Ops) ->
             }
         }
         ui.Node.StatusPage(props) -> {
-            let page = (ops.status_new)()
-            (ops.status_set_title)(page, &props.title)
-            (ops.status_set_description)(page, &props.description)
+            let page = B.statusNew()
+            B.statusSetTitle(page, &props.title)
+            B.statusSetDescription(page, &props.description)
             let id = allocNode(nodes, page)
             Live {
                 id: id
@@ -386,8 +356,8 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, ops: &Ops) ->
             }
         }
         ui.Node.Progress(props) -> {
-            let bar = (ops.progress_new)()
-            (ops.progress_set_fraction)(bar, props.fraction)
+            let bar = B.progressNew()
+            B.progressSetFraction(bar, props.fraction)
             let id = allocNode(nodes, bar)
             Live {
                 id: id
@@ -398,7 +368,7 @@ fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, ops: &Ops) ->
             }
         }
         ui.Node.Separator -> {
-            let sep = (ops.separator_new)()
+            let sep = B.separatorNew()
             let id = allocNode(nodes, sep)
             Live {
                 id: id
@@ -418,14 +388,13 @@ fn childOldIndex(m: &ui.ChildMatch) -> Int? {
     }
 }
 
-fn reconcileChildren(
+fn reconcileChildren[B: Backend](
     ud: *mut u8,
     oldChildren: &Array[ui.Element],
     newChildren: &Array[ui.Element],
     container: *mut u8,
     oldKids: Array[Live],
     nodes: &mut NodeTable,
-    ops: &Ops,
 ) -> Array[Live] {
     let plan = ui.planChildren(oldChildren, newChildren)
 
@@ -439,8 +408,8 @@ fn reconcileChildren(
         let taken = slots.withMut(i, (cell: &mut Live?) => cell.take())
         match taken {
             Some(Some(kid)) -> {
-                (ops.box_remove)(container, kid.native)
-                destroyLive(kid, nodes, ops)
+                B.boxRemove(container, kid.native)
+                destroyLive[B](kid, nodes)
             }
             _ -> {}
         }
@@ -462,20 +431,20 @@ fn reconcileChildren(
                 match taken {
                     Some(Some(oldKid)) -> {
                         let oldEl = &oldChildren[oldIndex]
-                        let kid = updateNode(ud, oldEl, childEl, oldKid, nodes, ops)
-                        (ops.box_reorder)(container, kid.native, pos)
+                        let kid = updateNode[B](ud, oldEl, childEl, oldKid, nodes)
+                        B.boxReorder(container, kid.native, pos)
                         newKids.push(kid)
                     }
                     _ -> {
-                        let kid = createNode(ud, childEl, nodes, ops)
-                        (ops.box_insert)(container, kid.native, pos)
+                        let kid = createNode[B](ud, childEl, nodes)
+                        B.boxInsert(container, kid.native, pos)
                         newKids.push(kid)
                     }
                 }
             }
             None -> {
-                let kid = createNode(ud, childEl, nodes, ops)
-                (ops.box_insert)(container, kid.native, pos)
+                let kid = createNode[B](ud, childEl, nodes)
+                B.boxInsert(container, kid.native, pos)
                 newKids.push(kid)
             }
         }
@@ -483,23 +452,22 @@ fn reconcileChildren(
     newKids
 }
 
-fn updateNode(
+fn updateNode[B: Backend](
     ud: *mut u8,
     oldEl: &ui.Element,
     newEl: &ui.Element,
     oldLive: Live,
     nodes: &mut NodeTable,
-    ops: &Ops,
 ) -> Live {
     let mut live = oldLive
     match &newEl.node {
         ui.Node.Window(props, newChildren) -> {
             match &oldEl.node {
                 ui.Node.Window(_, oldChildren) -> {
-                    (ops.window_set_title)(live.native, &props.title)
+                    B.windowSetTitle(live.native, &props.title)
                     let container = live.container
                     let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes, ops)
+                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
                 _ -> {}
             }
@@ -507,12 +475,12 @@ fn updateNode(
         ui.Node.Column(props, newChildren) -> {
             match &oldEl.node {
                 ui.Node.Column(_, oldChildren) -> {
-                    (ops.box_set_spacing)(live.native, spacePx(props.spacing))
-                    (ops.box_set_align)(live.native, props.align)
-                    (ops.box_set_margin)(live.native, spacePx(props.margin))
+                    B.boxSetSpacing(live.native, B.spacePx(props.spacing))
+                    B.boxSetAlign(live.native, props.align)
+                    B.boxSetMargin(live.native, B.spacePx(props.margin))
                     let container = live.container
                     let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes, ops)
+                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
                 _ -> {}
             }
@@ -520,12 +488,12 @@ fn updateNode(
         ui.Node.Row(props, newChildren) -> {
             match &oldEl.node {
                 ui.Node.Row(_, oldChildren) -> {
-                    (ops.box_set_spacing)(live.native, spacePx(props.spacing))
-                    (ops.box_set_align)(live.native, props.align)
-                    (ops.box_set_margin)(live.native, spacePx(props.margin))
+                    B.boxSetSpacing(live.native, B.spacePx(props.spacing))
+                    B.boxSetAlign(live.native, props.align)
+                    B.boxSetMargin(live.native, B.spacePx(props.margin))
                     let container = live.container
                     let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes, ops)
+                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
                 _ -> {}
             }
@@ -533,11 +501,11 @@ fn updateNode(
         ui.Node.Scrolled(props, newChildren) -> {
             match &oldEl.node {
                 ui.Node.Scrolled(_, oldChildren) -> {
-                    (ops.scrolled_set_vertical)(live.native, props.vertical)
-                    (ops.box_set_vertical)(live.container, props.vertical)
+                    B.scrolledSetVertical(live.native, props.vertical)
+                    B.boxSetVertical(live.container, props.vertical)
                     let container = live.container
                     let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes, ops)
+                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
                 _ -> {}
             }
@@ -545,10 +513,14 @@ fn updateNode(
         ui.Node.Split(props, newChildren) -> {
             match &oldEl.node {
                 ui.Node.Split(oldProps, oldChildren) -> {
-                    (ops.split_set)(live.native, props.vertical, props.position, oldProps.position != props.position)
+                    if B.supports(Feature.SplitPane) {
+                        B.splitSet(live.native, props.vertical, props.position, oldProps.position != props.position)
+                    } else {
+                        B.boxSetVertical(live.native, props.vertical)
+                    }
                     let container = live.container
                     let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes, ops)
+                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
                 _ -> {}
             }
@@ -556,10 +528,10 @@ fn updateNode(
         ui.Node.List(props, newChildren) -> {
             match &oldEl.node {
                 ui.Node.List(_, oldChildren) -> {
-                    (ops.box_set_spacing)(live.native, spacePx(props.spacing))
+                    B.boxSetSpacing(live.native, B.spacePx(props.spacing))
                     let container = live.container
                     let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes, ops)
+                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
                 _ -> {}
             }
@@ -569,89 +541,101 @@ fn updateNode(
                 ui.Node.Fragment(oldChildren) -> {
                     let container = live.container
                     let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes, ops)
+                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
                 _ -> {}
             }
         }
         ui.Node.Label(props) -> {
-            (ops.label_set_text)(live.native, &props.text)
-            (ops.label_set_selectable)(live.native, props.selectable)
+            B.labelSetText(live.native, &props.text)
+            B.labelSetSelectable(live.native, props.selectable)
         }
         ui.Node.Button(props) -> {
-            (ops.button_set_label)(live.native, &props.label)
-            (ops.button_set_style)(live.native, props.style)
-            (ops.widget_set_enabled)(live.native, props.enabled)
+            B.buttonSetLabel(live.native, &props.label)
+            B.buttonSetStyle(live.native, props.style)
+            B.widgetSetEnabled(live.native, props.enabled)
             setHandlers(nodes, live.id, props.on_click, nopText, nopBool)
         }
         ui.Node.TextField(props) -> {
-            (ops.entry_set_placeholder)(live.native, &props.placeholder)
-            match (ops.entry_text)(live.native) {
+            B.entrySetPlaceholder(live.native, &props.placeholder)
+            match B.entryText(live.native) {
                 Some(cur) -> {
                     if !cur.equals(&props.value) {
-                        (ops.entry_set_text)(live.native, &props.value)
+                        B.entrySetText(live.native, &props.value)
                     }
                 }
                 None -> {
-                    (ops.entry_set_text)(live.native, &props.value)
+                    B.entrySetText(live.native, &props.value)
                 }
             }
-            (ops.widget_set_enabled)(live.native, props.enabled)
+            B.widgetSetEnabled(live.native, props.enabled)
             setHandlers(nodes, live.id, nop, props.on_change, nopBool)
         }
         ui.Node.TextArea(props) -> {
-            (ops.text_area_set)(live.native, props)
+            if B.supports(Feature.MultilineText) {
+                B.textAreaSet(live.native, props)
+            } else {
+                match B.entryText(live.native) {
+                    Some(cur) -> {
+                        if !cur.equals(&props.value) {
+                            B.entrySetText(live.native, &props.value)
+                        }
+                    }
+                    None -> B.entrySetText(live.native, &props.value)
+                }
+                B.widgetSetEnabled(live.native, props.editable)
+            }
             setHandlers(nodes, live.id, nop, props.on_change, nopBool)
         }
         ui.Node.Checkbox(props) -> {
-            (ops.check_set_label)(live.native, &props.label)
-            if (ops.check_active)(live.native) != props.checked {
-                (ops.check_set_active)(live.native, props.checked)
+            B.checkSetLabel(live.native, &props.label)
+            if B.checkActive(live.native) != props.checked {
+                B.checkSetActive(live.native, props.checked)
             }
-            (ops.widget_set_enabled)(live.native, props.enabled)
+            B.widgetSetEnabled(live.native, props.enabled)
             setHandlers(nodes, live.id, nop, nopText, props.on_change)
         }
         ui.Node.StatusPage(props) -> {
-            (ops.status_set_title)(live.native, &props.title)
-            (ops.status_set_description)(live.native, &props.description)
+            B.statusSetTitle(live.native, &props.title)
+            B.statusSetDescription(live.native, &props.description)
         }
         ui.Node.Progress(props) -> {
-            (ops.progress_set_fraction)(live.native, props.fraction)
+            B.progressSetFraction(live.native, props.fraction)
         }
         ui.Node.Separator -> {}
     }
     live
 }
 
-fn destroyLive(live: Live, nodes: &mut NodeTable, ops: &Ops) {
+fn destroyLive[B: Backend](live: Live, nodes: &mut NodeTable) {
     removeNode(nodes, live.id)
     let kind = live.kind
     let native = live.native
     let container = live.container
     let kids = move live.kids
     for kid in kids {
-        (ops.box_remove)(container, kid.native)
-        destroyLive(kid, nodes, ops)
+        B.boxRemove(container, kid.native)
+        destroyLive[B](kid, nodes)
     }
     match kind {
         WindowLive -> {
-            (ops.window_set_content)(native, nullMut())
-            (ops.widget_free)(container)
-            (ops.window_free)(native)
+            B.windowSetContent(native, nullMut())
+            B.widgetFree(container)
+            B.windowFree(native)
         }
         ScrolledLive -> {
-            (ops.scrolled_set_child)(native, nullMut())
-            (ops.widget_free)(container)
-            (ops.widget_free)(native)
+            B.scrolledSetChild(native, nullMut())
+            B.widgetFree(container)
+            B.widgetFree(native)
         }
         SplitLive -> {
-            (ops.widget_free)(native)
+            B.widgetFree(native)
         }
         BoxLive -> {
-            (ops.widget_free)(native)
+            B.widgetFree(native)
         }
         LeafLive -> {
-            (ops.widget_free)(native)
+            B.widgetFree(native)
         }
     }
 }
@@ -667,8 +651,8 @@ pub fn rootElement(raw: ui.Element) -> ui.Element {
     ui.normalizeRoot(raw)
 }
 
-pub fn commitRender(st: &mut State, ud: *mut u8, newEl: ui.Element, ops: &Ops) {
-    (ops.sync_begin)()
+pub fn commitRender[B: Backend](st: &mut State, ud: *mut u8, newEl: ui.Element) {
+    B.syncBegin()
     let oldElOpt = st.prev.take()
     let oldLiveOpt = st.live.take()
     let mut fresh = false
@@ -677,30 +661,30 @@ pub fn commitRender(st: &mut State, ud: *mut u8, newEl: ui.Element, ops: &Ops) {
             match &oldElOpt {
                 Some(oldEl) -> {
                     if ui.sameKind(oldEl, &newEl) {
-                        updateNode(ud, oldEl, &newEl, oldLive, &mut st.nodes, ops)
+                        updateNode[B](ud, oldEl, &newEl, oldLive, &mut st.nodes)
                     } else {
-                        destroyLive(oldLive, &mut st.nodes, ops)
+                        destroyLive[B](oldLive, &mut st.nodes)
                         fresh = true
-                        createNode(ud, &newEl, &mut st.nodes, ops)
+                        createNode[B](ud, &newEl, &mut st.nodes)
                     }
                 }
                 None -> {
-                    destroyLive(oldLive, &mut st.nodes, ops)
+                    destroyLive[B](oldLive, &mut st.nodes)
                     fresh = true
-                    createNode(ud, &newEl, &mut st.nodes, ops)
+                    createNode[B](ud, &newEl, &mut st.nodes)
                 }
             }
         }
         None -> {
             fresh = true
-            createNode(ud, &newEl, &mut st.nodes, ops)
+            createNode[B](ud, &newEl, &mut st.nodes)
         }
     }
-    (ops.sync_end)()
+    B.syncEnd()
 
     if fresh {
         match live.kind {
-            WindowLive -> (ops.window_present)(live.native)
+            WindowLive -> B.windowPresent(live.native)
             _ -> {}
         }
     }
@@ -708,9 +692,9 @@ pub fn commitRender(st: &mut State, ud: *mut u8, newEl: ui.Element, ops: &Ops) {
     st.live = Some(live)
 }
 
-pub fn destroyState(st: &mut State, ops: &Ops) {
+pub fn destroyState[B: Backend](st: &mut State) {
     match st.live.take() {
-        Some(live) -> destroyLive(live, &mut st.nodes, ops)
+        Some(live) -> destroyLive[B](live, &mut st.nodes)
         None -> {}
     }
     st.prev = None

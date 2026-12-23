@@ -1,0 +1,89 @@
+import alloc from std/alloc
+import ffi from std/ffi
+import ui from github.com/kigumi-dev/chino
+
+/// Keep the Pin alive while the native loop holds `pin.ptr()`.
+pub fn pinState() -> ffi.Pin[alloc.Shared[State]] {
+    ffi.Pin.new(alloc.Shared.new(createState()))
+}
+
+pub fn setView(ud: *mut u8, view: escaping fn() -> ui.Element) {
+    unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.withMut((st: &mut State) => {
+            st.view_fn = view
+        }))
+    }
+}
+
+pub fn setCloseGuard(ud: *mut u8, guard: escaping fn() -> Bool) {
+    unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.withMut((st: &mut State) => {
+            st.can_close = guard
+        }))
+    }
+}
+
+/// Builds the view outside the state borrow, so the view may call back into the host.
+pub fn render[B: Backend](ud: *mut u8) -> Bool {
+    let view = unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.with((st: &State) => viewToRender(st)))
+    }
+    match view {
+        Some(vf) -> {
+            let el = rootElement((vf)())
+            unsafe {
+                ffi.Pin.with(ud, move (s: &alloc.Shared[State]) => s.withMut(move (st: &mut State) => commitRender[B](st, ud, el)))
+            }
+            true
+        }
+        None -> false
+    }
+}
+
+pub fn activate[B: Backend](ud: *mut u8) -> Bool {
+    unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.withMut((st: &mut State) => {
+            st.activated = true
+        }))
+    }
+    render[B](ud)
+}
+
+/// Event kinds sent by native shims: 0 click, 1 text change, 2 toggle.
+pub fn dispatch(ud: *mut u8, node: Int, kind: i32, iparam: i64, text: *const u8) {
+    let rec = unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.with((st: &State) => getNodeRec(st, node)))
+    }
+    match kind {
+        0 -> (rec.on_click)()
+        1 -> {
+            let txt = unsafe {
+                if ffi.isNull(text) {
+                    ""
+                } else {
+                    ffi.stringLossy(text)
+                }
+            }
+            (rec.on_text)(txt)
+        }
+        2 -> (rec.on_bool)(iparam != 0)
+        _ -> {}
+    }
+}
+
+pub fn canClose(ud: *mut u8) -> Bool {
+    let guard = unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.with((st: &State) => st.can_close))
+    }
+    guard()
+}
+
+pub fn teardown[B: Backend](ud: *mut u8) {
+    unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.withMut((st: &mut State) => {
+            B.syncBegin()
+            destroyState[B](st)
+            B.syncEnd()
+        }))
+    }
+}

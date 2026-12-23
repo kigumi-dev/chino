@@ -125,17 +125,6 @@ fn scrolledSetChild(scroll: *mut u8, child: *mut u8) {
     }
 }
 
-fn splitNewFallback(vertical: Bool, position: Int) -> *mut u8 {
-    let _ = position
-    boxNew(vertical, 0)
-}
-
-fn splitSetFallback(pane: *mut u8, vertical: Bool, position: Int, update: Bool) {
-    let _ = position
-    let _ = update
-    boxSetVertical(pane, vertical)
-}
-
 fn labelNew() -> *mut u8 {
     unsafe {
         kg_win_label_new(nullPtr())
@@ -236,26 +225,6 @@ fn entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
     }
 }
 
-fn textAreaNewFallback() -> *mut u8 {
-    entryNew()
-}
-
-fn textAreaSetFallback(area: *mut u8, props: &ui.TextAreaProps) {
-    match entryText(area) {
-        Some(cur) -> {
-            if !cur.equals(&props.value) {
-                entrySetText(area, &props.value)
-            }
-        }
-        None -> entrySetText(area, &props.value)
-    }
-    widgetSetEnabled(area, props.editable)
-}
-
-fn textAreaOnChangeFallback(area: *mut u8, ud: *mut u8, node: Int) {
-    entryOnChange(area, ud, node)
-}
-
 fn checkNew(active: Bool) -> *mut u8 {
     unsafe {
         kg_win_check_new(nullPtr(), if active {
@@ -336,57 +305,229 @@ fn separatorNew() -> *mut u8 {
     }
 }
 
-pub fn winOps() -> reconcile.Ops {
-    reconcile.Ops {
-        window_new: () => windowNew()
-        window_set_title: (win: *mut u8, title: &String) => windowSetTitle(win, title)
-        window_set_content: (win: *mut u8, child: *mut u8) => windowSetContent(win, child)
-        window_present: (win: *mut u8) => windowPresent(win)
-        window_free: (win: *mut u8) => windowFree(win)
-        box_new: (vertical: Bool, spacing: i32) => boxNew(vertical, spacing)
-        box_insert: (box: *mut u8, child: *mut u8, pos: i32) => boxInsert(box, child, pos)
-        box_remove: (box: *mut u8, child: *mut u8) => boxRemove(box, child)
-        box_reorder: (box: *mut u8, child: *mut u8, pos: i32) => boxReorder(box, child, pos)
-        box_set_spacing: (box: *mut u8, spacing: i32) => boxSetSpacing(box, spacing)
-        box_set_vertical: (box: *mut u8, vertical: Bool) => boxSetVertical(box, vertical)
-        box_set_align: noBoxAlign
-        box_set_margin: noBoxMargin
-        scrolled_new: () => scrolledNew()
-        scrolled_set_child: (scroll: *mut u8, child: *mut u8) => scrolledSetChild(scroll, child)
-        scrolled_set_vertical: noScrolledVertical
-        split_new: splitNewFallback
-        split_set: splitSetFallback
-        label_new: () => labelNew()
-        label_set_text: (label: *mut u8, text: &String) => labelSetText(label, text)
-        label_set_selectable: (label: *mut u8, selectable: Bool) => labelSetSelectable(label, selectable)
-        button_new: () => buttonNew()
-        button_set_label: (btn: *mut u8, label: &String) => buttonSetLabel(btn, label)
-        button_set_style: (btn: *mut u8, style: ui.ButtonStyle) => buttonSetStyle(btn, style)
-        button_on_click: (btn: *mut u8, ud: *mut u8, node: Int) => buttonOnClick(btn, ud, node)
-        widget_set_enabled: (w: *mut u8, enabled: Bool) => widgetSetEnabled(w, enabled)
-        widget_free: (w: *mut u8) => widgetFree(w)
-        entry_new: () => entryNew()
-        entry_set_text: (entry: *mut u8, text: &String) => entrySetText(entry, text)
-        entry_text: (entry: *mut u8) => entryText(entry)
-        entry_set_placeholder: (entry: *mut u8, text: &String) => entrySetPlaceholder(entry, text)
-        entry_on_change: (entry: *mut u8, ud: *mut u8, node: Int) => entryOnChange(entry, ud, node)
-        text_area_new: textAreaNewFallback
-        text_area_set: textAreaSetFallback
-        text_area_on_change: textAreaOnChangeFallback
-        check_new: (active: Bool) => checkNew(active)
-        check_set_active: (check: *mut u8, active: Bool) => checkSetActive(check, active)
-        check_active: (check: *mut u8) => checkActive(check)
-        check_set_label: (check: *mut u8, label: &String) => checkSetLabel(check, label)
-        check_on_toggle: (check: *mut u8, ud: *mut u8, node: Int) => checkOnToggle(check, ud, node)
-        status_new: () => statusNew()
-        status_set_title: (page: *mut u8, title: &String) => statusSetTitle(page, title)
-        status_set_description: (page: *mut u8, description: &String) => statusSetDescription(page, description)
-        progress_new: () => progressNew()
-        progress_set_fraction: (bar: *mut u8, fraction: f64) => progressSetFraction(bar, fraction)
-        separator_new: () => separatorNew()
-        sync_begin: () => syncBegin()
-        sync_end: () => syncEnd()
+@impl(reconcile.Backend)
+pub type Win = {}
+
+pub fn Win.supports(feature: reconcile.Feature) -> Bool {
+    let _ = feature
+    false
+}
+
+pub fn Win.spacePx(space: ui.Space) -> i32 {
+    match space {
+        ui.Space.NoSpace -> 0
+        ui.Space.Small -> 6
+        ui.Space.Medium -> 12
+        ui.Space.Large -> 18
     }
+}
+
+pub fn Win.syncBegin() {
+    syncBegin()
+}
+
+pub fn Win.syncEnd() {
+    syncEnd()
+}
+
+pub fn Win.windowNew() -> *mut u8 {
+    windowNew()
+}
+
+pub fn Win.windowSetTitle(win: *mut u8, title: &String) {
+    windowSetTitle(win, title)
+}
+
+pub fn Win.windowSetContent(win: *mut u8, child: *mut u8) {
+    windowSetContent(win, child)
+}
+
+pub fn Win.windowPresent(win: *mut u8) {
+    windowPresent(win)
+}
+
+pub fn Win.windowFree(win: *mut u8) {
+    windowFree(win)
+}
+
+pub fn Win.boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
+    boxNew(vertical, spacing)
+}
+
+pub fn Win.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
+    boxInsert(box, child, pos)
+}
+
+pub fn Win.boxRemove(box: *mut u8, child: *mut u8) {
+    boxRemove(box, child)
+}
+
+pub fn Win.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
+    boxReorder(box, child, pos)
+}
+
+pub fn Win.boxSetSpacing(box: *mut u8, spacing: i32) {
+    boxSetSpacing(box, spacing)
+}
+
+pub fn Win.boxSetVertical(box: *mut u8, vertical: Bool) {
+    boxSetVertical(box, vertical)
+}
+
+/// Ignored by this backend.
+pub fn Win.boxSetAlign(box: *mut u8, align: ui.Align) {
+    noBoxAlign(box, align)
+}
+
+/// Ignored by this backend.
+pub fn Win.boxSetMargin(box: *mut u8, margin: i32) {
+    noBoxMargin(box, margin)
+}
+
+pub fn Win.scrolledNew(vertical: Bool) -> *mut u8 {
+    let _ = vertical
+    scrolledNew()
+}
+
+pub fn Win.scrolledSetChild(scroll: *mut u8, child: *mut u8) {
+    scrolledSetChild(scroll, child)
+}
+
+/// Ignored by this backend.
+pub fn Win.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
+    noScrolledVertical(scroll, vertical)
+}
+
+pub fn Win.splitNew(vertical: Bool, position: Int) -> *mut u8 {
+    let _ = position
+    boxNew(vertical, 0)
+}
+
+pub fn Win.splitSet(pane: *mut u8, vertical: Bool, position: Int, updatePosition: Bool) {
+    let _ = position
+    let _ = updatePosition
+    boxSetVertical(pane, vertical)
+}
+
+pub fn Win.labelNew() -> *mut u8 {
+    labelNew()
+}
+
+pub fn Win.labelSetText(label: *mut u8, text: &String) {
+    labelSetText(label, text)
+}
+
+pub fn Win.labelSetSelectable(label: *mut u8, selectable: Bool) {
+    labelSetSelectable(label, selectable)
+}
+
+pub fn Win.buttonNew() -> *mut u8 {
+    buttonNew()
+}
+
+pub fn Win.buttonSetLabel(btn: *mut u8, text: &String) {
+    buttonSetLabel(btn, text)
+}
+
+pub fn Win.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
+    buttonSetStyle(btn, style)
+}
+
+pub fn Win.buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
+    buttonOnClick(btn, ud, node)
+}
+
+pub fn Win.widgetSetEnabled(w: *mut u8, enabled: Bool) {
+    widgetSetEnabled(w, enabled)
+}
+
+pub fn Win.widgetFree(w: *mut u8) {
+    widgetFree(w)
+}
+
+pub fn Win.entryNew() -> *mut u8 {
+    entryNew()
+}
+
+pub fn Win.entrySetText(entry: *mut u8, text: &String) {
+    entrySetText(entry, text)
+}
+
+pub fn Win.entryText(entry: *mut u8) -> String? {
+    entryText(entry)
+}
+
+pub fn Win.entrySetPlaceholder(entry: *mut u8, text: &String) {
+    entrySetPlaceholder(entry, text)
+}
+
+pub fn Win.entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
+    entryOnChange(entry, ud, node)
+}
+
+/// Ignored by this backend.
+pub fn Win.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
+    match entryText(area) {
+        Some(cur) -> {
+            if !cur.equals(&props.value) {
+                entrySetText(area, &props.value)
+            }
+        }
+        None -> entrySetText(area, &props.value)
+    }
+    widgetSetEnabled(area, props.editable)
+}
+
+pub fn Win.textAreaNew() -> *mut u8 {
+    entryNew()
+}
+
+pub fn Win.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
+    entryOnChange(area, ud, node)
+}
+
+pub fn Win.checkNew(checked: Bool) -> *mut u8 {
+    checkNew(checked)
+}
+
+pub fn Win.checkSetLabel(check: *mut u8, text: &String) {
+    checkSetLabel(check, text)
+}
+
+pub fn Win.checkActive(check: *mut u8) -> Bool {
+    checkActive(check)
+}
+
+pub fn Win.checkSetActive(check: *mut u8, checked: Bool) {
+    checkSetActive(check, checked)
+}
+
+pub fn Win.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
+    checkOnToggle(check, ud, node)
+}
+
+pub fn Win.statusNew() -> *mut u8 {
+    statusNew()
+}
+
+pub fn Win.statusSetTitle(page: *mut u8, text: &String) {
+    statusSetTitle(page, text)
+}
+
+pub fn Win.statusSetDescription(page: *mut u8, text: &String) {
+    statusSetDescription(page, text)
+}
+
+pub fn Win.progressNew() -> *mut u8 {
+    progressNew()
+}
+
+pub fn Win.progressSetFraction(bar: *mut u8, fraction: f64) {
+    progressSetFraction(bar, fraction)
+}
+
+pub fn Win.separatorNew() -> *mut u8 {
+    separatorNew()
 }
 
 fn syncBegin() {
@@ -399,28 +540,4 @@ fn syncEnd() {
     unsafe {
         kg_win_sync_end()
     }
-}
-
-pub fn createState() -> reconcile.State {
-    reconcile.createState()
-}
-
-pub fn getNodeRec(st: &reconcile.State, node: Int) -> reconcile.NodeRec {
-    reconcile.getNodeRec(st, node)
-}
-
-pub fn viewToRender(st: &reconcile.State) -> (fn() -> ui.Element)? {
-    reconcile.viewToRender(st)
-}
-
-pub fn rootElement(raw: ui.Element) -> ui.Element {
-    reconcile.rootElement(raw)
-}
-
-pub fn commitRender(st: &mut reconcile.State, ud: *mut u8, newEl: ui.Element) {
-    reconcile.commitRender(st, ud, newEl, &winOps())
-}
-
-pub fn destroyState(st: &mut reconcile.State) {
-    reconcile.destroyState(st, &winOps())
 }

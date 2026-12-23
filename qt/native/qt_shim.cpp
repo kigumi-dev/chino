@@ -1,7 +1,4 @@
-// chino Qt 6 Widgets backend shim.
-//
-// Built as a shared library (libchino_qt.so) by qt/native/build_shim.sh and
-// linked into the Kigumi executable. Exports the kg_qt_* C ABI and calls back
+// chino Qt 6 Widgets backend shim. Exports the kg_qt_* C ABI and calls back
 // into the Kigumi-provided kg_chino_qt_activate / kg_chino_qt_render /
 // kg_chino_qt_event symbols.
 
@@ -9,15 +6,18 @@
 #include <QBoxLayout>
 #include <QByteArray>
 #include <QCheckBox>
+#include <QCloseEvent>
 #include <QFont>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QObject>
+#include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSplitter>
 #include <QString>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -29,6 +29,7 @@
 extern "C" {
 int32_t kg_chino_qt_activate(void* ud);
 int32_t kg_chino_qt_render(void* ud);
+int32_t kg_chino_qt_can_close(void* ud);
 void kg_chino_qt_event(void* ud, int64_t node, int32_t kind, int64_t iparam, const char* text);
 }
 
@@ -42,6 +43,8 @@ struct QtHandle {
     QLabel* descLabel = nullptr;
     bool visible = true;
     int32_t buttonStyle = -1;
+    int32_t align = 3;
+    int32_t splitPosition = 0;
 };
 
 static QtHandle* H(void* p) {
@@ -56,6 +59,20 @@ static std::atomic<bool> g_closed{ false };
 static std::atomic<bool> g_scheduled{ false };
 static QApplication* g_app = nullptr;
 static void* g_ud = nullptr;
+static void* g_prepared_ud = nullptr;
+static int32_t g_window_width = 800;
+static int32_t g_window_height = 600;
+
+class ChinoWindow : public QWidget {
+protected:
+    void closeEvent(QCloseEvent* event) override {
+        if (g_ud && kg_chino_qt_can_close(g_ud) == 0) {
+            event->ignore();
+            return;
+        }
+        QWidget::closeEvent(event);
+    }
+};
 
 // argv storage must stay alive for the lifetime of QApplication.
 static int g_argc = 1;
@@ -69,6 +86,12 @@ static QString fromUtf8(const char* utf8) {
     return QString::fromUtf8(utf8);
 }
 
+static QString mnemonicText(const char* utf8) {
+    QString text = fromUtf8(utf8);
+    text.replace("&", "&&");
+    return text;
+}
+
 // Calls Kigumi's event callback for a simple control event.
 static void emitEvent(void* ud, int64_t node, int32_t kind, int64_t iparam, const char* text) {
     if (g_syncing || g_closed.load()) {
@@ -80,11 +103,21 @@ static void emitEvent(void* ud, int64_t node, int32_t kind, int64_t iparam, cons
 // ---------------------------------------------------------------------------
 // Host loop / scheduling / sync flag.
 // ---------------------------------------------------------------------------
-extern "C" int32_t kg_qt_run(void* ud) {
+extern "C" void kg_qt_prepare(void* ud) {
+    g_prepared_ud = ud;
+}
+
+extern "C" void* kg_qt_current_state() {
+    return g_prepared_ud ? g_prepared_ud : g_ud;
+}
+
+extern "C" int32_t kg_qt_run(void* ud, const char* application_id, int32_t width, int32_t height) {
     if (g_app) {
-        return 1;
+        return -1;
     }
     g_ud = ud;
+    g_window_width = width > 0 ? width : 800;
+    g_window_height = height > 0 ? height : 600;
     g_closed.store(false);
     g_syncing = false;
     g_scheduled.store(false);
@@ -92,6 +125,9 @@ extern "C" int32_t kg_qt_run(void* ud) {
     g_argv[0] = g_arg0;
 
     auto* app = new QApplication(g_argc, g_argv);
+    if (application_id && application_id[0] != '\0') {
+        app->setApplicationName(fromUtf8(application_id));
+    }
     g_app = app;
 
     QObject::connect(app, &QCoreApplication::aboutToQuit, []() {
@@ -114,6 +150,7 @@ extern "C" void kg_qt_cleanup(void) {
         g_app = nullptr;
     }
     g_ud = nullptr;
+    g_prepared_ud = nullptr;
 }
 
 extern "C" void kg_qt_schedule(void* ud) {
@@ -149,7 +186,7 @@ extern "C" void kg_qt_sync_end(void) {
 // ---------------------------------------------------------------------------
 extern "C" void* kg_qt_window_new(void) {
     auto* h = new QtHandle();
-    auto* window = new QWidget();
+    auto* window = new ChinoWindow();
     auto* layout = new QVBoxLayout(window);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
@@ -194,7 +231,7 @@ extern "C" void kg_qt_window_present(void* win) {
     if (!h || !h->widget) {
         return;
     }
-    h->widget->resize(480, 320);
+    h->widget->resize(g_window_width, g_window_height);
     h->widget->show();
     h->widget->raise();
     h->widget->activateWindow();
@@ -212,6 +249,44 @@ extern "C" void kg_qt_window_free(void* win) {
 // ---------------------------------------------------------------------------
 // Box (QVBoxLayout / QHBoxLayout) containers.
 // ---------------------------------------------------------------------------
+static bool qt_box_vertical(QtHandle* h) {
+    const auto dir = h->box->direction();
+    return dir == QBoxLayout::TopToBottom || dir == QBoxLayout::BottomToTop;
+}
+
+static Qt::Alignment qt_box_alignment(QtHandle* h) {
+    const bool vertical = qt_box_vertical(h);
+    switch (h->align) {
+        case 0:
+            return vertical ? Qt::AlignLeft : Qt::AlignTop;
+        case 1:
+            return vertical ? Qt::AlignHCenter : Qt::AlignVCenter;
+        case 2:
+            return vertical ? Qt::AlignRight : Qt::AlignBottom;
+        default:
+            return Qt::Alignment();
+    }
+}
+
+static void qt_apply_box_align(QtHandle* h) {
+    if (!h || !h->box) {
+        return;
+    }
+    const Qt::Alignment alignment = qt_box_alignment(h);
+    for (int i = 0; i < h->box->count(); i++) {
+        QLayoutItem* item = h->box->itemAt(i);
+        if (item && item->widget()) {
+            h->box->setAlignment(item->widget(), alignment);
+        }
+    }
+}
+
+static void qt_apply_box_align_child(QtHandle* h, QWidget* widget) {
+    if (h && h->box && widget) {
+        h->box->setAlignment(widget, qt_box_alignment(h));
+    }
+}
+
 extern "C" void* kg_qt_box_new(int32_t vertical, int32_t spacing) {
     auto* h = new QtHandle();
     auto* widget = new QWidget();
@@ -238,19 +313,57 @@ extern "C" void kg_qt_box_set_spacing(void* box, int32_t spacing) {
 
 extern "C" void kg_qt_box_set_vertical(void* box, int32_t vertical) {
     auto* h = H(box);
-    if (!h || !h->box) {
+    if (!h || !h->widget) {
+        return;
+    }
+    if (auto* splitter = qobject_cast<QSplitter*>(h->widget)) {
+        splitter->setOrientation(vertical != 0 ? Qt::Vertical : Qt::Horizontal);
+        return;
+    }
+    if (!h->box) {
         return;
     }
     const auto dir = vertical != 0 ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
     if (h->box->direction() != dir) {
         h->box->setDirection(dir);
+        qt_apply_box_align(h);
     }
+}
+
+extern "C" void kg_qt_box_set_align(void* box, int32_t align) {
+    auto* h = H(box);
+    if (!h || !h->box) {
+        return;
+    }
+    h->align = align;
+    qt_apply_box_align(h);
+}
+
+extern "C" void kg_qt_box_set_margin(void* box, int32_t margin) {
+    auto* h = H(box);
+    if (!h || !h->widget) {
+        return;
+    }
+    const int value = margin < 0 ? 0 : margin;
+    h->widget->setContentsMargins(value, value, value, value);
 }
 
 extern "C" void kg_qt_box_append(void* box, void* child) {
     auto* b = H(box);
     auto* c = H(child);
-    if (!b || !c || !b->box || !c->widget) {
+    if (!b || !c || !b->widget || !c->widget) {
+        return;
+    }
+    if (auto* splitter = qobject_cast<QSplitter*>(b->widget)) {
+        const int idx = splitter->indexOf(c->widget);
+        if (idx >= 0) {
+            c->widget->setParent(nullptr);
+        }
+        splitter->addWidget(c->widget);
+        c->widget->setVisible(c->visible);
+        return;
+    }
+    if (!b->box) {
         return;
     }
     const int idx = b->box->indexOf(c->widget);
@@ -258,13 +371,30 @@ extern "C" void kg_qt_box_append(void* box, void* child) {
         b->box->removeWidget(c->widget);
     }
     b->box->addWidget(c->widget);
+    qt_apply_box_align_child(b, c->widget);
     c->widget->setVisible(c->visible);
 }
 
 extern "C" void kg_qt_box_insert(void* box, void* child, int32_t pos) {
     auto* b = H(box);
     auto* c = H(child);
-    if (!b || !c || !b->box || !c->widget) {
+    if (!b || !c || !b->widget || !c->widget) {
+        return;
+    }
+    if (auto* splitter = qobject_cast<QSplitter*>(b->widget)) {
+        if (splitter->indexOf(c->widget) >= 0) {
+            c->widget->setParent(nullptr);
+        }
+        int at = pos <= 0 ? 0 : pos;
+        const int count = splitter->count();
+        if (at > count) {
+            at = count;
+        }
+        splitter->insertWidget(at, c->widget);
+        c->widget->setVisible(c->visible);
+        return;
+    }
+    if (!b->box) {
         return;
     }
     int idx = b->box->indexOf(c->widget);
@@ -277,13 +407,24 @@ extern "C" void kg_qt_box_insert(void* box, void* child, int32_t pos) {
         at = count;
     }
     b->box->insertWidget(at, c->widget);
+    qt_apply_box_align_child(b, c->widget);
     c->widget->setVisible(c->visible);
 }
 
 extern "C" void kg_qt_box_remove(void* box, void* child) {
     auto* b = H(box);
     auto* c = H(child);
-    if (!b || !c || !b->box || !c->widget) {
+    if (!b || !c || !b->widget || !c->widget) {
+        return;
+    }
+    if (auto* splitter = qobject_cast<QSplitter*>(b->widget)) {
+        if (splitter->indexOf(c->widget) >= 0) {
+            c->widget->setParent(nullptr);
+        }
+        c->widget->hide();
+        return;
+    }
+    if (!b->box) {
         return;
     }
     const int idx = b->box->indexOf(c->widget);
@@ -296,7 +437,32 @@ extern "C" void kg_qt_box_remove(void* box, void* child) {
 extern "C" void kg_qt_box_reorder(void* box, void* child, int32_t pos) {
     auto* b = H(box);
     auto* c = H(child);
-    if (!b || !c || !b->box || !c->widget) {
+    if (!b || !c || !b->widget || !c->widget) {
+        return;
+    }
+    if (auto* splitter = qobject_cast<QSplitter*>(b->widget)) {
+        const int count = splitter->count();
+        int at = pos <= 0 ? 0 : pos;
+        const int idx = splitter->indexOf(c->widget);
+        if (idx >= 0) {
+            if (count > 0 && at >= count) {
+                at = count - 1;
+            }
+            if (idx == at) {
+                c->widget->setVisible(c->visible);
+                return;
+            }
+            c->widget->setParent(nullptr);
+        }
+        const int remaining = splitter->count();
+        if (at > remaining) {
+            at = remaining;
+        }
+        splitter->insertWidget(at, c->widget);
+        c->widget->setVisible(c->visible);
+        return;
+    }
+    if (!b->box) {
         return;
     }
     const int count = b->box->count();
@@ -317,6 +483,7 @@ extern "C" void kg_qt_box_reorder(void* box, void* child, int32_t pos) {
         at = remaining;
     }
     b->box->insertWidget(at, c->widget);
+    qt_apply_box_align_child(b, c->widget);
     c->widget->setVisible(c->visible);
 }
 
@@ -383,6 +550,62 @@ extern "C" void kg_qt_scrolled_set_vertical(void* scroll, int32_t vertical) {
 }
 
 // ---------------------------------------------------------------------------
+// Split (QSplitter).
+// ---------------------------------------------------------------------------
+static void qt_apply_split_position(QtHandle* h) {
+    if (!h || !h->widget) {
+        return;
+    }
+    auto* splitter = qobject_cast<QSplitter*>(h->widget);
+    if (!splitter) {
+        return;
+    }
+    int total = splitter->orientation() == Qt::Horizontal ? splitter->width() : splitter->height();
+    if (total <= 0) {
+        const QList<int> sizes = splitter->sizes();
+        for (int size : sizes) {
+            total += size;
+        }
+    }
+    if (total <= 0) {
+        total = h->splitPosition + 100;
+    }
+    int first = h->splitPosition;
+    if (first < 0) {
+        first = 0;
+    }
+    if (first > total) {
+        first = total;
+    }
+    splitter->setSizes(QList<int>{first, total - first});
+}
+
+extern "C" void* kg_qt_split_new(int32_t vertical, int32_t position) {
+    auto* h = new QtHandle();
+    auto* splitter = new QSplitter(vertical != 0 ? Qt::Vertical : Qt::Horizontal);
+    splitter->setChildrenCollapsible(false);
+    h->widget = splitter;
+    h->splitPosition = position;
+    return h;
+}
+
+extern "C" void kg_qt_split_set(void* pane, int32_t vertical, int32_t position, int32_t update_position) {
+    auto* h = H(pane);
+    if (!h || !h->widget) {
+        return;
+    }
+    auto* splitter = qobject_cast<QSplitter*>(h->widget);
+    if (!splitter) {
+        return;
+    }
+    splitter->setOrientation(vertical != 0 ? Qt::Vertical : Qt::Horizontal);
+    h->splitPosition = position;
+    if (update_position != 0) {
+        qt_apply_split_position(h);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Label.
 // ---------------------------------------------------------------------------
 extern "C" void* kg_qt_label_new(const char* utf8) {
@@ -406,13 +629,28 @@ extern "C" void kg_qt_label_set_text(void* label, const char* utf8) {
     }
 }
 
+extern "C" void kg_qt_label_set_selectable(void* label, int32_t selectable) {
+    auto* h = H(label);
+    if (!h || !h->widget) {
+        return;
+    }
+    auto* l = static_cast<QLabel*>(h->widget);
+    if (selectable != 0) {
+        l->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+        l->setFocusPolicy(Qt::ClickFocus);
+    } else {
+        l->setTextInteractionFlags(Qt::NoTextInteraction);
+        l->setFocusPolicy(Qt::NoFocus);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Button.
 // ---------------------------------------------------------------------------
 extern "C" void* kg_qt_button_new(const char* utf8) {
     auto* h = new QtHandle();
     auto* button = new QPushButton();
-    button->setText(fromUtf8(utf8));
+    button->setText(mnemonicText(utf8));
     h->widget = button;
     h->buttonStyle = -1;
     return h;
@@ -424,7 +662,7 @@ extern "C" void kg_qt_button_set_label(void* btn, const char* utf8) {
         return;
     }
     auto* b = static_cast<QPushButton*>(h->widget);
-    const QString text = fromUtf8(utf8);
+    const QString text = mnemonicText(utf8);
     if (b->text() != text) {
         b->setText(text);
     }
@@ -565,12 +803,56 @@ extern "C" void kg_qt_entry_on_change(void* entry, void* ud, int64_t node) {
 }
 
 // ---------------------------------------------------------------------------
+// TextArea (QPlainTextEdit).
+// ---------------------------------------------------------------------------
+extern "C" void* kg_qt_text_area_new() {
+    auto* h = new QtHandle();
+    auto* edit = new QPlainTextEdit();
+    h->widget = edit;
+    return h;
+}
+
+extern "C" void kg_qt_text_area_set(void* area, const char* utf8, int32_t editable, int32_t monospace) {
+    auto* h = H(area);
+    if (!h || !h->widget) {
+        return;
+    }
+    auto* edit = static_cast<QPlainTextEdit*>(h->widget);
+    const QString text = fromUtf8(utf8);
+    if (edit->toPlainText() != text) {
+        edit->setPlainText(text);
+    }
+    edit->setReadOnly(editable == 0);
+    QFont font;
+    if (monospace != 0) {
+        font.setFamily(QStringLiteral("monospace"));
+        font.setStyleHint(QFont::Monospace);
+    }
+    edit->setFont(font);
+}
+
+extern "C" void kg_qt_text_area_on_change(void* area, void* ud, int64_t node) {
+    auto* h = H(area);
+    if (!h || !h->widget) {
+        return;
+    }
+    auto* edit = static_cast<QPlainTextEdit*>(h->widget);
+    QObject::connect(edit, &QPlainTextEdit::textChanged, [edit, ud, node]() {
+        if (g_syncing || g_closed.load()) {
+            return;
+        }
+        const QByteArray utf8 = edit->toPlainText().toUtf8();
+        emitEvent(ud, node, 1, 0, utf8.constData());
+    });
+}
+
+// ---------------------------------------------------------------------------
 // Checkbox.
 // ---------------------------------------------------------------------------
 extern "C" void* kg_qt_check_new(const char* utf8, int32_t active) {
     auto* h = new QtHandle();
     auto* check = new QCheckBox();
-    check->setText(fromUtf8(utf8));
+    check->setText(mnemonicText(utf8));
     check->setChecked(active != 0);
     h->widget = check;
     return h;
@@ -602,7 +884,7 @@ extern "C" void kg_qt_check_set_label(void* check, const char* utf8) {
         return;
     }
     auto* cb = static_cast<QCheckBox*>(h->widget);
-    const QString text = fromUtf8(utf8);
+    const QString text = mnemonicText(utf8);
     if (cb->text() != text) {
         cb->setText(text);
     }

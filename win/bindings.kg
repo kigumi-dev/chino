@@ -27,6 +27,7 @@ extern(C) {
 
     fn kg_win_label_new(utf8: *const u8) -> *mut u8
     fn kg_win_label_set_text(label: *mut u8, utf8: *const u8)
+    fn kg_win_label_set_selectable(label: *mut u8, selectable: i32)
 
     fn kg_win_button_new(utf8: *const u8) -> *mut u8
     fn kg_win_button_set_label(btn: *mut u8, utf8: *const u8)

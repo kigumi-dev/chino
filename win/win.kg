@@ -1,69 +1,68 @@
-// WinUI 3 host loop and C entry points. The C++ shim (win/native/win_shim.cpp)
-// calls kg_chino_win_activate on OnLaunched, kg_chino_win_render from the
-// DispatcherQueue when a signal invalidates the Runtime, and
-// kg_chino_win_event for native control events.
-
 import alloc from std/alloc
 import error from std/error
 import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
+import reconcile from github.com/kigumi-dev/chino/reconcile
 
 export(C) {
     pub fn kg_chino_win_activate(ud: *mut u8) -> i32 {
         unsafe {
-            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
-                render_once(st, ud)
+            ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.withMut((st: &mut reconcile.State) => {
+                st.activated = true
             }))
         }
+        renderFromC(ud)
         0
     }
 
     pub fn kg_chino_win_render(ud: *mut u8) -> i32 {
-        unsafe {
-            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
-                render_once(st, ud)
-            }))
-        }
+        renderFromC(ud)
         0
     }
 
     pub fn kg_chino_win_event(ud: *mut u8, node: i64, kind: i32, iparam: i64, text: *const u8) {
-        let handler = unsafe {
-            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.with((st: &AppState) => {
-                handler_for(st, node, kind)
-            }))
+        let rec = unsafe {
+            ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.with((st: &reconcile.State) => getNodeRec(st, node)))
         }
-        match handler {
-            Handler.ClickHandler(f) -> {
-                if kind == 0 {
-                    (f)()
-                }
-            }
-            Handler.TextHandler(f) -> {
-                if kind == 1 {
-                    let value = if ffi.isNull(text) {
+        match kind {
+            0 -> (rec.on_click)()
+            1 -> {
+                let value = unsafe {
+                    if ffi.isNull(text) {
                         ""
                     } else {
-                        unsafe {
-                            ffi.stringLossy(text)
-                        }
+                        ffi.stringLossy(text)
                     }
-                    (f)(value)
                 }
+                (rec.on_text)(value)
             }
-            Handler.BoolHandler(f) -> {
-                if kind == 2 {
-                    (f)(iparam != 0)
-                }
-            }
-            Handler.NoHandler -> {}
+            2 -> (rec.on_bool)(iparam != 0)
+            _ -> {}
         }
     }
 }
 
+fn renderFromC(ud: *mut u8) {
+    let pending = unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.with((st: &reconcile.State) => viewToRender(st)))
+    }
+    match pending {
+        Some(vf) -> {
+            let newEl = rootElement((vf)())
+            unsafe {
+                ffi.Pin.with(ud, move (s: &alloc.Shared[reconcile.State]) => s.withMut(move (st: &mut reconcile.State) => {
+                    commitRender(st, ud, newEl)
+                }))
+            }
+        }
+        None -> {}
+    }
+}
+
 pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
-    let state = alloc.Shared.new(new_state())
-    let pin = ffi.Pin.new(state.clone())
+    let state = createState()
+    let shared = alloc.Shared.new(state)
+    let pin = ffi.Pin.new(shared)
     let ud = pin.ptr()
 
     let rt = ui.Runtime { markDirty: () => {
@@ -71,19 +70,22 @@ pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
             kg_win_schedule(ud)
         }
     } }
-    let view = setup(rt)
-    let _ = state.withMut((st: &mut AppState) => {
-        st.runtime = rt
-        st.view = view
-    })
+    let viewFn = setup(rt)
+    unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.withMut((st: &mut reconcile.State) => {
+            st.view_fn = viewFn
+        }))
+    }
 
     let status = unsafe {
         kg_win_run(ud)
     }
 
     unsafe {
-        ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
-            destroy_state(st)
+        ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.withMut((st: &mut reconcile.State) => {
+            syncBegin()
+            destroyState(st)
+            syncEnd()
         }))
     }
     unsafe {

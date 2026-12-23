@@ -474,6 +474,14 @@ extern "C" void kg_win_label_set_text(void* label, const char* utf8) {
     }
 }
 
+extern "C" void kg_win_label_set_selectable(void* label, int32_t selectable) {
+    if (!label) {
+        return;
+    }
+    auto tb = W(label)->element.as<wuxc::TextBlock>();
+    tb.IsTextSelectionEnabled(selectable != 0);
+}
+
 // ---------------------------------------------------------------------------
 // Button.
 // ---------------------------------------------------------------------------

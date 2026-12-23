@@ -8,6 +8,7 @@
 /* Kigumi-exported entry points (see docs/agent-memo/design_2026-12-17.md §6). */
 extern int32_t kg_chino_adw_activate(void *ud);
 extern int32_t kg_chino_adw_render(void *ud);
+extern int32_t kg_chino_adw_can_close(void *ud);
 extern void kg_chino_adw_event(void *ud, int64_t node, int32_t kind, int64_t iparam, const char *text);
 
 typedef struct {
@@ -17,10 +18,13 @@ typedef struct {
 
 static GApplication *g_app = NULL;
 static void *g_ud = NULL;
+static void *g_prepared_ud = NULL;
 static int g_sync_depth = 0;
-static bool g_render_pending = false;
+static guint g_render_source = 0;
+static GMutex g_schedule_lock;
 static bool g_closed = false;
-static guint g_idle_id = 0;
+static int g_window_width = 800;
+static int g_window_height = 600;
 
 static inline bool syncing(void) {
     return g_sync_depth > 0;
@@ -35,20 +39,31 @@ static void app_activate(GApplication *app, gpointer user_data) {
     kg_chino_adw_activate(user_data);
 }
 
-static void idle_render(gpointer data) {
-    g_idle_id = 0;
-    g_render_pending = false;
-    if (!g_closed) {
+static gboolean idle_render(gpointer data) {
+    g_mutex_lock(&g_schedule_lock);
+    g_render_source = 0;
+    bool active = !g_closed && data == g_ud;
+    g_mutex_unlock(&g_schedule_lock);
+    if (active) {
         kg_chino_adw_render(data);
     }
+    return G_SOURCE_REMOVE;
 }
 
 void kg_adw_schedule(void *ud) {
-    if (g_closed || g_render_pending) {
-        return;
+    g_mutex_lock(&g_schedule_lock);
+    if (!g_closed && ud && ud == g_ud && !g_render_source) {
+        g_render_source = g_idle_add(idle_render, ud);
     }
-    g_render_pending = true;
-    g_idle_id = g_idle_add_once(idle_render, ud);
+    g_mutex_unlock(&g_schedule_lock);
+}
+
+void kg_adw_prepare(void *ud) {
+    g_prepared_ud = ud;
+}
+
+void *kg_adw_current_state(void) {
+    return g_prepared_ud ? g_prepared_ud : g_ud;
 }
 
 void kg_adw_sync_begin(void) {
@@ -61,36 +76,42 @@ void kg_adw_sync_end(void) {
     }
 }
 
-int32_t kg_adw_run(void *ud) {
-    if (g_idle_id != 0) {
-        g_source_remove(g_idle_id);
-        g_idle_id = 0;
+int32_t kg_adw_run(void *ud, const char *application_id, int32_t width, int32_t height) {
+    if (g_app) {
+        return -1;
     }
-    AdwApplication *app = adw_application_new("dev.kigumi.chino", G_APPLICATION_DEFAULT_FLAGS);
+    if (!application_id || !g_application_id_is_valid(application_id)) {
+        return -2;
+    }
+    AdwApplication *app = adw_application_new(application_id, G_APPLICATION_NON_UNIQUE);
     if (!app) {
         g_closed = true;
-        g_render_pending = false;
         return 1;
     }
     g_app = G_APPLICATION(app);
-    g_ud = ud;
     g_sync_depth = 0;
-    g_render_pending = false;
+    g_window_width = width;
+    g_window_height = height;
+    g_mutex_lock(&g_schedule_lock);
+    g_ud = ud;
+    g_render_source = 0;
     g_closed = false;
+    g_mutex_unlock(&g_schedule_lock);
     g_signal_connect(app, "activate", G_CALLBACK(app_activate), ud);
 
     char arg0[] = "chino";
     char *argv[] = {arg0, NULL};
     int status = g_application_run(G_APPLICATION(app), 1, argv);
 
+    g_mutex_lock(&g_schedule_lock);
     g_closed = true;
-    if (g_idle_id != 0) {
-        g_source_remove(g_idle_id);
-        g_idle_id = 0;
-    }
-    g_render_pending = false;
-    g_app = NULL;
     g_ud = NULL;
+    if (g_render_source) {
+        g_source_remove(g_render_source);
+        g_render_source = 0;
+    }
+    g_mutex_unlock(&g_schedule_lock);
+    g_app = NULL;
     g_object_unref(app);
     return (int32_t)status;
 }
@@ -100,12 +121,12 @@ int32_t kg_adw_run(void *ud) {
 /* ------------------------------------------------------------------------- */
 
 static gboolean window_close_request(GtkWindow *win, gpointer user_data) {
-    (void)win;
     (void)user_data;
-    /* Stop the default destroy handler; Kigumi tears the tree down after the
-     * main loop returns so widget refcounts stay well defined. */
-    g_closed = true;
-    if (g_app) {
+    if (g_app && g_ud && kg_chino_adw_can_close(g_ud)) {
+        g_mutex_lock(&g_schedule_lock);
+        g_closed = true;
+        g_mutex_unlock(&g_schedule_lock);
+        gtk_window_set_focus(win, NULL);
         g_application_quit(g_app);
     }
     return TRUE;
@@ -119,6 +140,11 @@ void *kg_adw_window_new(void) {
     if (!win) {
         return NULL;
     }
+    gtk_window_set_default_size(GTK_WINDOW(win), g_window_width, g_window_height);
+    GtkWidget *toolbar = adw_toolbar_view_new();
+    adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(toolbar), adw_header_bar_new());
+    adw_application_window_set_content(ADW_APPLICATION_WINDOW(win), toolbar);
+    g_object_set_data(G_OBJECT(win), "chino-toolbar", toolbar);
     g_object_ref_sink(win);
     g_signal_connect(win, "close-request", G_CALLBACK(window_close_request), NULL);
     return win;
@@ -135,7 +161,11 @@ void kg_adw_window_set_content(void *win, void *child) {
     if (!win) {
         return;
     }
-    adw_application_window_set_content(ADW_APPLICATION_WINDOW(win), child ? GTK_WIDGET(child) : NULL);
+    AdwToolbarView *toolbar = ADW_TOOLBAR_VIEW(g_object_get_data(G_OBJECT(win), "chino-toolbar"));
+    if (!toolbar) {
+        return;
+    }
+    adw_toolbar_view_set_content(toolbar, child ? GTK_WIDGET(child) : NULL);
 }
 
 void kg_adw_window_present(void *win) {
@@ -186,9 +216,14 @@ static int32_t box_child_count(GtkWidget *box) {
 }
 
 static void box_apply_child_align(GtkWidget *box, GtkWidget *child) {
+    if (!GTK_IS_BOX(box)) {
+        return;
+    }
     const int32_t align = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(box), "chino-align"));
     if (gtk_orientable_get_orientation(GTK_ORIENTABLE(box)) == GTK_ORIENTATION_VERTICAL) {
-        if (align == 1) {
+        if (align == 0) {
+            gtk_widget_set_halign(child, GTK_ALIGN_START);
+        } else if (align == 1) {
             gtk_widget_set_halign(child, GTK_ALIGN_CENTER);
         } else if (align == 2) {
             gtk_widget_set_halign(child, GTK_ALIGN_END);
@@ -196,7 +231,9 @@ static void box_apply_child_align(GtkWidget *box, GtkWidget *child) {
             gtk_widget_set_halign(child, GTK_ALIGN_FILL);
         }
     } else {
-        if (align == 1) {
+        if (align == 0) {
+            gtk_widget_set_valign(child, GTK_ALIGN_START);
+        } else if (align == 1) {
             gtk_widget_set_valign(child, GTK_ALIGN_CENTER);
         } else if (align == 2) {
             gtk_widget_set_valign(child, GTK_ALIGN_END);
@@ -207,6 +244,24 @@ static void box_apply_child_align(GtkWidget *box, GtkWidget *child) {
 }
 
 static void box_insert_at(GtkWidget *box, GtkWidget *child, int32_t pos) {
+    if (GTK_IS_PANED(box)) {
+        GtkPaned *pane = GTK_PANED(box);
+        if (gtk_paned_get_start_child(pane) == child) {
+            gtk_paned_set_start_child(pane, NULL);
+        }
+        if (gtk_paned_get_end_child(pane) == child) {
+            gtk_paned_set_end_child(pane, NULL);
+        }
+        if (pos <= 0) {
+            gtk_paned_set_start_child(pane, child);
+        } else {
+            gtk_paned_set_end_child(pane, child);
+        }
+        return;
+    }
+    if (!GTK_IS_BOX(box)) {
+        return;
+    }
     if (pos <= 0) {
         gtk_box_prepend(GTK_BOX(box), child);
     } else {
@@ -222,6 +277,7 @@ static void box_insert_at(GtkWidget *box, GtkWidget *child, int32_t pos) {
 
 void *kg_adw_box_new(int32_t vertical, int32_t spacing) {
     GtkWidget *box = gtk_box_new(vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL, spacing);
+    g_object_set_data(G_OBJECT(box), "chino-align", GINT_TO_POINTER(3));
     g_object_ref_sink(box);
     return box;
 }
@@ -232,6 +288,17 @@ void kg_adw_box_append(void *box, void *child) {
     }
     GtkWidget *b = GTK_WIDGET(box);
     GtkWidget *c = GTK_WIDGET(child);
+    if (GTK_IS_PANED(b)) {
+        if (gtk_paned_get_start_child(GTK_PANED(b)) == NULL) {
+            gtk_paned_set_start_child(GTK_PANED(b), c);
+        } else {
+            gtk_paned_set_end_child(GTK_PANED(b), c);
+        }
+        return;
+    }
+    if (!GTK_IS_BOX(b)) {
+        return;
+    }
     gtk_box_append(GTK_BOX(b), c);
     box_apply_child_align(b, c);
 }
@@ -249,7 +316,22 @@ void kg_adw_box_remove(void *box, void *child) {
     }
     GtkWidget *b = GTK_WIDGET(box);
     GtkWidget *c = GTK_WIDGET(child);
-    if (gtk_widget_get_parent(c) == b) {
+    GtkRoot *root = gtk_widget_get_root(c);
+    if (root) {
+        GtkWidget *focus = gtk_root_get_focus(root);
+        if (focus && (focus == c || gtk_widget_is_ancestor(focus, c))) {
+            gtk_root_set_focus(root, NULL);
+        }
+    }
+    if (GTK_IS_PANED(b)) {
+        GtkPaned *pane = GTK_PANED(b);
+        if (gtk_paned_get_start_child(pane) == c) {
+            gtk_paned_set_start_child(pane, NULL);
+        }
+        if (gtk_paned_get_end_child(pane) == c) {
+            gtk_paned_set_end_child(pane, NULL);
+        }
+    } else if (GTK_IS_BOX(b) && gtk_widget_get_parent(c) == b) {
         gtk_box_remove(GTK_BOX(b), c);
     }
 }
@@ -260,6 +342,17 @@ void kg_adw_box_reorder(void *box, void *child, int32_t pos) {
     }
     GtkWidget *b = GTK_WIDGET(box);
     GtkWidget *c = GTK_WIDGET(child);
+    if (GTK_IS_PANED(b)) {
+        GtkPaned *pane = GTK_PANED(b);
+        GtkWidget *current = pos == 0 ? gtk_paned_get_start_child(pane) : gtk_paned_get_end_child(pane);
+        if (current != c) {
+            box_insert_at(b, c, pos);
+        }
+        return;
+    }
+    if (!GTK_IS_BOX(b)) {
+        return;
+    }
     const int32_t current = box_child_index(b, c);
     if (current < 0) {
         box_insert_at(b, c, pos);
@@ -294,7 +387,7 @@ void kg_adw_box_reorder(void *box, void *child, int32_t pos) {
 
 /* Extension beyond the minimum contract: apply BoxProps/ListProps spacing. */
 void kg_adw_box_set_spacing(void *box, int32_t spacing) {
-    if (!box) {
+    if (!box || !GTK_IS_BOX(box)) {
         return;
     }
     gtk_box_set_spacing(GTK_BOX(box), spacing);
@@ -342,6 +435,8 @@ void kg_adw_box_set_margin(void *box, int32_t margin) {
 
 void *kg_adw_scrolled_new(void) {
     GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_widget_set_hexpand(scroll, TRUE);
+    gtk_widget_set_vexpand(scroll, TRUE);
     g_object_ref_sink(scroll);
     return scroll;
 }
@@ -360,9 +455,38 @@ void kg_adw_scrolled_set_vertical(void *scroll, int32_t vertical) {
     }
     GtkScrolledWindow *sw = GTK_SCROLLED_WINDOW(scroll);
     if (vertical) {
+        gtk_widget_set_vexpand(scroll, TRUE);
         gtk_scrolled_window_set_policy(sw, GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     } else {
+        gtk_widget_set_vexpand(scroll, FALSE);
         gtk_scrolled_window_set_policy(sw, GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
+    }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Split                                                                      */
+/* ------------------------------------------------------------------------- */
+
+void *kg_adw_split_new(int32_t vertical, int32_t position) {
+    GtkWidget *pane = gtk_paned_new(vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL);
+    gtk_paned_set_position(GTK_PANED(pane), position);
+    gtk_paned_set_resize_start_child(GTK_PANED(pane), FALSE);
+    gtk_paned_set_resize_end_child(GTK_PANED(pane), TRUE);
+    gtk_paned_set_shrink_start_child(GTK_PANED(pane), FALSE);
+    gtk_paned_set_shrink_end_child(GTK_PANED(pane), FALSE);
+    gtk_widget_set_hexpand(pane, TRUE);
+    gtk_widget_set_vexpand(pane, TRUE);
+    g_object_ref_sink(pane);
+    return pane;
+}
+
+void kg_adw_split_set(void *pane, int32_t vertical, int32_t position, int32_t update_position) {
+    if (!pane) {
+        return;
+    }
+    gtk_orientable_set_orientation(GTK_ORIENTABLE(pane), vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL);
+    if (update_position) {
+        gtk_paned_set_position(GTK_PANED(pane), position);
     }
 }
 
@@ -381,6 +505,13 @@ void kg_adw_label_set_text(void *label, const char *utf8) {
         return;
     }
     gtk_label_set_text(GTK_LABEL(label), utf8 ? utf8 : "");
+}
+
+void kg_adw_label_set_selectable(void *label, int32_t selectable) {
+    if (!label) {
+        return;
+    }
+    gtk_label_set_selectable(GTK_LABEL(label), selectable != 0);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -462,10 +593,10 @@ static void connect_event(void *instance, const char *signal, GCallback cb, void
 
 static void on_button_clicked(GtkButton *btn, gpointer user_data) {
     (void)btn;
-    if (syncing() || g_closed) {
+    EventData *ev = user_data;
+    if (syncing() || g_closed || ev->ud != g_ud) {
         return;
     }
-    EventData *ev = user_data;
     kg_chino_adw_event(ev->ud, ev->node, 0, 0, NULL);
 }
 
@@ -510,10 +641,10 @@ void kg_adw_entry_set_placeholder(void *entry, const char *utf8) {
 }
 
 static void on_entry_changed(GtkEditable *editable, gpointer user_data) {
-    if (syncing() || g_closed) {
+    EventData *ev = user_data;
+    if (syncing() || g_closed || ev->ud != g_ud) {
         return;
     }
-    EventData *ev = user_data;
     const char *text = gtk_editable_get_text(editable);
     kg_chino_adw_event(ev->ud, ev->node, 1, 0, text);
 }
@@ -523,6 +654,67 @@ void kg_adw_entry_on_change(void *entry, void *ud, int64_t node) {
         return;
     }
     connect_event(entry, "changed", G_CALLBACK(on_entry_changed), ud, node);
+}
+
+/* ------------------------------------------------------------------------- */
+/* TextArea                                                                   */
+/* ------------------------------------------------------------------------- */
+
+static GtkTextView *text_area_view(void *area) {
+    return GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(area)));
+}
+
+void *kg_adw_text_area_new(void) {
+    GtkWidget *area = gtk_scrolled_window_new();
+    GtkWidget *view = gtk_text_view_new();
+    gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(view), GTK_WRAP_NONE);
+    gtk_text_view_set_left_margin(GTK_TEXT_VIEW(view), 8);
+    gtk_text_view_set_right_margin(GTK_TEXT_VIEW(view), 8);
+    gtk_text_view_set_top_margin(GTK_TEXT_VIEW(view), 6);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(area), view);
+    gtk_widget_set_hexpand(area, TRUE);
+    gtk_widget_set_vexpand(area, TRUE);
+    g_object_ref_sink(area);
+    return area;
+}
+
+void kg_adw_text_area_set(void *area, const char *utf8, int32_t editable, int32_t monospace) {
+    if (!area) {
+        return;
+    }
+    GtkTextView *view = text_area_view(area);
+    GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+    GtkTextIter start, end;
+    gtk_text_buffer_get_bounds(buffer, &start, &end);
+    char *current = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
+    const char *value = utf8 ? utf8 : "";
+    if (strcmp(current, value) != 0) {
+        gtk_text_buffer_set_text(buffer, value, -1);
+    }
+    g_free(current);
+    gtk_text_view_set_editable(view, editable != 0);
+    gtk_text_view_set_cursor_visible(view, editable != 0);
+    gtk_text_view_set_monospace(view, monospace != 0);
+}
+
+static void on_text_area_changed(GtkTextBuffer *buffer, gpointer user_data) {
+    EventData *ev = user_data;
+    if (syncing() || g_closed || ev->ud != g_ud) {
+        return;
+    }
+    GtkTextIter start, end;
+    gtk_text_buffer_get_bounds(buffer, &start, &end);
+    char *text = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
+    kg_chino_adw_event(ev->ud, ev->node, 1, 0, text);
+    g_free(text);
+}
+
+void kg_adw_text_area_on_change(void *area, void *ud, int64_t node) {
+    if (!area) {
+        return;
+    }
+    GtkTextBuffer *buffer = gtk_text_view_get_buffer(text_area_view(area));
+    connect_event(buffer, "changed", G_CALLBACK(on_text_area_changed), ud, node);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -558,10 +750,10 @@ void kg_adw_check_set_label(void *check, const char *utf8) {
 }
 
 static void on_check_toggled(GtkCheckButton *check, gpointer user_data) {
-    if (syncing() || g_closed) {
+    EventData *ev = user_data;
+    if (syncing() || g_closed || ev->ud != g_ud) {
         return;
     }
-    EventData *ev = user_data;
     int64_t active = gtk_check_button_get_active(check) ? 1 : 0;
     kg_chino_adw_event(ev->ud, ev->node, 2, active, NULL);
 }

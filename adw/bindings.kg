@@ -2,8 +2,10 @@ import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
 
 extern(C) {
-    fn kg_adw_run(ud: *mut u8) -> i32
+    fn kg_adw_run(ud: *mut u8, application_id: *const u8, width: i32, height: i32) -> i32
     fn kg_adw_schedule(ud: *mut u8)
+    fn kg_adw_prepare(ud: *mut u8)
+    fn kg_adw_current_state() -> *mut u8
     fn kg_adw_sync_begin()
     fn kg_adw_sync_end()
 
@@ -27,8 +29,12 @@ extern(C) {
     fn kg_adw_scrolled_set_child(scroll: *mut u8, child: *mut u8)
     fn kg_adw_scrolled_set_vertical(scroll: *mut u8, vertical: i32)
 
+    fn kg_adw_split_new(vertical: i32, position: i32) -> *mut u8
+    fn kg_adw_split_set(pane: *mut u8, vertical: i32, position: i32, update_position: i32)
+
     fn kg_adw_label_new(utf8: *const u8) -> *mut u8
     fn kg_adw_label_set_text(label: *mut u8, utf8: *const u8)
+    fn kg_adw_label_set_selectable(label: *mut u8, selectable: i32)
 
     fn kg_adw_button_new(utf8: *const u8) -> *mut u8
     fn kg_adw_button_set_label(btn: *mut u8, utf8: *const u8)
@@ -44,6 +50,10 @@ extern(C) {
     fn kg_adw_entry_text(entry: *mut u8) -> *const u8
     fn kg_adw_entry_set_placeholder(entry: *mut u8, utf8: *const u8)
     fn kg_adw_entry_on_change(entry: *mut u8, ud: *mut u8, node: i64)
+
+    fn kg_adw_text_area_new() -> *mut u8
+    fn kg_adw_text_area_set(area: *mut u8, utf8: *const u8, editable: i32, monospace: i32)
+    fn kg_adw_text_area_on_change(area: *mut u8, ud: *mut u8, node: i64)
 
     fn kg_adw_check_new(utf8: *const u8, active: i32) -> *mut u8
     fn kg_adw_check_set_active(check: *mut u8, active: i32)
@@ -90,21 +100,37 @@ fn alignCode(align: ui.Align) -> i32 {
         ui.Align.Start -> 0
         ui.Align.Center -> 1
         ui.Align.End -> 2
+        ui.Align.Fill -> 3
     }
 }
 
 /* ------------------------------------------------------------------------- */
 /* Thin safe wrappers around the C shim                                       */
 /* ------------------------------------------------------------------------- */
-fn cRun(ud: *mut u8) -> i32 {
-    unsafe {
-        kg_adw_run(ud)
-    }
+fn cRun(ud: *mut u8, applicationId: &String, width: i32, height: i32) -> i32 {
+    applicationId.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe {
+            kg_adw_run(ud, p, width, height)
+        }
+    })
 }
 
 fn cSchedule(ud: *mut u8) {
     unsafe {
         kg_adw_schedule(ud)
+    }
+}
+
+fn cPrepare(ud: *mut u8) {
+    unsafe {
+        kg_adw_prepare(ud)
+    }
+}
+
+fn cCurrentState() -> *mut u8 {
+    unsafe {
+        kg_adw_current_state()
     }
 }
 
@@ -237,6 +263,42 @@ fn scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     }
 }
 
+fn splitPosition(position: Int) -> i32 {
+    let min: i32 = -2147483648
+    let max: i32 = 2147483647
+    if position < min.toInt() {
+        min
+    } else if position > max.toInt() {
+        max
+    } else {
+        position.toI32() || min
+    }
+}
+
+fn splitNew(vertical: Bool, position: Int) -> *mut u8 {
+    unsafe {
+        kg_adw_split_new(if vertical {
+            1
+        } else {
+            0
+        }, splitPosition(position))
+    }
+}
+
+fn splitSet(pane: *mut u8, vertical: Bool, position: Int, updatePosition: Bool) {
+    unsafe {
+        kg_adw_split_set(pane, if vertical {
+            1
+        } else {
+            0
+        }, splitPosition(position), if updatePosition {
+            1
+        } else {
+            0
+        })
+    }
+}
+
 fn labelNew() -> *mut u8 {
     unsafe {
         kg_adw_label_new(ffi.null[u8]())
@@ -250,6 +312,16 @@ fn labelSetText(label: *mut u8, text: &String) {
             kg_adw_label_set_text(label, p)
         }
     })
+}
+
+fn labelSetSelectable(label: *mut u8, selectable: Bool) {
+    unsafe {
+        kg_adw_label_set_selectable(label, if selectable {
+            1
+        } else {
+            0
+        })
+    }
 }
 
 fn buttonNew() -> *mut u8 {
@@ -328,6 +400,35 @@ fn entrySetPlaceholder(entry: *mut u8, text: &String) {
 fn entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_adw_entry_on_change(entry, ud, node)
+    }
+}
+
+fn textAreaNew() -> *mut u8 {
+    unsafe {
+        kg_adw_text_area_new()
+    }
+}
+
+fn textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
+    props.value.withUtf8((p: *const u8, n: usize) => {
+        let _ = n
+        unsafe {
+            kg_adw_text_area_set(area, p, if props.editable {
+                1
+            } else {
+                0
+            }, if props.monospace {
+                1
+            } else {
+                0
+            })
+        }
+    })
+}
+
+fn textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
+    unsafe {
+        kg_adw_text_area_on_change(area, ud, node)
     }
 }
 

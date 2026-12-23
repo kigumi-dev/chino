@@ -12,7 +12,7 @@ pub type ButtonStyle =
     | Destructive
     | Flat
 
-pub type Align = Start | Center | End
+pub type Align = Start | Center | End | Fill
 
 fn nop() {}
 
@@ -42,7 +42,7 @@ pub fn BoxProps.default() -> BoxProps {
     BoxProps {
         spacing: Space.Medium
         margin: Space.NoSpace
-        align: Align.Start
+        align: Align.Fill
     }
 }
 
@@ -76,10 +76,14 @@ pub fn ListProps.default() -> ListProps {
 
 pub type LabelProps = {
     pub text String
+    pub selectable Bool
 }
 
 pub fn LabelProps.default() -> LabelProps {
-    LabelProps { text: "" }
+    LabelProps {
+        text: ""
+        selectable: false
+    }
 }
 
 pub type ButtonProps = {

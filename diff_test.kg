@@ -1,7 +1,10 @@
 import test from std/test
 
 fn lab(t: String) -> Element {
-    label(LabelProps { text: t })
+    label(LabelProps {
+        ..LabelProps.default()
+        text: t
+    })
 }
 
 fn btn(t: String) -> Element {
@@ -136,6 +139,47 @@ test "shorter new array removes trailing old" {
     let plan = planChildren(&old, &new)
     expectReuse(&plan.matches[0], 0)?
     test.expectEqRef(&plan.removed, &Array.of(1, 2))?
+}
+
+test "mixed keyed insert makes unkeyed siblings fresh" {
+    let old = Array.of(lab("a"), textField(TextFieldProps.default()))
+    let new = Array.of(keyedLab(1, "banner"), lab("a"), textField(TextFieldProps.default()))
+    let plan = planChildren(&old, &new)
+    expectFresh(&plan.matches[0])?
+    expectFresh(&plan.matches[1])?
+    expectFresh(&plan.matches[2])?
+    test.expectEqRef(&plan.removed, &Array.of(0, 1))?
+}
+
+test "sameKind distinguishes all fifteen node kinds" {
+    let variants: Array[Element] = Array.of(
+        window(WindowProps.default()),
+        column(BoxProps.default()),
+        row(BoxProps.default()),
+        scrolled(ScrolledProps.default()),
+        list(ListProps.default()),
+        label(LabelProps.default()),
+        button(ButtonProps.default()),
+        textField(TextFieldProps.default()),
+        checkbox(CheckboxProps.default()),
+        statusPage(StatusPageProps.default()),
+        progress(ProgressProps.default()),
+        separator(),
+        fragment(),
+        split(SplitProps.default(), separator(), separator()),
+        textArea(TextAreaProps.default()),
+    )
+    let n = variants.len()
+    test.expectEq(n, 15)?
+    let mut i: usize = 0
+    for i < n {
+        let mut j: usize = i + 1
+        for j < n {
+            test.expectEq(sameKind(&variants[i], &variants[j]), false)?
+            j = j + 1
+        }
+        i = i + 1
+    }
 }
 
 test "key structural equality" {

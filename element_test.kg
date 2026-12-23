@@ -48,7 +48,10 @@ test "constructors set nodes and key None" {
         }
     }
 
-    let s = scrolled(ScrolledProps.default(), label(LabelProps { text: "x".clone() }))
+    let s = scrolled(ScrolledProps.default(), label(LabelProps {
+        ..LabelProps.default()
+        text: "x".clone()
+    }))
     match &s.node {
         Scrolled(p, kids) -> {
             test.expectEq(p.vertical, true)?
@@ -82,7 +85,10 @@ test "constructors set nodes and key None" {
         }
     }
 
-    let lbl = label(LabelProps { text: "hi".clone() })
+    let lbl = label(LabelProps {
+        ..LabelProps.default()
+        text: "hi".clone()
+    })
     match &lbl.node {
         Label(p) -> {
             test.expectEq(p.text.clone(), "hi")?
@@ -173,6 +179,9 @@ test "constructors set nodes and key None" {
 test "props defaults" {
     test.expectEq(WindowProps.default().title.clone(), "chino")?
     test.expectEq(BoxProps.default().spacing == Space.Medium, true)?
+    test.expectEq(BoxProps.default().margin == Space.NoSpace, true)?
+    test.expectEq(BoxProps.default().align == Align.Fill, true)?
+    test.expectEq(LabelProps.default().selectable, false)?
     test.expectEq(ScrolledProps.default().vertical, true)?
     test.expectEq(SplitProps.default().vertical, false)?
     test.expectEq(SplitProps.default().position, 320)?
@@ -192,8 +201,43 @@ test "props defaults" {
     let _ = SeparatorProps.default()
 }
 
+test "normalizes fragments into parent containers" {
+    let tree = normalizeRoot(column(BoxProps.default(), fragment(label(LabelProps.default()), fragment(separator(), empty())), label(LabelProps.default())))
+    match &tree.node {
+        Window(_, windows) -> {
+            test.expectEq(windows.len(), 1)?
+            match &windows[0].node {
+                Column(_, kids) -> {
+                    test.expectEq(kids.len(), 3)?
+                    match &kids[0].node {
+                        Label(_) -> {}
+                        _ -> fail test.failure("expected Label")
+                    }
+                    match &kids[1].node {
+                        Separator -> {}
+                        _ -> fail test.failure("expected Separator")
+                    }
+                    match &kids[2].node {
+                        Label(_) -> {}
+                        _ -> fail test.failure("expected Label")
+                    }
+                }
+                _ -> fail test.failure("expected Column")
+            }
+        }
+        _ -> fail test.failure("expected Window")
+    }
+    match &normalizeRoot(empty()).node {
+        Window(_, kids) -> test.expectEq(kids.len(), 0)?
+        _ -> fail test.failure("expected Window")
+    }
+}
+
 test "keyed sets key and preserves node" {
-    let el = keyed(Key.KeyInt(42), label(LabelProps { text: "k".clone() }))
+    let el = keyed(Key.KeyInt(42), label(LabelProps {
+        ..LabelProps.default()
+        text: "k".clone()
+    }))
     match &el.key {
         Some(KeyInt(n)) -> {
             test.expectEq(n, 42)?

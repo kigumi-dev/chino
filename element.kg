@@ -138,3 +138,77 @@ pub fn empty() -> Element {
         node: Node.Fragment(Array.empty[Element]())
     }
 }
+
+fn cloneKey(key: &Key) -> Key {
+    match key {
+        KeyInt(n) -> KeyInt(n)
+        KeyStr(s) -> KeyStr(s.clone())
+    }
+}
+
+fn normalizeChildren(children: Array[Element], inherited: Key?, out: &mut Array[Element]) {
+    for child in children {
+        let Element {
+            key: childKey
+            node: childNode
+        } = child
+        let effectiveKey = match childKey {
+            Some(k) -> Some(k)
+            None -> match &inherited {
+                Some(k) -> Some(cloneKey(k))
+                None -> None
+            }
+        }
+        match childNode {
+            Node.Fragment(grandchildren) -> normalizeChildren(grandchildren, effectiveKey, out)
+            node -> out.push(Element {
+                key: effectiveKey
+                node: normalizeNode(node)
+            })
+        }
+    }
+}
+
+fn normalizeNode(node: Node) -> Node {
+    match node {
+        Node.Window(props, children) -> Node.Window(props, normalizedChildren(children))
+        Node.Column(props, children) -> Node.Column(props, normalizedChildren(children))
+        Node.Row(props, children) -> Node.Row(props, normalizedChildren(children))
+        Node.Scrolled(props, children) -> Node.Scrolled(props, normalizedChildren(children))
+        Node.Split(props, children) -> Node.Split(props, normalizedChildren(children))
+        Node.List(props, children) -> Node.List(props, normalizedChildren(children))
+        Node.Fragment(children) -> Node.Fragment(normalizedChildren(children))
+        node -> node
+    }
+}
+
+fn normalizedChildren(children: Array[Element]) -> Array[Element] {
+    let mut out = Array.empty[Element]()
+    normalizeChildren(children, None, &mut out)
+    out
+}
+
+/// Removes fragment nodes from a tree by splicing their children into the parent.
+pub fn normalizeElement(el: Element) -> Element {
+    let Element {
+        key: key
+        node: node
+    } = el
+    Element {
+        key: key
+        node: normalizeNode(node)
+    }
+}
+
+/// Wraps a non-window view in a default window and removes all fragment nodes.
+pub fn normalizeRoot(raw: Element) -> Element {
+    let isWindow = match &raw.node {
+        Node.Window(_, _) -> true
+        _ -> false
+    }
+    if isWindow {
+        normalizeElement(raw)
+    } else {
+        normalizeElement(window(WindowProps.default(), raw))
+    }
+}

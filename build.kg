@@ -1,0 +1,21 @@
+import build from std/build
+
+fn configure(b: build.Builder) -> Void! {
+    let tool = b.executable("gtk-native-test-tool", "tools/gtk_native_test", b.hostTarget())?
+    let source = b.file("gtk/tests/native_test.c")?
+    let _ = b.runArtifactWithEnv(
+        tool,
+        Array.of("$in:0", "$out:0"),
+        Array.of(source),
+        Array.of("gtk_native_test"),
+        Array.of(
+            "DISPLAY",
+            "XAUTHORITY",
+            "LD_LIBRARY_PATH",
+            "PKG_CONFIG_PATH",
+            "PKG_CONFIG_PATH_FOR_TARGET",
+            "GDK_BACKEND",
+            "GTK_A11Y",
+        ),
+    )?
+}

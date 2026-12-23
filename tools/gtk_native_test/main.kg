@@ -1,0 +1,42 @@
+import error from std/error
+import shell from std/shell
+
+fn appendFlags(argv: &mut Array[String], flags: String) {
+    for flag in flags.trim().split(" ") {
+        if flag.len() == 0 {
+            continue
+        }
+        if flag.startsWith("-L") {
+            let dir = flag.sliceBytes(2, flag.len()) || ""
+            argv.push("-Wl,-rpath," + dir)
+        }
+        argv.push(flag)
+    }
+}
+
+fn main() -> Void! {
+    let args = host.args()
+    let source = args.get(1) || fail error.text("missing native test source path")
+    let binary = args.get(2) || fail error.text("missing native test output path")
+    match host.env("PKG_CONFIG_PATH_FOR_TARGET") {
+        Some(paths) -> host.setEnv("PKG_CONFIG_PATH", paths)?,
+        None -> {}
+    }
+    let captured = $"pkg-config --cflags --libs gtk4" |> shell.capture(host.shell())?
+    let flags = String.fromBytes(captured.stdout)?
+    let mut compileArgs = Array.empty[String]()
+    compileArgs.push("-O1")
+    appendFlags(&mut compileArgs, flags)
+    compileArgs.push(source)
+    compileArgs.push("-o")
+    compileArgs.push(binary)
+    let compileStatus = host.processes().run("gcc", compileArgs)?
+    if compileStatus != 0 {
+        fail error.text("gtk native test compilation failed with status ${compileStatus}")
+    }
+    let runStatus = host.processes().run(binary, Array.empty[String]())?
+    if runStatus != 0 {
+        fail error.text("gtk native test failed with status ${runStatus}")
+    }
+    Ok(())
+}

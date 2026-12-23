@@ -33,17 +33,24 @@ test "signal int get/set/update invalidate counts" {
     test.expectEq(countOf(&count), 2)?
 }
 
+fn callPlain(f: fn() -> Void) {
+    f()
+}
+
 test "signal handles are Copy and callable from plain fn closure" {
     let count: sync.Mutex[sync.Mutex[Int]] = sync.Mutex.new(sync.Mutex.new(0))
     let rt = countingRuntime(count)
     let sig = rt.signal(0)
-    let bump = () => {
+    callPlain(() => {
         sig.update((v: &mut Int) => {
             *v = *v + 1
         })
-    }
-    (bump)()
-    (bump)()
+    })
+    callPlain(() => {
+        sig.update((v: &mut Int) => {
+            *v = *v + 1
+        })
+    })
     test.expectEq(sig.get(), 2)?
     test.expectEq(countOf(&count), 2)?
 }

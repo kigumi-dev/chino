@@ -13,19 +13,23 @@ pub fn Runtime.signal[T](self, initial: T) -> Signal[T] {
     }
 }
 
+/// Runs `f` with the value borrowed; accessing the same signal from `f` panics.
 pub fn Signal[T].with[R](self, f: fn(&T) -> R) -> R {
     self.cell.with(f)
 }
 
+/// Panics if called while the same signal is borrowed.
 pub fn Signal[T: Copy].get(self) -> T {
     self.cell.get()
 }
 
+/// Panics if called while the same signal is borrowed.
 pub fn Signal[T].set(self, value: T) {
-    let old = self.cell.replace(value)
+    let _ = self.cell.replace(value)
     self.rt.invalidate()
 }
 
+/// Mutates the value; accessing the same signal from `f` panics.
 pub fn Signal[T].update(self, f: fn(&mut T) -> Void) {
     self.cell.withMut(f)
     self.rt.invalidate()

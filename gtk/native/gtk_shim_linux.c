@@ -76,8 +76,11 @@ void kg_gtk_sync_end(void) {
 }
 
 int32_t kg_gtk_run(void *ud, const char *application_id, int32_t width, int32_t height) {
-    if (g_app || !application_id || !g_application_id_is_valid(application_id)) {
-        return 2;
+    if (g_app) {
+        return -1;
+    }
+    if (!application_id || !g_application_id_is_valid(application_id)) {
+        return -2;
     }
     GtkApplication *app = gtk_application_new(application_id, G_APPLICATION_NON_UNIQUE);
     if (!app) {
@@ -95,7 +98,7 @@ int32_t kg_gtk_run(void *ud, const char *application_id, int32_t width, int32_t 
     g_mutex_unlock(&g_schedule_lock);
     g_signal_connect(app, "activate", G_CALLBACK(app_activate), ud);
 
-    char arg0[] = "emiya-gui";
+    char arg0[] = "chino";
     char *argv[] = {arg0, NULL};
     int status = g_application_run(G_APPLICATION(app), 1, argv);
 
@@ -209,7 +212,9 @@ static void box_apply_child_align(GtkWidget *box, GtkWidget *child) {
     }
     const int32_t align = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(box), "chino-align"));
     if (gtk_orientable_get_orientation(GTK_ORIENTABLE(box)) == GTK_ORIENTATION_VERTICAL) {
-        if (align == 1) {
+        if (align == 0) {
+            gtk_widget_set_halign(child, GTK_ALIGN_START);
+        } else if (align == 1) {
             gtk_widget_set_halign(child, GTK_ALIGN_CENTER);
         } else if (align == 2) {
             gtk_widget_set_halign(child, GTK_ALIGN_END);
@@ -217,7 +222,9 @@ static void box_apply_child_align(GtkWidget *box, GtkWidget *child) {
             gtk_widget_set_halign(child, GTK_ALIGN_FILL);
         }
     } else {
-        if (align == 1) {
+        if (align == 0) {
+            gtk_widget_set_valign(child, GTK_ALIGN_START);
+        } else if (align == 1) {
             gtk_widget_set_valign(child, GTK_ALIGN_CENTER);
         } else if (align == 2) {
             gtk_widget_set_valign(child, GTK_ALIGN_END);
@@ -258,6 +265,7 @@ static void box_insert_at(GtkWidget *box, GtkWidget *child, int32_t pos) {
 
 void *kg_gtk_box_new(int32_t vertical, int32_t spacing) {
     GtkWidget *box = gtk_box_new(vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL, spacing);
+    g_object_set_data(G_OBJECT(box), "chino-align", GINT_TO_POINTER(3));
     g_object_ref_sink(box);
     return box;
 }
@@ -473,7 +481,6 @@ void *kg_gtk_label_new(const char *utf8) {
     GtkWidget *label = gtk_label_new(utf8 ? utf8 : "");
     gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
     gtk_label_set_yalign(GTK_LABEL(label), 0.0f);
-    gtk_label_set_selectable(GTK_LABEL(label), TRUE);
     gtk_label_set_wrap(GTK_LABEL(label), TRUE);
     gtk_label_set_wrap_mode(GTK_LABEL(label), PANGO_WRAP_WORD_CHAR);
     g_object_ref_sink(label);
@@ -485,6 +492,13 @@ void kg_gtk_label_set_text(void *label, const char *utf8) {
         return;
     }
     gtk_label_set_text(GTK_LABEL(label), utf8 ? utf8 : "");
+}
+
+void kg_gtk_label_set_selectable(void *label, int32_t selectable) {
+    if (!label) {
+        return;
+    }
+    gtk_label_set_selectable(GTK_LABEL(label), selectable != 0);
 }
 
 /* ------------------------------------------------------------------------- */

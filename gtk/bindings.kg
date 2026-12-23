@@ -34,6 +34,7 @@ extern(C) {
 
     fn kg_gtk_label_new(utf8: *const u8) -> *mut u8
     fn kg_gtk_label_set_text(label: *mut u8, utf8: *const u8)
+    fn kg_gtk_label_set_selectable(label: *mut u8, selectable: i32)
 
     fn kg_gtk_button_new(utf8: *const u8) -> *mut u8
     fn kg_gtk_button_set_label(btn: *mut u8, utf8: *const u8)
@@ -99,6 +100,7 @@ fn alignCode(align: ui.Align) -> i32 {
         ui.Align.Start -> 0
         ui.Align.Center -> 1
         ui.Align.End -> 2
+        ui.Align.Fill -> 3
     }
 }
 
@@ -261,13 +263,25 @@ fn scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     }
 }
 
+fn splitPosition(position: Int) -> i32 {
+    let min: i32 = -2147483648
+    let max: i32 = 2147483647
+    if position < min.toInt() {
+        min
+    } else if position > max.toInt() {
+        max
+    } else {
+        position.toI32() || min
+    }
+}
+
 fn splitNew(vertical: Bool, position: Int) -> *mut u8 {
     unsafe {
         kg_gtk_split_new(if vertical {
             1
         } else {
             0
-        }, position.toI32().expect("split position"))
+        }, splitPosition(position))
     }
 }
 
@@ -277,7 +291,7 @@ fn splitSet(pane: *mut u8, vertical: Bool, position: Int, updatePosition: Bool) 
             1
         } else {
             0
-        }, position.toI32().expect("split position"), if updatePosition {
+        }, splitPosition(position), if updatePosition {
             1
         } else {
             0
@@ -298,6 +312,16 @@ fn labelSetText(label: *mut u8, text: &String) {
             kg_gtk_label_set_text(label, p)
         }
     })
+}
+
+fn labelSetSelectable(label: *mut u8, selectable: Bool) {
+    unsafe {
+        kg_gtk_label_set_selectable(label, if selectable {
+            1
+        } else {
+            0
+        })
+    }
 }
 
 fn buttonNew() -> *mut u8 {

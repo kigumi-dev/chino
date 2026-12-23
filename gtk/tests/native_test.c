@@ -2,6 +2,7 @@
 
 static void *test_window;
 static void *test_box;
+static void *test_sibling;
 static void *test_pane;
 static void *test_area;
 static void *test_entry;
@@ -75,15 +76,36 @@ static gboolean finish_case(gpointer ud) {
     GtkWidget *focused = gtk_window_get_focus(GTK_WINDOW(test_window));
     g_assert_nonnull(focused);
     kg_gtk_box_reorder(test_box, test_entry, 0);
+    g_assert_true(gtk_widget_get_first_child(GTK_WIDGET(test_box)) == GTK_WIDGET(test_entry));
     g_assert_true(gtk_window_get_focus(GTK_WINDOW(test_window)) == focused);
-    kg_gtk_box_reorder(test_pane, test_area, 1);
-    g_assert_true(gtk_paned_get_end_child(GTK_PANED(test_pane)) == GTK_WIDGET(test_area));
-    kg_gtk_box_reorder(test_pane, test_box, 0);
-    g_assert_true(gtk_paned_get_start_child(GTK_PANED(test_pane)) == GTK_WIDGET(test_box));
+
+    void *order_box = kg_gtk_box_new(0, 0);
+    void *a = kg_gtk_label_new("A");
+    void *b = kg_gtk_label_new("B");
+    void *c = kg_gtk_label_new("C");
+    kg_gtk_box_insert(order_box, a, 0);
+    kg_gtk_box_insert(order_box, b, 1);
+    kg_gtk_box_insert(order_box, c, 2);
+    kg_gtk_box_reorder(order_box, c, 0);
+    GtkWidget *first = gtk_widget_get_first_child(GTK_WIDGET(order_box));
+    g_assert_true(first == GTK_WIDGET(c));
+    first = gtk_widget_get_next_sibling(first);
+    g_assert_true(first == GTK_WIDGET(a));
+    first = gtk_widget_get_next_sibling(first);
+    g_assert_true(first == GTK_WIDGET(b));
+    g_assert_null(gtk_widget_get_next_sibling(first));
+    kg_gtk_widget_free(order_box);
+
+    kg_gtk_box_reorder(test_pane, test_area, 0);
+    g_assert_true(gtk_paned_get_start_child(GTK_PANED(test_pane)) == GTK_WIDGET(test_area));
+    kg_gtk_box_reorder(test_pane, test_box, 1);
+    g_assert_true(gtk_paned_get_end_child(GTK_PANED(test_pane)) == GTK_WIDGET(test_box));
     kg_gtk_box_remove(test_box, test_entry);
     g_assert_null(gtk_window_get_focus(GTK_WINDOW(test_window)));
     kg_gtk_box_insert(test_box, test_entry, 0);
     gtk_widget_grab_focus(GTK_WIDGET(test_entry));
+
+    g_assert_cmpint(kg_gtk_run(&renders, "dev.kigumi.ChinoTest", 960, 640), ==, -1);
 
     allow_close = false;
     gtk_window_close(GTK_WINDOW(test_window));
@@ -103,6 +125,8 @@ int32_t kg_chino_gtk_activate(void *ud) {
     g_assert_cmpint(width, ==, 960);
     g_assert_cmpint(height, ==, 640);
     void *label = kg_gtk_label_new("0x401000");
+    g_assert_false(gtk_label_get_selectable(GTK_LABEL(label)));
+    kg_gtk_label_set_selectable(label, 1);
     g_assert_true(gtk_label_get_selectable(GTK_LABEL(label)));
     g_assert_cmpfloat(gtk_label_get_xalign(GTK_LABEL(label)), ==, 0.0f);
     g_assert_true(gtk_label_get_wrap(GTK_LABEL(label)));
@@ -111,8 +135,10 @@ int32_t kg_chino_gtk_activate(void *ud) {
     test_pane = kg_gtk_split_new(0, 240);
     test_area = kg_gtk_text_area_new();
     test_box = kg_gtk_box_new(1, 0);
+    test_sibling = kg_gtk_label_new("sibling");
     test_entry = kg_gtk_entry_new("address", "");
-    kg_gtk_box_insert(test_box, test_entry, 0);
+    kg_gtk_box_insert(test_box, test_sibling, 0);
+    kg_gtk_box_insert(test_box, test_entry, 1);
     kg_gtk_box_insert(test_pane, test_box, 0);
     kg_gtk_box_insert(test_pane, test_area, 1);
     kg_gtk_text_area_set(test_area, "line 1\nline 2", 1, 1);
@@ -130,8 +156,8 @@ int main(void) {
     g_assert_true(kg_gtk_current_state() == &renders);
     kg_gtk_prepare(NULL);
     g_assert_null(kg_gtk_current_state());
-    g_assert_cmpint(kg_gtk_run(&renders, "invalid", 960, 640), ==, 2);
-    g_assert_cmpint(kg_gtk_run(&renders, "dev.emiya.ChinoTest", 960, 640), ==, 0);
+    g_assert_cmpint(kg_gtk_run(&renders, "invalid", 960, 640), ==, -2);
+    g_assert_cmpint(kg_gtk_run(&renders, "dev.kigumi.ChinoTest", 960, 640), ==, 0);
     g_assert_null(kg_gtk_current_state());
     g_assert_cmpuint(g_render_source, ==, 0);
     kg_gtk_schedule(&renders);
@@ -141,10 +167,12 @@ int main(void) {
     gtk_text_buffer_set_text(retained_buffer, "after shutdown", -1);
     g_assert_cmpint(text_events, ==, events_before);
     kg_gtk_box_remove(test_box, test_entry);
+    kg_gtk_box_remove(test_box, test_sibling);
     kg_gtk_box_remove(test_pane, test_box);
     kg_gtk_box_remove(test_pane, test_area);
     kg_gtk_window_set_content(test_window, NULL);
     kg_gtk_widget_free(test_entry);
+    kg_gtk_widget_free(test_sibling);
     kg_gtk_widget_free(test_box);
     kg_gtk_widget_free(test_area);
     kg_gtk_widget_free(test_pane);

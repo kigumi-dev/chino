@@ -6,7 +6,7 @@ test "removed node handlers stay inert after replacement" {
     let calls = Mutex.new(0)
     let previous = allocNode(&mut state.nodes, nullMut())
     setHandlers(&mut state.nodes, previous, () => calls.withLock((n: &mut Int) => { *n += 100 }), nopText, nopBool)
-    state.nodes.entries.remove(&previous)
+    removeNode(&mut state.nodes, previous)
     let replacement = allocNode(&mut state.nodes, nullMut())
     setHandlers(&mut state.nodes, replacement, () => calls.withLock((n: &mut Int) => { *n += 1 }), nopText, nopBool)
     test.expectEq(replacement > previous, true)?
@@ -16,12 +16,19 @@ test "removed node handlers stay inert after replacement" {
     test.expectEq(calls.withLock((n: &mut Int) => *n), 1)?
 }
 
+test "split positions clamp to i32 range" {
+    test.expectEq(splitPosition(320), 320)?
+    test.expectEq(splitPosition(2147483647), 2147483647)?
+    test.expectEq(splitPosition(2147483648), 2147483647)?
+    test.expectEq(splitPosition(-2147483649), -2147483648)?
+}
+
 test "node churn retains only live handler records" {
     let mut state = createState()
     for _ in 0..10000 {
         let id = allocNode(&mut state.nodes, nullMut())
         test.expectEq(state.nodes.entries.len(), 1)?
-        state.nodes.entries.remove(&id)
+        removeNode(&mut state.nodes, id)
         test.expectEq(state.nodes.entries.len(), 0)?
     }
     test.expectEq(state.nodes.next_id, 10000)?

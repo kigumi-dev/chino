@@ -2,6 +2,7 @@ import alloc from std/alloc
 import error from std/error
 import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
+import reconcile from github.com/kigumi-dev/chino/reconcile
 
 pub type RunOptions = {
     pub application_id String
@@ -20,7 +21,7 @@ pub fn RunOptions.default() -> RunOptions {
 export(C) {
     pub fn kg_chino_gtk_can_close(ud: *mut u8) -> i32 {
         let guard = unsafe {
-            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.with((st: &AppState) => st.can_close))
+            ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.with((st: &reconcile.State) => st.can_close))
         }
         if guard() {
             1
@@ -31,7 +32,7 @@ export(C) {
 
     pub fn kg_chino_gtk_activate(ud: *mut u8) -> i32 {
         unsafe {
-            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+            ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.withMut((st: &mut reconcile.State) => {
                 st.activated = true
             }))
         }
@@ -46,7 +47,7 @@ export(C) {
 
     pub fn kg_chino_gtk_event(ud: *mut u8, node: i64, kind: i32, iparam: i64, text: *const u8) {
         let rec = unsafe {
-            ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.with((st: &AppState) => getNodeRec(st, node)))
+            ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.with((st: &reconcile.State) => getNodeRec(st, node)))
         }
         match kind {
             0 -> (rec.on_click)()
@@ -67,10 +68,19 @@ export(C) {
 }
 
 fn renderFromC(ud: *mut u8) {
-    unsafe {
-        ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
-            renderState(st, ud)
-        }))
+    let pending = unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.with((st: &reconcile.State) => viewToRender(st)))
+    }
+    match pending {
+        Some(vf) -> {
+            let newEl = rootElement((vf)())
+            unsafe {
+                ffi.Pin.with(ud, move (s: &alloc.Shared[reconcile.State]) => s.withMut(move (st: &mut reconcile.State) => {
+                    commitRender(st, ud, newEl)
+                }))
+            }
+        }
+        None -> {}
     }
 }
 
@@ -80,7 +90,7 @@ pub fn setCloseGuard(guard: escaping fn() -> Bool) {
         return
     }
     unsafe {
-        ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+        ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.withMut((st: &mut reconcile.State) => {
             st.can_close = guard
         }))
     }
@@ -107,7 +117,7 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
     cPrepare(nullMut())
 
     unsafe {
-        ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+        ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.withMut((st: &mut reconcile.State) => {
             st.view_fn = viewFn
         }))
     }
@@ -115,13 +125,19 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
     let status = cRun(ud, &options.application_id, width, height)
 
     unsafe {
-        ffi.Pin.with(ud, (s: &alloc.Shared[AppState]) => s.withMut((st: &mut AppState) => {
+        ffi.Pin.with(ud, (s: &alloc.Shared[reconcile.State]) => s.withMut((st: &mut reconcile.State) => {
             cSyncBegin()
             destroyState(st)
             cSyncEnd()
         }))
     }
     let _ = &pin
+    if status == -1 {
+        fail error.text("GTK application is already running")
+    }
+    if status == -2 {
+        fail error.text("invalid GTK application id")
+    }
     if status != 0 {
         fail error.text("GTK application exited with status ${status}")
     }

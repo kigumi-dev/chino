@@ -29,6 +29,7 @@ static int g_scheduled = 0; // accessed via __atomic builtins
 static uint64_t g_generation = 0;
 static void *g_ud = NULL;
 static id g_app_delegate = nil;
+static NSAutoreleasePool *g_pool = nil;
 
 static char kKgActionTargetKey;
 static char kKgTextDelegateKey;
@@ -151,6 +152,20 @@ static const char *KgCopyEntryText(NSString *value) {
 }
 @end
 
+static void kg_mac_stop_loop(void) {
+    [NSApp stop:nil];
+    NSEvent *ev = [NSEvent otherEventWithType:NSEventTypeApplicationDefined
+                                    location:NSZeroPoint
+                               modifierFlags:0
+                                   timestamp:0
+                                windowNumber:0
+                                     context:nil
+                                      subtype:0
+                                        data1:0
+                                        data2:0];
+    [NSApp postEvent:ev atStart:YES];
+}
+
 @interface KgWindowDelegate : NSObject <NSWindowDelegate>
 @end
 
@@ -159,6 +174,7 @@ static const char *KgCopyEntryText(NSString *value) {
 - (void)windowWillClose:(NSNotification *)notification {
     (void)notification;
     g_closed = true;
+    kg_mac_stop_loop();
 }
 @end
 
@@ -181,7 +197,12 @@ static const char *KgCopyEntryText(NSString *value) {
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {
     (void)sender;
-    return YES;
+    return NO;
+}
+
+- (void)chinoQuit:(id)sender {
+    (void)sender;
+    kg_mac_stop_loop();
 }
 
 - (void)applicationWillTerminate:(NSNotification *)notification {
@@ -456,31 +477,30 @@ int32_t kg_mac_run(void *ud) {
     g_syncing = false;
     __atomic_store_n(&g_scheduled, 0, __ATOMIC_RELEASE);
 
-    @autoreleasepool {
-        NSApplication *app = [NSApplication sharedApplication];
-        [app setActivationPolicy:NSApplicationActivationPolicyRegular];
+    g_pool = [[NSAutoreleasePool alloc] init];
+    NSApplication *app = [NSApplication sharedApplication];
+    [app setActivationPolicy:NSApplicationActivationPolicyRegular];
 
-        KgAppDelegate *delegate = [[KgAppDelegate alloc] init];
-        g_app_delegate = delegate; // owned (+1 from alloc)
-        [app setDelegate:delegate];
+    KgAppDelegate *delegate = [[KgAppDelegate alloc] init];
+    g_app_delegate = delegate; // owned (+1 from alloc)
+    [app setDelegate:delegate];
 
-        NSMenu *mainMenu = [[NSMenu alloc] initWithTitle:@""];
-        NSMenuItem *appItem = [[NSMenuItem alloc] initWithTitle:@"chino" action:NULL keyEquivalent:@""];
-        [mainMenu addItem:appItem];
-        NSMenu *appMenu = [[NSMenu alloc] initWithTitle:@"chino"];
-        NSMenuItem *quitItem = [[NSMenuItem alloc] initWithTitle:@"Quit chino"
-                                                          action:@selector(terminate:)
-                                                   keyEquivalent:@"q"];
-        [appMenu addItem:quitItem];
-        [appItem setSubmenu:appMenu];
-        [app setMainMenu:mainMenu];
-        [quitItem release];
-        [appMenu release];
-        [appItem release];
-        [mainMenu release];
+    NSMenu *mainMenu = [[NSMenu alloc] initWithTitle:@""];
+    NSMenuItem *appItem = [[NSMenuItem alloc] initWithTitle:@"chino" action:NULL keyEquivalent:@""];
+    [mainMenu addItem:appItem];
+    NSMenu *appMenu = [[NSMenu alloc] initWithTitle:@"chino"];
+    NSMenuItem *quitItem = [[NSMenuItem alloc] initWithTitle:@"Quit chino"
+                                                      action:@selector(chinoQuit:)
+                                               keyEquivalent:@"q"];
+    [appMenu addItem:quitItem];
+    [appItem setSubmenu:appMenu];
+    [app setMainMenu:mainMenu];
+    [quitItem release];
+    [appMenu release];
+    [appItem release];
+    [mainMenu release];
 
-        [app run];
-    }
+    [app run];
     return 0;
 }
 
@@ -493,6 +513,10 @@ void kg_mac_cleanup(void) {
         g_app_delegate = nil;
     }
     g_ud = NULL;
+    if (g_pool) {
+        [g_pool drain];
+        g_pool = nil;
+    }
 }
 
 void kg_mac_schedule(void *ud) {

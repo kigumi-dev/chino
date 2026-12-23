@@ -28,6 +28,7 @@ extern(C) {
 
     fn kg_mac_label_new(utf8: *const u8) -> *mut u8
     fn kg_mac_label_set_text(label: *mut u8, utf8: *const u8)
+    fn kg_mac_label_set_selectable(label: *mut u8, selectable: i32)
 
     fn kg_mac_button_new(utf8: *const u8) -> *mut u8
     fn kg_mac_button_set_label(btn: *mut u8, utf8: *const u8)
@@ -235,6 +236,16 @@ fn labelSetText(label: *mut u8, text: &String) {
             kg_mac_label_set_text(label, p)
         }
     })
+}
+
+fn labelSetSelectable(label: *mut u8, selectable: Bool) {
+    unsafe {
+        kg_mac_label_set_selectable(label, if selectable {
+            1
+        } else {
+            0
+        })
+    }
 }
 
 fn buttonNew() -> *mut u8 {

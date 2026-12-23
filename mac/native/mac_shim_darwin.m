@@ -762,6 +762,15 @@ void kg_mac_label_set_text(void *label, const char *utf8) {
     }
 }
 
+void kg_mac_label_set_selectable(void *label, int32_t selectable) {
+    KgHandle *h = H(label);
+    if (!h || !h->widget) {
+        return;
+    }
+    NSTextField *field = (NSTextField *)h->widget;
+    [field setSelectable:selectable != 0];
+}
+
 // ---------------------------------------------------------------------------
 // Button.
 // ---------------------------------------------------------------------------

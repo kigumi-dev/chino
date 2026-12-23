@@ -1,644 +1,120 @@
 import ui from github.com/kigumi-dev/chino
+import reconcile from github.com/kigumi-dev/chino/reconcile
 
-fn nop() {}
-
-fn nopText(text: String) {
-    let _ = text
+fn noAlign(box: *mut u8, align: ui.Align) {
+    let _ = box
+    let _ = align
 }
 
-fn nopBool(v: Bool) {
-    let _ = v
+fn noMargin(box: *mut u8, margin: i32) {
+    let _ = box
+    let _ = margin
 }
 
-pub type LiveKind =
-    | WindowLive
-    | BoxLive
-    | ScrolledLive
-    | LeafLive
-
-pub type Live = {
-    pub mut id Int
-    pub mut native *mut u8
-    pub mut container *mut u8
-    pub mut kids Array[Live]
-    pub mut kind LiveKind
+fn splitNewFallback(vertical: Bool, position: Int) -> *mut u8 {
+    let _ = position
+    boxNew(vertical, 0)
 }
 
-pub type NodeRec = {
-    pub mut native *mut u8
-    pub mut on_click fn() -> Void
-    pub mut on_text fn(String) -> Void
-    pub mut on_bool fn(Bool) -> Void
+fn splitSetFallback(pane: *mut u8, vertical: Bool, position: Int, update: Bool) {
+    let _ = position
+    let _ = update
+    boxSetVertical(pane, vertical)
 }
 
-pub type AppState = {
-    pub mut view_fn fn() -> ui.Element
-    pub mut prev ui.Element?
-    pub mut live Live?
-    pub mut nodes Array[NodeRec]
-    pub mut activated Bool
+fn textAreaNewFallback() -> *mut u8 {
+    entryNew()
 }
 
-fn emptyView() -> ui.Element {
-    ui.empty()
+fn textAreaSetFallback(area: *mut u8, props: &ui.TextAreaProps) {
+    match entryText(area) {
+        Some(cur) -> {
+            if !cur.equals(&props.value) {
+                entrySetText(area, &props.value)
+            }
+        }
+        None -> entrySetText(area, &props.value)
+    }
+    widgetSetEnabled(area, props.editable)
 }
 
-pub fn createState() -> AppState {
-    AppState {
-        view_fn: emptyView
-        prev: None
-        live: None
-        nodes: Array.empty[NodeRec]()
-        activated: false
+fn textAreaOnChangeFallback(area: *mut u8, ud: *mut u8, node: Int) {
+    entryOnChange(area, ud, node)
+}
+
+pub fn macOps() -> reconcile.Ops {
+    reconcile.Ops {
+        window_new: () => windowNew()
+        window_set_title: (win: *mut u8, title: &String) => windowSetTitle(win, title)
+        window_set_content: (win: *mut u8, child: *mut u8) => windowSetContent(win, child)
+        window_present: (win: *mut u8) => windowPresent(win)
+        window_free: (win: *mut u8) => windowFree(win)
+        box_new: (vertical: Bool, spacing: i32) => boxNew(vertical, spacing)
+        box_insert: (box: *mut u8, child: *mut u8, pos: i32) => boxInsert(box, child, pos)
+        box_remove: (box: *mut u8, child: *mut u8) => boxRemove(box, child)
+        box_reorder: (box: *mut u8, child: *mut u8, pos: i32) => boxReorder(box, child, pos)
+        box_set_spacing: (box: *mut u8, spacing: i32) => boxSetSpacing(box, spacing)
+        box_set_vertical: (box: *mut u8, vertical: Bool) => boxSetVertical(box, vertical)
+        box_set_align: noAlign
+        box_set_margin: noMargin
+        scrolled_new: () => scrolledNew()
+        scrolled_set_child: (scroll: *mut u8, child: *mut u8) => scrolledSetChild(scroll, child)
+        scrolled_set_vertical: (scroll: *mut u8, vertical: Bool) => scrolledSetVertical(scroll, vertical)
+        split_new: splitNewFallback
+        split_set: splitSetFallback
+        label_new: () => labelNew()
+        label_set_text: (label: *mut u8, text: &String) => labelSetText(label, text)
+        label_set_selectable: (label: *mut u8, selectable: Bool) => labelSetSelectable(label, selectable)
+        button_new: () => buttonNew()
+        button_set_label: (btn: *mut u8, label: &String) => buttonSetLabel(btn, label)
+        button_set_style: (btn: *mut u8, style: ui.ButtonStyle) => buttonSetStyle(btn, style)
+        button_on_click: (btn: *mut u8, ud: *mut u8, node: Int) => buttonOnClick(btn, ud, node)
+        widget_set_enabled: (w: *mut u8, enabled: Bool) => widgetSetEnabled(w, enabled)
+        widget_free: (w: *mut u8) => widgetFree(w)
+        entry_new: () => entryNew()
+        entry_set_text: (entry: *mut u8, text: &String) => entrySetText(entry, text)
+        entry_text: (entry: *mut u8) => entryText(entry)
+        entry_set_placeholder: (entry: *mut u8, text: &String) => entrySetPlaceholder(entry, text)
+        entry_on_change: (entry: *mut u8, ud: *mut u8, node: Int) => entryOnChange(entry, ud, node)
+        text_area_new: textAreaNewFallback
+        text_area_set: textAreaSetFallback
+        text_area_on_change: textAreaOnChangeFallback
+        check_new: (active: Bool) => checkNew(active)
+        check_set_active: (check: *mut u8, active: Bool) => checkSetActive(check, active)
+        check_active: (check: *mut u8) => checkActive(check)
+        check_set_label: (check: *mut u8, label: &String) => checkSetLabel(check, label)
+        check_on_toggle: (check: *mut u8, ud: *mut u8, node: Int) => checkOnToggle(check, ud, node)
+        status_new: () => statusNew()
+        status_set_title: (page: *mut u8, title: &String) => statusSetTitle(page, title)
+        status_set_description: (page: *mut u8, description: &String) => statusSetDescription(page, description)
+        progress_new: () => progressNew()
+        progress_set_fraction: (bar: *mut u8, fraction: f64) => progressSetFraction(bar, fraction)
+        separator_new: () => separatorNew()
+        sync_begin: () => cSyncBegin()
+        sync_end: () => cSyncEnd()
     }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Node table                                                                 */
-/* ------------------------------------------------------------------------- */
-fn allocNode(nodes: &mut Array[NodeRec], native: *mut u8) -> Int {
-    let id = nodes.len().toInt().expect("node id")
-    nodes.push(NodeRec {
-        native: native
-        on_click: nop
-        on_text: nopText
-        on_bool: nopBool
-    })
-    id
+pub fn createState() -> reconcile.State {
+    reconcile.createState()
 }
 
-fn setHandlers(nodes: &mut Array[NodeRec], id: Int, click: escaping fn() -> Void, text: escaping fn(String) -> Void, b: escaping fn(Bool) -> Void) {
-    let idx = id.toUsize().expect("node id")
-    let _ = nodes.withMut(idx, (rec: &mut NodeRec) => {
-        rec.on_click = click
-        rec.on_text = text
-        rec.on_bool = b
-    })
+pub fn getNodeRec(st: &reconcile.State, node: Int) -> reconcile.NodeRec {
+    reconcile.getNodeRec(st, node)
 }
 
-pub fn getNodeRec(st: &AppState, node: Int) -> NodeRec {
-    match node.toUsize() {
-        Some(i) -> match st.nodes.with(i, (rec: &NodeRec) => NodeRec {
-            native: rec.native
-            on_click: rec.on_click
-            on_text: rec.on_text
-            on_bool: rec.on_bool
-        }) {
-            Some(rec) -> rec
-            None -> NodeRec {
-                native: nullMut()
-                on_click: nop
-                on_text: nopText
-                on_bool: nopBool
-            }
-        }
-        None -> NodeRec {
-            native: nullMut()
-            on_click: nop
-            on_text: nopText
-            on_bool: nopBool
-        }
-    }
+pub fn viewToRender(st: &reconcile.State) -> (fn() -> ui.Element)? {
+    reconcile.viewToRender(st)
 }
 
-/* ------------------------------------------------------------------------- */
-/* Creation                                                                   */
-/* ------------------------------------------------------------------------- */
-fn mountAll(container: *mut u8, kids: Array[Live]) -> Array[Live] {
-    for i in 0..kids.len() {
-        let pos = i.toI32() || 0
-        let _ = kids.with(i, (kid: &Live) => {
-            boxInsert(container, kid.native, pos)
-        })
-    }
-    kids
+pub fn rootElement(raw: ui.Element) -> ui.Element {
+    reconcile.rootElement(raw)
 }
 
-fn createChildren(ud: *mut u8, children: &Array[ui.Element], nodes: &mut Array[NodeRec]) -> Array[Live] {
-    let mut kids = Array.empty[Live]()
-    for i in 0..children.len() {
-        let kid = createNode(ud, &children[i], nodes)
-        kids.push(kid)
-    }
-    kids
+pub fn commitRender(st: &mut reconcile.State, ud: *mut u8, newEl: ui.Element) {
+    reconcile.commitRender(st, ud, newEl, &macOps())
 }
 
-fn createNode(ud: *mut u8, el: &ui.Element, nodes: &mut Array[NodeRec]) -> Live {
-    match &el.node {
-        ui.Node.Window(props, children) -> {
-            let win = windowNew()
-            let root = boxNew(true, 0)
-            windowSetContent(win, root)
-            windowSetTitle(win, &props.title)
-            let id = allocNode(nodes, win)
-            let kids = createChildren(ud, children, nodes)
-            Live {
-                id: id
-                native: win
-                container: root
-                kids: mountAll(root, kids)
-                kind: WindowLive
-            }
-        }
-        ui.Node.Column(props, children) -> {
-            let box = boxNew(true, spacePx(props.spacing))
-            let id = allocNode(nodes, box)
-            let kids = createChildren(ud, children, nodes)
-            Live {
-                id: id
-                native: box
-                container: box
-                kids: mountAll(box, kids)
-                kind: BoxLive
-            }
-        }
-        ui.Node.Row(props, children) -> {
-            let box = boxNew(false, spacePx(props.spacing))
-            let id = allocNode(nodes, box)
-            let kids = createChildren(ud, children, nodes)
-            Live {
-                id: id
-                native: box
-                container: box
-                kids: mountAll(box, kids)
-                kind: BoxLive
-            }
-        }
-        ui.Node.Scrolled(props, children) -> {
-            let scroll = scrolledNew()
-            let inner = boxNew(props.vertical, 0)
-            scrolledSetChild(scroll, inner)
-            scrolledSetVertical(scroll, props.vertical)
-            let id = allocNode(nodes, scroll)
-            let kids = createChildren(ud, children, nodes)
-            Live {
-                id: id
-                native: scroll
-                container: inner
-                kids: mountAll(inner, kids)
-                kind: ScrolledLive
-            }
-        }
-        ui.Node.Split(props, children) -> {
-            let box = boxNew(props.vertical, 0)
-            let id = allocNode(nodes, box)
-            let kids = createChildren(ud, children, nodes)
-            Live {
-                id: id
-                native: box
-                container: box
-                kids: mountAll(box, kids)
-                kind: BoxLive
-            }
-        }
-        ui.Node.List(props, children) -> {
-            let box = boxNew(true, spacePx(props.spacing))
-            let id = allocNode(nodes, box)
-            let kids = createChildren(ud, children, nodes)
-            Live {
-                id: id
-                native: box
-                container: box
-                kids: mountAll(box, kids)
-                kind: BoxLive
-            }
-        }
-        ui.Node.Fragment(children) -> {
-            let box = boxNew(true, 0)
-            let id = allocNode(nodes, box)
-            let kids = createChildren(ud, children, nodes)
-            Live {
-                id: id
-                native: box
-                container: box
-                kids: mountAll(box, kids)
-                kind: BoxLive
-            }
-        }
-        ui.Node.Label(props) -> {
-            let label = labelNew()
-            labelSetText(label, &props.text)
-            let id = allocNode(nodes, label)
-            Live {
-                id: id
-                native: label
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
-        }
-        ui.Node.Button(props) -> {
-            let btn = buttonNew()
-            buttonSetLabel(btn, &props.label)
-            buttonSetStyle(btn, props.style)
-            widgetSetEnabled(btn, props.enabled)
-            let id = allocNode(nodes, btn)
-            setHandlers(nodes, id, props.on_click, nopText, nopBool)
-            buttonOnClick(btn, ud, id)
-            Live {
-                id: id
-                native: btn
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
-        }
-        ui.Node.TextField(props) -> {
-            let entry = entryNew()
-            entrySetText(entry, &props.value)
-            entrySetPlaceholder(entry, &props.placeholder)
-            widgetSetEnabled(entry, props.enabled)
-            let id = allocNode(nodes, entry)
-            setHandlers(nodes, id, nop, props.on_change, nopBool)
-            entryOnChange(entry, ud, id)
-            Live {
-                id: id
-                native: entry
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
-        }
-        ui.Node.TextArea(props) -> {
-            let entry = entryNew()
-            entrySetText(entry, &props.value)
-            widgetSetEnabled(entry, props.editable)
-            let id = allocNode(nodes, entry)
-            setHandlers(nodes, id, nop, props.on_change, nopBool)
-            entryOnChange(entry, ud, id)
-            Live {
-                id: id
-                native: entry
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
-        }
-        ui.Node.Checkbox(props) -> {
-            let check = checkNew(props.checked)
-            checkSetLabel(check, &props.label)
-            widgetSetEnabled(check, props.enabled)
-            let id = allocNode(nodes, check)
-            setHandlers(nodes, id, nop, nopText, props.on_change)
-            checkOnToggle(check, ud, id)
-            Live {
-                id: id
-                native: check
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
-        }
-        ui.Node.StatusPage(props) -> {
-            let page = statusNew()
-            statusSetTitle(page, &props.title)
-            statusSetDescription(page, &props.description)
-            let id = allocNode(nodes, page)
-            Live {
-                id: id
-                native: page
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
-        }
-        ui.Node.Progress(props) -> {
-            let bar = progressNew()
-            progressSetFraction(bar, props.fraction)
-            let id = allocNode(nodes, bar)
-            Live {
-                id: id
-                native: bar
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
-        }
-        ui.Node.Separator -> {
-            let sep = separatorNew()
-            let id = allocNode(nodes, sep)
-            Live {
-                id: id
-                native: sep
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
-        }
-    }
-}
-
-/* ------------------------------------------------------------------------- */
-/* Children reconciliation                                                    */
-/* ------------------------------------------------------------------------- */
-fn childOldIndex(m: &ui.ChildMatch) -> Int? {
-    match m {
-        ui.ChildMatch.Reuse(oldIdx) -> Some(oldIdx)
-        ui.ChildMatch.Fresh -> None
-    }
-}
-
-fn reconcileChildren(ud: *mut u8, oldChildren: &Array[ui.Element], newChildren: &Array[ui.Element], container: *mut u8, oldKids: Array[Live], nodes: &mut Array[NodeRec]) -> Array[Live] {
-    let plan = ui.planChildren(oldChildren, newChildren)
-
-    let mut slots = Array.empty[Live?]()
-    for kid in oldKids {
-        slots.push(Some(kid))
-    }
-
-    // Destroy old subtrees that are not reused.
-    for idx in plan.removed {
-        let i = idx.toUsize().expect("removed index")
-        let taken = slots.withMut(i, (cell: &mut Live?) => cell.take())
-        match taken {
-            Some(Some(kid)) -> {
-                boxRemove(container, kid.native)
-                destroyLive(kid)
-            }
-            _ -> {}
-        }
-    }
-
-    // Build the new child list in order, moving widgets into their final slots.
-    let mut newKids = Array.empty[Live]()
-    for i in 0..newChildren.len() {
-        let pos = i.toI32() || 0
-        let childEl = &newChildren[i]
-        let nested = plan.matches.with(i, (m: &ui.ChildMatch) => childOldIndex(m))
-        let reused: Int? = match nested {
-            Some(inner) -> inner
-            None -> None
-        }
-        match reused {
-            Some(oldIdx) -> {
-                let oldIndex = oldIdx.toUsize().expect("child index")
-                let taken = slots.withMut(oldIndex, (cell: &mut Live?) => cell.take())
-                match taken {
-                    Some(Some(oldKid)) -> {
-                        let oldEl = &oldChildren[oldIndex]
-                        let kid = updateNode(ud, oldEl, childEl, oldKid, nodes)
-                        boxReorder(container, kid.native, pos)
-                        newKids.push(kid)
-                    }
-                    _ -> {
-                        let kid = createNode(ud, childEl, nodes)
-                        boxInsert(container, kid.native, pos)
-                        newKids.push(kid)
-                    }
-                }
-            }
-            None -> {
-                let kid = createNode(ud, childEl, nodes)
-                boxInsert(container, kid.native, pos)
-                newKids.push(kid)
-            }
-        }
-    }
-    newKids
-}
-
-/* ------------------------------------------------------------------------- */
-/* Update                                                                     */
-/* ------------------------------------------------------------------------- */
-fn updateNode(ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, oldLive: Live, nodes: &mut Array[NodeRec]) -> Live {
-    let mut live = oldLive
-    match &newEl.node {
-        ui.Node.Window(props, newChildren) -> {
-            match &oldEl.node {
-                ui.Node.Window(_, oldChildren) -> {
-                    windowSetTitle(live.native, &props.title)
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)
-                }
-                _ -> {}
-            }
-        }
-        ui.Node.Column(props, newChildren) -> {
-            match &oldEl.node {
-                ui.Node.Column(_, oldChildren) -> {
-                    boxSetSpacing(live.native, spacePx(props.spacing))
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)
-                }
-                _ -> {}
-            }
-        }
-        ui.Node.Row(props, newChildren) -> {
-            match &oldEl.node {
-                ui.Node.Row(_, oldChildren) -> {
-                    boxSetSpacing(live.native, spacePx(props.spacing))
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)
-                }
-                _ -> {}
-            }
-        }
-        ui.Node.Scrolled(props, newChildren) -> {
-            match &oldEl.node {
-                ui.Node.Scrolled(_, oldChildren) -> {
-                    scrolledSetVertical(live.native, props.vertical)
-                    boxSetVertical(live.container, props.vertical)
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)
-                }
-                _ -> {}
-            }
-        }
-        ui.Node.Split(props, newChildren) -> {
-            match &oldEl.node {
-                ui.Node.Split(_, oldChildren) -> {
-                    boxSetVertical(live.native, props.vertical)
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)
-                }
-                _ -> {}
-            }
-        }
-        ui.Node.List(props, newChildren) -> {
-            match &oldEl.node {
-                ui.Node.List(_, oldChildren) -> {
-                    boxSetSpacing(live.native, spacePx(props.spacing))
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)
-                }
-                _ -> {}
-            }
-        }
-        ui.Node.Fragment(newChildren) -> {
-            match &oldEl.node {
-                ui.Node.Fragment(oldChildren) -> {
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren(ud, oldChildren, newChildren, container, oldKids, nodes)
-                }
-                _ -> {}
-            }
-        }
-        ui.Node.Label(props) -> {
-            labelSetText(live.native, &props.text)
-        }
-        ui.Node.Button(props) -> {
-            buttonSetLabel(live.native, &props.label)
-            buttonSetStyle(live.native, props.style)
-            widgetSetEnabled(live.native, props.enabled)
-            setHandlers(nodes, live.id, props.on_click, nopText, nopBool)
-        }
-        ui.Node.TextField(props) -> {
-            entrySetPlaceholder(live.native, &props.placeholder)
-            let nativeText = entryText(live.native)
-            match nativeText {
-                Some(cur) -> {
-                    if !cur.equals(&props.value) {
-                        entrySetText(live.native, &props.value)
-                    }
-                }
-                None -> {
-                    entrySetText(live.native, &props.value)
-                }
-            }
-            widgetSetEnabled(live.native, props.enabled)
-            setHandlers(nodes, live.id, nop, props.on_change, nopBool)
-        }
-        ui.Node.TextArea(props) -> {
-            let nativeText = entryText(live.native)
-            match nativeText {
-                Some(cur) -> {
-                    if !cur.equals(&props.value) {
-                        entrySetText(live.native, &props.value)
-                    }
-                }
-                None -> {
-                    entrySetText(live.native, &props.value)
-                }
-            }
-            widgetSetEnabled(live.native, props.editable)
-            setHandlers(nodes, live.id, nop, props.on_change, nopBool)
-        }
-        ui.Node.Checkbox(props) -> {
-            checkSetLabel(live.native, &props.label)
-            if checkActive(live.native) != props.checked {
-                checkSetActive(live.native, props.checked)
-            }
-            widgetSetEnabled(live.native, props.enabled)
-            setHandlers(nodes, live.id, nop, nopText, props.on_change)
-        }
-        ui.Node.StatusPage(props) -> {
-            statusSetTitle(live.native, &props.title)
-            statusSetDescription(live.native, &props.description)
-        }
-        ui.Node.Progress(props) -> {
-            progressSetFraction(live.native, props.fraction)
-        }
-        ui.Node.Separator -> {}
-    }
-    live
-}
-
-/* ------------------------------------------------------------------------- */
-/* Destroy                                                                    */
-/* ------------------------------------------------------------------------- */
-fn destroyLive(live: Live) {
-    let kind = live.kind
-    let native = live.native
-    let container = live.container
-    let kids = move live.kids
-    for kid in kids {
-        boxRemove(container, kid.native)
-        destroyLive(kid)
-    }
-    match kind {
-        WindowLive -> {
-            windowSetContent(native, nullMut())
-            widgetFree(container)
-            windowFree(native)
-        }
-        ScrolledLive -> {
-            scrolledSetChild(native, nullMut())
-            widgetFree(container)
-            widgetFree(native)
-        }
-        BoxLive -> {
-            widgetFree(native)
-        }
-        LeafLive -> {
-            widgetFree(native)
-        }
-    }
-}
-
-/* ------------------------------------------------------------------------- */
-/* Render / shutdown                                                          */
-/* ------------------------------------------------------------------------- */
-fn rootElement(raw: ui.Element) -> ui.Element {
-    let isWindow = match &raw.node {
-        ui.Node.Window(_, _) -> true
-        _ -> false
-    }
-    if isWindow {
-        raw
-    } else {
-        ui.window(ui.WindowProps.default(), raw)
-    }
-}
-
-pub fn renderState(st: &mut AppState, ud: *mut u8) {
-    if !st.activated {
-        return
-    }
-    let vf = st.view_fn
-    let newEl = rootElement((vf)())
-
-    cSyncBegin()
-    let oldElOpt = st.prev.take()
-    let oldLiveOpt = st.live.take()
-    let mut fresh = false
-    let live = match oldLiveOpt {
-        Some(oldLive) -> {
-            match &oldElOpt {
-                Some(oldEl) -> {
-                    if ui.sameKind(oldEl, &newEl) {
-                        updateNode(ud, oldEl, &newEl, oldLive, &mut st.nodes)
-                    } else {
-                        destroyLive(oldLive)
-                        fresh = true
-                        createNode(ud, &newEl, &mut st.nodes)
-                    }
-                }
-                None -> {
-                    destroyLive(oldLive)
-                    fresh = true
-                    createNode(ud, &newEl, &mut st.nodes)
-                }
-            }
-        }
-        None -> {
-            fresh = true
-            createNode(ud, &newEl, &mut st.nodes)
-        }
-    }
-    cSyncEnd()
-
-    if fresh {
-        match live.kind {
-            WindowLive -> windowPresent(live.native)
-            _ -> {}
-        }
-    }
-    st.prev = Some(newEl)
-    st.live = Some(live)
-}
-
-pub fn destroyState(st: &mut AppState) {
-    match st.live.take() {
-        Some(live) -> destroyLive(live)
-        None -> {}
-    }
-    st.prev = None
-    st.nodes.clear()
+pub fn destroyState(st: &mut reconcile.State) {
+    reconcile.destroyState(st, &macOps())
 }

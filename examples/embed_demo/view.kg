@@ -1,0 +1,106 @@
+import ui from github.com/kigumi-dev/chino
+
+fn steps(n: Int) -> f64 {
+    let clamped: Int = if n < 0 {
+        0
+    } else if n > 10 {
+        10
+    } else {
+        n
+    }
+    clamped.toFloat() / 10.0
+}
+
+pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
+    let count = rt.signal(3)
+    let name = rt.signal("")
+    let notify = rt.signal(true)
+    let picked = rt.signal(-1)
+
+    () => {
+        let n = count.get()
+        let who = name.with((s: &String) => s.clone())
+        let greeting = if who.isEmpty() {
+            "Enter your name below."
+        } else {
+            "Hello, ${who}!"
+        }
+        let mut items = Array.empty[ui.Element]()
+        let mut i: Int = 0
+        for i < 8 {
+            let idx = i
+            items.push(ui.keyed(ui.Key.KeyInt(idx), ui.button(ui.ButtonProps {
+                ..ui.ButtonProps.default()
+                label: if picked.get() == idx {
+                    "Track ${idx + 1}  (selected)"
+                } else {
+                    "Track ${idx + 1}"
+                }
+                style: ui.ButtonStyle.Flat
+                on_click: () => {
+                    picked.set(idx)
+                }
+            })))
+            i = i + 1
+        }
+
+        ui.window(ui.WindowProps { title: "chino widgets" }, ui.split(ui.SplitProps {
+            ..ui.SplitProps.default()
+            position: 420
+        }, ui.column(ui.BoxProps {
+            ..ui.BoxProps.default()
+            spacing: ui.Space.Small
+            margin: ui.Space.Medium
+        }, ui.label(ui.LabelProps { ..ui.LabelProps.default(), text: greeting }), ui.textField(ui.TextFieldProps {
+            ..ui.TextFieldProps.default()
+            value: who.clone()
+            placeholder: "Name"
+            on_change: (s: String) => {
+                name.set(s)
+            }
+        }), ui.checkbox(ui.CheckboxProps {
+            ..ui.CheckboxProps.default()
+            label: "Notifications"
+            checked: notify.get()
+            on_change: (v: Bool) => {
+                notify.set(v)
+            }
+        }), ui.separator(), ui.label(ui.LabelProps { ..ui.LabelProps.default(), text: "Volume ${n} / 10" }), ui.progress(ui.ProgressProps { fraction: steps(n) }), ui.row(ui.BoxProps {
+            ..ui.BoxProps.default()
+            spacing: ui.Space.Small
+        }, ui.button(ui.ButtonProps {
+            ..ui.ButtonProps.default()
+            label: "Louder"
+            style: ui.ButtonStyle.Suggested
+            enabled: n < 10
+            on_click: () => {
+                count.update((v: &mut Int) => {
+                    *v = *v + 1
+                })
+            }
+        }), ui.button(ui.ButtonProps {
+            ..ui.ButtonProps.default()
+            label: "Quieter"
+            enabled: n > 0
+            on_click: () => {
+                count.update((v: &mut Int) => {
+                    *v = *v - 1
+                })
+            }
+        }))), ui.column(ui.BoxProps {
+            ..ui.BoxProps.default()
+            spacing: ui.Space.Small
+            margin: ui.Space.Medium
+        }, ui.scrolled(ui.ScrolledProps.default(), ui.list(ui.ListProps.default(), ...items)), ui.statusPage(if picked.get() < 0 {
+            ui.StatusPageProps {
+                title: "Nothing playing"
+                description: "Pick a track from the list."
+            }
+        } else {
+            ui.StatusPageProps {
+                title: "Track ${picked.get() + 1}"
+                description: "Now playing"
+            }
+        }))))
+    }
+}

@@ -1,0 +1,59 @@
+Module { name: "github.com/kigumi-dev/chino/examples/embed_demo" }
+
+Toolchain { kigumi: Kigumi { version: ">=0.1" } }
+
+Require {
+    name: "github.com/kigumi-dev/chino"
+    version: "0.1.0"
+}
+
+Embedder { symbol: "kg_tk_run" }
+Embedder { symbol: "kg_tk_space_px" }
+Embedder { symbol: "kg_tk_schedule" }
+Embedder { symbol: "kg_tk_quit" }
+Embedder { symbol: "kg_tk_sync_begin" }
+Embedder { symbol: "kg_tk_sync_end" }
+Embedder { symbol: "kg_tk_window_new" }
+Embedder { symbol: "kg_tk_window_set_title" }
+Embedder { symbol: "kg_tk_window_set_content" }
+Embedder { symbol: "kg_tk_window_present" }
+Embedder { symbol: "kg_tk_window_free" }
+Embedder { symbol: "kg_tk_box_new" }
+Embedder { symbol: "kg_tk_box_insert" }
+Embedder { symbol: "kg_tk_box_remove" }
+Embedder { symbol: "kg_tk_box_reorder" }
+Embedder { symbol: "kg_tk_box_set_spacing" }
+Embedder { symbol: "kg_tk_box_set_vertical" }
+Embedder { symbol: "kg_tk_box_set_align" }
+Embedder { symbol: "kg_tk_box_set_margin" }
+Embedder { symbol: "kg_tk_scrolled_new" }
+Embedder { symbol: "kg_tk_scrolled_set_child" }
+Embedder { symbol: "kg_tk_split_new" }
+Embedder { symbol: "kg_tk_split_set" }
+Embedder { symbol: "kg_tk_label_new" }
+Embedder { symbol: "kg_tk_label_set_text" }
+Embedder { symbol: "kg_tk_button_new" }
+Embedder { symbol: "kg_tk_button_set_label" }
+Embedder { symbol: "kg_tk_button_set_style" }
+Embedder { symbol: "kg_tk_button_on_click" }
+Embedder { symbol: "kg_tk_widget_set_enabled" }
+Embedder { symbol: "kg_tk_widget_free" }
+Embedder { symbol: "kg_tk_entry_new" }
+Embedder { symbol: "kg_tk_entry_set_text" }
+Embedder { symbol: "kg_tk_entry_text" }
+Embedder { symbol: "kg_tk_entry_set_placeholder" }
+Embedder { symbol: "kg_tk_entry_on_change" }
+Embedder { symbol: "kg_tk_text_area_new" }
+Embedder { symbol: "kg_tk_text_area_set" }
+Embedder { symbol: "kg_tk_text_area_on_change" }
+Embedder { symbol: "kg_tk_check_new" }
+Embedder { symbol: "kg_tk_check_set_label" }
+Embedder { symbol: "kg_tk_check_active" }
+Embedder { symbol: "kg_tk_check_set_active" }
+Embedder { symbol: "kg_tk_check_on_toggle" }
+Embedder { symbol: "kg_tk_status_new" }
+Embedder { symbol: "kg_tk_status_set_title" }
+Embedder { symbol: "kg_tk_status_set_description" }
+Embedder { symbol: "kg_tk_progress_new" }
+Embedder { symbol: "kg_tk_progress_set_fraction" }
+Embedder { symbol: "kg_tk_separator_new" }

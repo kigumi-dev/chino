@@ -1,2 +1,5 @@
 *.md
 mod.local.kg
+kigumi.a
+*.kgabi.json
+examples/*/mod.lock.kg

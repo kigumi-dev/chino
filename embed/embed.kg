@@ -7,7 +7,7 @@ static mut preparedUid: usize = 0
 
 /// Launcher options shared by every backend; fields a toolkit does not expose are ignored.
 pub type RunOptions = {
-    /// Window title used by backends that expose one.
+    /// Default window title used when the view returns no window of its own.
     pub title String
     /// Application identifier used by desktop toolkits.
     pub application_id String

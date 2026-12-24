@@ -1,8 +1,5 @@
 import app from github.com/kigumi-dev/chino/app
 
 fn main() -> Void! {
-    app.runConfigured(app.RunOptions {
-        ..app.RunOptions.default()
-        title: "chino todo"
-    }, setup)
+    app.run(setup)
 }

@@ -30,6 +30,8 @@ static uint64_t g_generation = 0;
 static void *g_ud = NULL;
 static id g_app_delegate = nil;
 static NSAutoreleasePool *g_pool = nil;
+static double g_window_width = 480.0;
+static double g_window_height = 320.0;
 
 static char kKgActionTargetKey;
 static char kKgTextDelegateKey;
@@ -563,13 +565,18 @@ void kg_mac_sync_end(void) {
     g_syncing = false;
 }
 
+void kg_mac_set_window_size(int32_t width, int32_t height) {
+    g_window_width = width > 0 ? (double)width : 480.0;
+    g_window_height = height > 0 ? (double)height : 320.0;
+}
+
 // ---------------------------------------------------------------------------
 // Window.
 // ---------------------------------------------------------------------------
 void *kg_mac_window_new(void) {
     KgHandle *h = KgNewHandle();
     NSWindow *window = [[NSWindow alloc]
-        initWithContentRect:NSMakeRect(0.0, 0.0, 480.0, 320.0)
+        initWithContentRect:NSMakeRect(0.0, 0.0, g_window_width, g_window_height)
                   styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                              NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
                     backing:NSBackingStoreBuffered

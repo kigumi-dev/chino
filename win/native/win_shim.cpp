@@ -24,10 +24,12 @@
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Graphics.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
 #include <winrt/Microsoft.UI.Dispatching.h>
 #include <winrt/Microsoft.UI.Text.h>
+#include <winrt/Microsoft.UI.Windowing.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
@@ -43,8 +45,10 @@
 #include <string>
 
 namespace wf = winrt::Windows::Foundation;
+namespace wug = winrt::Windows::Graphics;
 namespace wu = winrt::Windows::UI;
 namespace wux = winrt::Microsoft::UI::Xaml;
+namespace wuw = winrt::Microsoft::UI::Windowing;
 namespace wuxc = winrt::Microsoft::UI::Xaml::Controls;
 namespace wuxi = winrt::Microsoft::UI::Xaml::Input;
 namespace wuxm = winrt::Microsoft::UI::Xaml::Media;
@@ -75,6 +79,8 @@ static void* g_ud = nullptr;
 static wdisp::DispatcherQueue g_dispatcher{ nullptr };
 static std::mutex g_dispatcher_lock;
 static wux::Application g_app{ nullptr };
+static int32_t g_window_width = 800;
+static int32_t g_window_height = 600;
 
 // Every handle passed across the C ABI points at one of these heap objects.
 // It owns one reference to the native control/window it wraps; kg_win_widget_free
@@ -280,8 +286,13 @@ extern "C" void kg_win_sync_begin(void) {
     g_syncing = true;
 }
 
-extern "C" void kg_win_sync_end(void) {
+extern "C" void kg_win_sync_end() {
     g_syncing = false;
+}
+
+extern "C" void kg_win_set_window_size(int32_t width, int32_t height) {
+    g_window_width = width > 0 ? width : 800;
+    g_window_height = height > 0 ? height : 600;
 }
 
 // ---------------------------------------------------------------------------
@@ -290,6 +301,16 @@ extern "C" void kg_win_sync_end(void) {
 extern "C" void* kg_win_window_new(void) {
     Widget* w = new Widget();
     w->window = wux::Window();
+    try {
+        auto appWindow = w->window.AppWindow();
+        if (appWindow) {
+            wug::SizeInt32 size{};
+            size.Width = g_window_width;
+            size.Height = g_window_height;
+            appWindow.Resize(size);
+        }
+    } catch (...) {
+    }
     w->window.Closed([](wf::IInspectable const&, wux::WindowEventArgs const&) {
         g_closed.store(true);
         if (g_app) {

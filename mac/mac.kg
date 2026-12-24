@@ -8,13 +8,13 @@ static mut preparedUid: usize = 0
 
 /// Launcher options shared by every backend; fields a toolkit does not expose are ignored.
 pub type RunOptions = {
-    /// Window title used by backends that expose one.
+    /// Default window title used when the view returns no window of its own.
     pub title String
-    /// Application identifier used by desktop toolkits.
+    /// Unused on macOS: the bundle identifier comes from the app bundle.
     pub application_id String
-    /// Initial window width in logical pixels where supported.
+    /// Initial window width in logical pixels applied to windows created by this backend.
     pub width Int
-    /// Initial window height in logical pixels where supported.
+    /// Initial window height in logical pixels applied to windows created by this backend.
     pub height Int
 }
 
@@ -69,6 +69,12 @@ pub fn setCloseGuard(guard: escaping fn() -> Bool) {
 
 /// Runs setup with the given launcher options on this backend.
 pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    let width = options.width.toI32() || fail error.text("window width exceeds native range")
+    let height = options.height.toI32() || fail error.text("window height exceeds native range")
+    if width <= 0 || height <= 0 {
+        fail error.text("window dimensions must be positive")
+    }
+    cSetWindowSize(width, height)
     let pin = reconcile.pinState()
     let ud = pin.ptr()
     unsafe {

@@ -10,7 +10,7 @@ pub type Backend =
 
 /// Launcher options shared by the facade and every backend.
 pub type RunOptions = {
-    /// Window title used when the backend exposes one.
+    /// Default window title used when the view returns no window of its own.
     pub title String
     /// Application identifier used by desktop backends.
     pub application_id String

@@ -210,27 +210,29 @@ pub fn grow(el: Element) -> Element {
     }
 }
 
-/// Wraps a view function so its root window uses the given title.
+/// Wraps a non-window view in a default window and leaves an explicit window title untouched.
 pub fn titled(view: escaping fn() -> Element, title: String) -> fn() -> Element {
     () => {
-        let Element {
-            key: key
-            grow: grow
-            node: node
-        } = view()
-        match node {
-            Node.Window(_, children) -> Element {
+        let element = view()
+        let is_window = match &element.node {
+            Node.Window(_, _) -> true
+            _ -> false
+        }
+        if is_window {
+            element
+        } else {
+            let Element {
                 key: key
                 grow: grow
-                node: Node.Window(WindowProps { title: title.clone() }, children)
-            }
-            other -> Element {
+                node: node
+            } = element
+            Element {
                 key: key
                 grow: grow
                 node: Node.Window(WindowProps { title: title.clone() }, Array.of(Element {
                     key: None
                     grow: false
-                    node: other
+                    node: node
                 }))
             }
         }

@@ -8,6 +8,7 @@ extern(C) {
     fn kg_mac_schedule(ud: *mut u8)
     fn kg_mac_sync_begin()
     fn kg_mac_sync_end()
+    fn kg_mac_set_window_size(width: i32, height: i32)
 
     fn kg_mac_window_new() -> *mut u8
     fn kg_mac_window_set_title(win: *mut u8, utf8: *const u8)
@@ -121,6 +122,12 @@ pub fn Mac.syncEnd() {
 fn cCleanup() {
     unsafe {
         kg_mac_cleanup()
+    }
+}
+
+fn cSetWindowSize(width: i32, height: i32) {
+    unsafe {
+        kg_mac_set_window_size(width, height)
     }
 }
 

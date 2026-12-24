@@ -6,6 +6,7 @@ pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     win.run(setup)
 }
 
+/// Alias for run.
 pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     run(setup)
 }

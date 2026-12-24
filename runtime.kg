@@ -1,11 +1,16 @@
 import alloc from std/alloc
+import ffi from std/ffi
 import sync from std/sync
 import task from std/task
+
+type WakeCallback = alias extern(C) fn(*mut u8) -> Void
 
 /// UI-thread handle shared by every Signal and Inbox of one app; copies refer to the same app.
 pub type Runtime = {
     pub markDirty fn() -> Void
     wake task.Waker?
+    wake_fn usize
+    wake_ud usize
     drains alloc.Local[Array[fn() -> Bool]]
     draining alloc.Local[Bool]
 }
@@ -17,6 +22,20 @@ pub fn Runtime.new(markDirty: escaping fn() -> Void, wake: task.Waker?) -> Runti
     Runtime {
         markDirty: markDirty
         wake: wake
+        wake_fn: 0
+        wake_ud: 0
+        drains: alloc.Local.new(Array.empty[fn() -> Bool]())
+        draining: alloc.Local.new(false)
+    }
+}
+
+/// Creates a Runtime whose inboxes wake the host through a C function pointer instead of a task Waker, for targets without a task driver.
+pub fn Runtime.newWake(markDirty: escaping fn() -> Void, wakeFn: usize, wakeUd: usize) -> Runtime {
+    Runtime {
+        markDirty: markDirty
+        wake: None
+        wake_fn: wakeFn
+        wake_ud: wakeUd
         drains: alloc.Local.new(Array.empty[fn() -> Bool]())
         draining: alloc.Local.new(false)
     }
@@ -34,6 +53,8 @@ pub fn Runtime.invalidate(self) {
 pub type Inbox[T] = {
     tx sync.Sender[T]
     wake task.Waker?
+    wake_fn usize
+    wake_ud usize
 }
 
 /// Makes an Inbox holding up to `capacity` values; `handler` runs on the UI thread and may set Signals.
@@ -58,6 +79,8 @@ pub fn Runtime.inbox[T: Send](self, capacity: usize, handler: escaping fn(T) -> 
     Inbox {
         tx: tx
         wake: self.wake
+        wake_fn: self.wake_fn
+        wake_ud: self.wake_ud
     }
 }
 
@@ -67,7 +90,16 @@ pub fn Inbox[T: Send].post(self, value: T) -> Bool {
         Ok(_) -> {
             match self.wake {
                 Some(w) -> w.wake()
-                None -> {}
+                None -> {
+                    if self.wake_fn != 0 {
+                        let callback = unsafe {
+                            ffi.cast[WakeCallback](ffi.intToPtr[u8](self.wake_fn))
+                        }
+                        unsafe {
+                            callback(ffi.intToPtr[u8](self.wake_ud))
+                        }
+                    }
+                }
             }
             true
         }

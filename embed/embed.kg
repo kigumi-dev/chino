@@ -1,6 +1,5 @@
 import error from std/error
 import ffi from std/ffi
-import task from std/task
 import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
@@ -75,16 +74,14 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
         preparedUid = ffi.ptrToInt(ffi.toConst(ud))
     }
     let wakeId = ffi.ptrToInt(ffi.toConst(ud))
-    let driver = task.currentThreadExecutor().driver(() => {
-        unsafe {
-            kg_tk_schedule(ffi.intToPtr(wakeId))
-        }
-    })
-    let rt = ui.Runtime.new(() => {
+    let wakeFn = unsafe {
+        ffi.ptrToInt(ffi.cast[*const u8](kg_tk_schedule))
+    }
+    let rt = ui.Runtime.newWake(() => {
         unsafe {
             kg_tk_schedule(ud)
         }
-    }, Some(driver.waker()))
+    }, wakeFn, wakeId)
     reconcile.setView(ud, rt.drained(setup(rt)))
     let status = reconcile.withCStr(&options.title, (p: *const u8) => {
         unsafe {
@@ -92,7 +89,6 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
         }
     })
     rt.shutdown()
-    let _ = driver.close()
     unsafe {
         preparedUid = 0
     }

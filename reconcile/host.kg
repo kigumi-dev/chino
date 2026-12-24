@@ -49,23 +49,36 @@ pub fn activate[B: Backend](ud: *mut u8) -> Bool {
     render[B](ud)
 }
 
-/// Event kinds sent by native shims: 0 click, 1 text change, 2 toggle.
-pub fn dispatch(ud: *mut u8, node: Int, kind: i32, iparam: i64, text: *const u8) {
-    let rec = unsafe {
+fn nextNodeId(ud: *mut u8) -> Int {
+    unsafe {
+        ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.with((st: &State) => st.nodes.next_id))
+    }
+}
+
+fn dispatchRec(ud: *mut u8, node: Int) -> NodeRec {
+    unsafe {
         ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.with((st: &State) => getNodeRec(st, node)))
     }
+}
+
+/// Dispatches a text-change event from the native shim.
+pub fn dispatchText(ud: *mut u8, node: Int, text: *const u8) {
+    let rec = dispatchRec(ud, node)
+    let txt = unsafe {
+        if ffi.isNull(text) {
+            ""
+        } else {
+            ffi.stringLossy(text)
+        }
+    }
+    (rec.on_text)(txt)
+}
+
+/// Event kinds sent by native shims: 0 click, 2 toggle.
+pub fn dispatch(ud: *mut u8, node: Int, kind: i32, iparam: i64) {
+    let rec = dispatchRec(ud, node)
     match kind {
         0 -> (rec.on_click)()
-        1 -> {
-            let txt = unsafe {
-                if ffi.isNull(text) {
-                    ""
-                } else {
-                    ffi.stringLossy(text)
-                }
-            }
-            (rec.on_text)(txt)
-        }
         2 -> (rec.on_bool)(iparam != 0)
         _ -> {}
     }

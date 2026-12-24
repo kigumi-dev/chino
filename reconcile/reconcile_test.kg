@@ -592,6 +592,10 @@ test "split falls back to a box when the backend lacks split panes" {
     }, ui.label(ui.LabelProps.default()), ui.label(ui.LabelProps.default()))))
     test.expectEq(splitNewCalls() - beforeSplit, 0)?
     test.expectEq(boxNewCalls() > beforeBox, true)?
+    match &st.live {
+        Some(live) -> test.expectEq(live.kids[0].kids.len(), 2)?
+        None -> fail test.failure("expected live tree")
+    }
     let beforeVertical = boxSetVerticalCalls()
     let beforeSplitSet = splitSetCalls()
     commitRender[Fake](&mut st, nullMut(), rootElement(ui.split(ui.SplitProps {
@@ -708,4 +712,38 @@ test "duplicate keyed fragment children keep first and create later fresh" {
         )),
     )))
     test.expectEq(createdCount() - made, 1)?
+}
+
+static mut removedClickCount: Int = 0
+
+fn bumpRemovedNode() {
+    unsafe {
+        removedClickCount += 1
+    }
+}
+
+fn removedClicks() -> Int {
+    unsafe {
+        removedClickCount
+    }
+}
+
+test "dispatch to a removed node is a no-op" {
+    let pin = pinState()
+    let ud = pin.ptr()
+    setView(ud, () => ui.column(ui.BoxProps.default(), ui.button(ui.ButtonProps {
+        ..ui.ButtonProps.default()
+        on_click: bumpRemovedNode
+    })))
+    test.expectEq(activate[Fake](ud), true)?
+    let buttonNode = nextNodeId(ud) - 1
+    let before = removedClicks()
+    dispatch(ud, buttonNode, 0, 0)
+    test.expectEq(removedClicks(), before + 1)?
+    setView(ud, () => ui.column(ui.BoxProps.default()))
+    test.expectEq(render[Fake](ud), true)?
+    dispatch(ud, buttonNode, 0, 0)
+    test.expectEq(removedClicks(), before + 1)?
+    teardown[Fake](ud)
+    let _ = &pin
 }

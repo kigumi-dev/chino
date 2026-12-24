@@ -37,7 +37,11 @@ export(C) {
     }
 
     pub fn kg_chino_gtk_event(ud: *mut u8, node: i64, kind: i32, iparam: i64, text: *const u8) {
-        reconcile.dispatch(ud, node, kind, iparam, text)
+        if kind == 1 {
+            reconcile.dispatchText(ud, node, text)
+        } else {
+            reconcile.dispatch(ud, node, kind, iparam)
+        }
     }
 }
 

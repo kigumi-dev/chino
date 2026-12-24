@@ -1,3 +1,5 @@
+import ffi from std/ffi
+import {Map} from std/map
 import task from std/task
 import test from std/test
 import ui from github.com/kigumi-dev/chino
@@ -29,11 +31,335 @@ static mut progressCount: Int = 0
 static mut focusCount: Int = 0
 static mut entrySubmitCount: Int = 0
 
-fn fakeHandle() -> *mut u8 {
+type FakeKind =
+    | FWindow
+    | FBox
+    | FScrolled
+    | FSplit
+    | FLabel
+    | FButton
+    | FEntry
+    | FTextArea
+    | FCheck
+    | FStatus
+    | FProgress
+    | FSeparator
+
+type FakeNode = {
+    mut kind FakeKind
+    mut parent Int
+    mut children Array[Int]
+    mut grow Bool
+    mut focused Bool
+    mut freed Bool
+    mut text String
+}
+
+type FakeModel = {
+    mut nextHandle Int
+    mut nodes Map[Int, FakeNode]
+    mut focused Int
+    mut focusDetached Int
+    mut growCalls Int
+    mut growTrueCalls Int
+    mut growFalseCalls Int
+    mut windowTitleCalls Int
+    mut boxSpacingCalls Int
+    mut boxAlignCalls Int
+    mut boxMarginCalls Int
+    mut scrolledVerticalCalls Int
+    mut events String
+}
+
+static mut modelUid: usize = 0
+
+fn withFakeModel[R](f: fn(&mut FakeModel) -> R) -> R {
+    unsafe {
+        if modelUid == 0 {
+            let pin = ffi.Pin.new(FakeModel {
+                nextHandle: 1
+                nodes: Map.empty[Int, FakeNode]()
+                focused: 0
+                focusDetached: 0
+                growCalls: 0
+                growTrueCalls: 0
+                growFalseCalls: 0
+                windowTitleCalls: 0
+                boxSpacingCalls: 0
+                boxAlignCalls: 0
+                boxMarginCalls: 0
+                scrolledVerticalCalls: 0
+                events: ""
+            })
+            let pointer = pin.release()
+            modelUid = ffi.ptrToInt(ffi.toConst(pointer))
+        }
+        let pointer = ffi.intToPtr[u8](modelUid)
+        let pin = ffi.Pin.reclaim[FakeModel](pointer)
+        let result = ffi.Pin.withMut(pointer, f)
+        let _ = pin.release()
+        result
+    }
+}
+
+fn handleId(pointer: *mut u8) -> Int {
+    unsafe {
+        if ffi.isNull(ffi.toConst(pointer)) {
+            0
+        } else {
+            ffi.ptrToInt(ffi.toConst(pointer)).toInt().expect("fake handle id")
+        }
+    }
+}
+
+fn kindName(kind: &FakeKind) -> String {
+    match kind {
+        FWindow -> "window"
+        FBox -> "box"
+        FScrolled -> "scrolled"
+        FSplit -> "split"
+        FLabel -> "label"
+        FButton -> "button"
+        FEntry -> "entry"
+        FTextArea -> "textArea"
+        FCheck -> "check"
+        FStatus -> "status"
+        FProgress -> "progress"
+        FSeparator -> "separator"
+    }
+}
+
+fn removeInt(values: &mut Array[Int], value: Int) -> Bool {
+    let mut i: usize = 0
+    for i < values.len() {
+        let current = values.get(i).unwrapOr(0)
+        if current == value {
+            let _ = values.takeAt(i)
+            return true
+        }
+        i = i + 1
+    }
+    false
+}
+
+fn insertInt(values: &mut Array[Int], pos: i32, value: Int) {
+    let mut at: usize = if pos < 0 {
+        0
+    } else {
+        pos.toUsize().expect("fake insert position")
+    }
+    if at > values.len() {
+        at = values.len()
+    }
+    if !values.insertAt(at, value) {
+        values.push(value)
+    }
+}
+
+fn setFakeParent(m: &mut FakeModel, child: Int, parent: Int) {
+    match m.nodes.take(&child) {
+        Some(node) -> {
+            let mut node = node
+            node.parent = parent
+            m.nodes.set(child, node)
+        }
+        None -> {}
+    }
+}
+
+fn detachFakeChild(m: &mut FakeModel, child: Int) {
+    if child == 0 {
+        return
+    }
+    let oldParent = match m.nodes.with(&child, (node: &FakeNode) => node.parent) {
+        Some(parent) -> parent
+        None -> return
+    }
+    if oldParent == 0 {
+        return
+    }
+    match m.nodes.take(&oldParent) {
+        Some(parent) -> {
+            let mut parent = parent
+            let _ = removeInt(&mut parent.children, child)
+            m.nodes.set(oldParent, parent)
+        }
+        None -> {}
+    }
+    setFakeParent(m, child, 0)
+}
+
+fn setFakeSingleChild(m: &mut FakeModel, parent: Int, child: Int) {
+    if parent == 0 {
+        return
+    }
+    let oldKids = match m.nodes.with(&parent, (node: &FakeNode) => node.children.clone()) {
+        Some(kids) -> kids
+        None -> return
+    }
+    for i in 0..oldKids.len() {
+        let old = oldKids.get(i).unwrapOr(0)
+        if old != 0 && old != child {
+            setFakeParent(m, old, 0)
+        }
+    }
+    if child == 0 {
+        match m.nodes.take(&parent) {
+            Some(node) -> {
+                let mut node = node
+                node.children = Array.empty[Int]()
+                m.nodes.set(parent, node)
+            }
+            None -> {}
+        }
+        return
+    }
+    detachFakeChild(m, child)
+    match m.nodes.take(&parent) {
+        Some(node) -> {
+            let mut node = node
+            node.children = Array.of(child)
+            m.nodes.set(parent, node)
+        }
+        None -> return
+    }
+    setFakeParent(m, child, parent)
+}
+
+fn markFakeFreed(m: &mut FakeModel, id: Int) {
+    match m.nodes.take(&id) {
+        Some(node) -> {
+            let mut node = node
+            node.freed = true
+            m.nodes.set(id, node)
+        }
+        None -> {}
+    }
+}
+
+fn setFakeText(m: &mut FakeModel, id: Int, value: &String) {
+    match m.nodes.take(&id) {
+        Some(node) -> {
+            let mut node = node
+            node.text = value.clone()
+            m.nodes.set(id, node)
+        }
+        None -> {}
+    }
+}
+
+fn fakeFreed(root: *mut u8) -> Bool {
+    let id = handleId(root)
+    withFakeModel((m: &mut FakeModel) => {
+        match m.nodes.with(&id, (node: &FakeNode) => node.freed) {
+            Some(freed) -> freed
+            None -> true
+        }
+    })
+}
+
+fn fakeNew(kind: FakeKind) -> *mut u8 {
+    let id = withFakeModel((m: &mut FakeModel) => {
+        let next = m.nextHandle
+        m.nextHandle = next + 1
+        m.nodes.set(next, FakeNode {
+            kind: kind
+            parent: 0
+            children: Array.empty[Int]()
+            grow: false
+            focused: false
+            freed: false
+            text: ""
+        })
+        next
+    })
     unsafe {
         created += 1
+        ffi.intToPtr[u8](id.toUsize().expect("fake handle id"))
     }
-    nullMut()
+}
+
+fn dumpNode(m: &mut FakeModel, id: Int) -> String {
+    match m.nodes.with(&id, (node: &FakeNode) => {
+        let mut text = kindName(&node.kind)
+        if node.text.len() > 0 {
+            text = text + "(" + node.text.clone() + ")"
+        }
+        if node.children.len() > 0 {
+            let mut inner = ""
+            for i in 0..node.children.len() {
+                let child = node.children.get(i).unwrapOr(0)
+                if i > 0 {
+                    inner = inner + ","
+                }
+                inner = inner + dumpNode(m, child)
+            }
+            text = text + "[" + inner + "]"
+        }
+        text
+    }) {
+        Some(text) -> text
+        None -> ""
+    }
+}
+
+fn fakeDump(root: *mut u8) -> String {
+    let id = handleId(root)
+    if id == 0 {
+        return ""
+    }
+    withFakeModel((m: &mut FakeModel) => dumpNode(m, id))
+}
+
+fn fakeFocusedKind() -> String {
+    withFakeModel((m: &mut FakeModel) => {
+        if m.focused == 0 {
+            "none"
+        } else {
+            match m.nodes.with(&m.focused, (node: &FakeNode) => kindName(&node.kind)) {
+                Some(name) -> name
+                None -> "missing"
+            }
+        }
+    })
+}
+
+fn fakeFocusDetached() -> Int {
+    withFakeModel((m: &mut FakeModel) => m.focusDetached)
+}
+
+fn fakeEvents() -> String {
+    withFakeModel((m: &mut FakeModel) => m.events.clone())
+}
+
+fn fakeResetEvents() {
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        m.events = ""
+    })
+}
+
+fn fakeGrowCalls() -> Int {
+    withFakeModel((m: &mut FakeModel) => m.growCalls)
+}
+
+fn fakeWindowTitleCalls() -> Int {
+    withFakeModel((m: &mut FakeModel) => m.windowTitleCalls)
+}
+
+fn fakeBoxSpacingCalls() -> Int {
+    withFakeModel((m: &mut FakeModel) => m.boxSpacingCalls)
+}
+
+fn fakeBoxAlignCalls() -> Int {
+    withFakeModel((m: &mut FakeModel) => m.boxAlignCalls)
+}
+
+fn fakeBoxMarginCalls() -> Int {
+    withFakeModel((m: &mut FakeModel) => m.boxMarginCalls)
+}
+
+fn fakeScrolledVerticalCalls() -> Int {
+    withFakeModel((m: &mut FakeModel) => m.scrolledVerticalCalls)
 }
 
 @impl(Backend)
@@ -63,24 +389,34 @@ pub fn Fake.syncBegin() {}
 pub fn Fake.syncEnd() {}
 
 pub fn Fake.windowNew() -> *mut u8 {
-    fakeHandle()
+    fakeNew(FWindow)
 }
 pub fn Fake.windowSetTitle(win: *mut u8, title: &String) {
     let _ = win
     let _ = title
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        m.windowTitleCalls += 1
+    })
 }
 pub fn Fake.windowSetContent(win: *mut u8, child: *mut u8) {
-    let _ = win
-    let _ = child
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        setFakeSingleChild(m, handleId(win), handleId(child))
+    })
 }
 pub fn Fake.windowPresent(win: *mut u8) {
     let _ = win
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        m.events = m.events + "P"
+    })
     unsafe {
         presented += 1
     }
 }
 pub fn Fake.windowFree(win: *mut u8) {
-    let _ = win
+    let id = handleId(win)
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        markFakeFreed(m, id)
+    })
     unsafe {
         freed += 1
     }
@@ -92,21 +428,63 @@ pub fn Fake.boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
     unsafe {
         boxNewCount += 1
     }
-    fakeHandle()
+    fakeNew(FBox)
 }
 pub fn Fake.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
-    let _ = box
-    let _ = child
-    let _ = pos
+    let boxId = handleId(box)
+    let childId = handleId(child)
+    if boxId == 0 || childId == 0 {
+        return
+    }
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        detachFakeChild(m, childId)
+        match m.nodes.take(&boxId) {
+            Some(node) -> {
+                let mut node = node
+                insertInt(&mut node.children, pos, childId)
+                m.nodes.set(boxId, node)
+            }
+            None -> {}
+        }
+        setFakeParent(m, childId, boxId)
+    })
 }
 pub fn Fake.boxRemove(box: *mut u8, child: *mut u8) {
-    let _ = box
-    let _ = child
+    let boxId = handleId(box)
+    let childId = handleId(child)
+    if boxId == 0 || childId == 0 {
+        return
+    }
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        match m.nodes.take(&boxId) {
+            Some(node) -> {
+                let mut node = node
+                let _ = removeInt(&mut node.children, childId)
+                m.nodes.set(boxId, node)
+            }
+            None -> {}
+        }
+        setFakeParent(m, childId, 0)
+    })
 }
 pub fn Fake.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
-    let _ = box
-    let _ = child
-    let _ = pos
+    let boxId = handleId(box)
+    let childId = handleId(child)
+    if boxId == 0 || childId == 0 {
+        return
+    }
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        match m.nodes.take(&boxId) {
+            Some(node) -> {
+                let mut node = node
+                let _ = removeInt(&mut node.children, childId)
+                insertInt(&mut node.children, pos, childId)
+                m.nodes.set(boxId, node)
+            }
+            None -> {}
+        }
+        setFakeParent(m, childId, boxId)
+    })
     unsafe {
         moved += 1
     }
@@ -114,6 +492,9 @@ pub fn Fake.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
 pub fn Fake.boxSetSpacing(box: *mut u8, spacing: i32) {
     let _ = box
     let _ = spacing
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        m.boxSpacingCalls += 1
+    })
 }
 pub fn Fake.boxSetVertical(box: *mut u8, vertical: Bool) {
     let _ = box
@@ -125,23 +506,33 @@ pub fn Fake.boxSetVertical(box: *mut u8, vertical: Bool) {
 pub fn Fake.boxSetAlign(box: *mut u8, align: ui.Align) {
     let _ = box
     let _ = align
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        m.boxAlignCalls += 1
+    })
 }
 pub fn Fake.boxSetMargin(box: *mut u8, margin: i32) {
     let _ = box
     let _ = margin
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        m.boxMarginCalls += 1
+    })
 }
 
 pub fn Fake.scrolledNew(vertical: Bool) -> *mut u8 {
     let _ = vertical
-    fakeHandle()
+    fakeNew(FScrolled)
 }
 pub fn Fake.scrolledSetChild(scroll: *mut u8, child: *mut u8) {
-    let _ = scroll
-    let _ = child
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        setFakeSingleChild(m, handleId(scroll), handleId(child))
+    })
 }
 pub fn Fake.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     let _ = scroll
     let _ = vertical
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        m.scrolledVerticalCalls += 1
+    })
 }
 
 pub fn Fake.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
@@ -150,7 +541,7 @@ pub fn Fake.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
     unsafe {
         splitNewCount += 1
     }
-    fakeHandle()
+    fakeNew(FSplit)
 }
 pub fn Fake.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
     let _ = pane
@@ -163,11 +554,13 @@ pub fn Fake.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePositio
 }
 
 pub fn Fake.labelNew() -> *mut u8 {
-    fakeHandle()
+    fakeNew(FLabel)
 }
 pub fn Fake.labelSetText(label: *mut u8, text: &String) {
-    let _ = label
-    let _ = text
+    let id = handleId(label)
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        setFakeText(m, id, text)
+    })
     unsafe {
         labelTextCount += 1
     }
@@ -181,11 +574,13 @@ pub fn Fake.labelSetSelectable(label: *mut u8, selectable: Bool) {
 }
 
 pub fn Fake.buttonNew() -> *mut u8 {
-    fakeHandle()
+    fakeNew(FButton)
 }
 pub fn Fake.buttonSetLabel(btn: *mut u8, text: &String) {
-    let _ = btn
-    let _ = text
+    let id = handleId(btn)
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        setFakeText(m, id, text)
+    })
     unsafe {
         buttonLabelCount += 1
     }
@@ -211,28 +606,81 @@ pub fn Fake.widgetSetEnabled(w: *mut u8, enabled: Bool) {
     }
 }
 pub fn Fake.widgetFree(w: *mut u8) {
-    let _ = w
+    let id = handleId(w)
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        detachFakeChild(m, id)
+        markFakeFreed(m, id)
+    })
     unsafe {
         freed += 1
     }
 }
 pub fn Fake.widgetFocus(w: *mut u8) {
-    let _ = w
+    let id = handleId(w)
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        m.events = m.events + "F"
+        if id == 0 {
+            m.focusDetached += 1
+        } else {
+            let parent = m.nodes.with(&id, (node: &FakeNode) => node.parent).unwrapOr(0)
+            if parent == 0 {
+                m.focusDetached += 1
+            } else {
+                let previous = m.focused
+                if previous != 0 {
+                    match m.nodes.take(&previous) {
+                        Some(node) -> {
+                            let mut node = node
+                            node.focused = false
+                            m.nodes.set(previous, node)
+                        }
+                        None -> {}
+                    }
+                }
+                match m.nodes.take(&id) {
+                    Some(node) -> {
+                        let mut node = node
+                        node.focused = true
+                        m.nodes.set(id, node)
+                    }
+                    None -> {}
+                }
+                m.focused = id
+            }
+        }
+    })
     unsafe {
         focusCount += 1
     }
 }
 
 pub fn Fake.widgetSetGrow(w: *mut u8, grow: Bool) {
-    let _ = w
-    let _ = grow
+    let id = handleId(w)
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        m.growCalls += 1
+        if grow {
+            m.growTrueCalls += 1
+        } else {
+            m.growFalseCalls += 1
+        }
+        if id != 0 {
+            match m.nodes.take(&id) {
+                Some(node) -> {
+                    let mut node = node
+                    node.grow = grow
+                    m.nodes.set(id, node)
+                }
+                None -> {}
+            }
+        }
+    })
 }
 
 pub fn Fake.entryNew() -> *mut u8 {
     unsafe {
         entryNewCount += 1
     }
-    fakeHandle()
+    fakeNew(FEntry)
 }
 pub fn Fake.entrySetText(entry: *mut u8, text: &String) {
     let _ = entry
@@ -267,7 +715,7 @@ pub fn Fake.textAreaNew() -> *mut u8 {
     unsafe {
         textAreaNewCount += 1
     }
-    fakeHandle()
+    fakeNew(FTextArea)
 }
 pub fn Fake.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
     let _ = area
@@ -284,7 +732,7 @@ pub fn Fake.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
 
 pub fn Fake.checkNew(checked: Bool) -> *mut u8 {
     let _ = checked
-    fakeHandle()
+    fakeNew(FCheck)
 }
 pub fn Fake.checkSetLabel(check: *mut u8, text: &String) {
     let _ = check
@@ -308,7 +756,7 @@ pub fn Fake.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
 }
 
 pub fn Fake.statusNew() -> *mut u8 {
-    fakeHandle()
+    fakeNew(FStatus)
 }
 pub fn Fake.statusSetTitle(page: *mut u8, text: &String) {
     let _ = page
@@ -326,7 +774,7 @@ pub fn Fake.statusSetDescription(page: *mut u8, text: &String) {
 }
 
 pub fn Fake.progressNew() -> *mut u8 {
-    fakeHandle()
+    fakeNew(FProgress)
 }
 pub fn Fake.progressSetFraction(bar: *mut u8, fraction: f64) {
     let _ = bar
@@ -337,7 +785,7 @@ pub fn Fake.progressSetFraction(bar: *mut u8, fraction: f64) {
 }
 
 pub fn Fake.separatorNew() -> *mut u8 {
-    fakeHandle()
+    fakeNew(FSeparator)
 }
 
 test "commit renders normalized fragments and releases nodes on replace" {
@@ -380,6 +828,27 @@ test "commit renders normalized fragments and releases nodes on replace" {
         Some(_) -> fail test.failure("destroy should clear previous tree")
         None -> {}
     }
+}
+
+test "fake backend tracks handles and tree order" {
+    let mut st = createState()
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.window(ui.WindowProps.default(),
+        ui.column(ui.BoxProps.default(),
+            ui.label(ui.LabelProps {
+                ..ui.LabelProps.default()
+                text: "hi"
+            }),
+            ui.button(ui.ButtonProps {
+                ..ui.ButtonProps.default()
+                label: "go"
+            }),
+        ),
+    )))
+    match &st.live {
+        Some(live) -> test.expectEq(fakeDump(live.native), "window[box[box[label(hi),button(go)]]]")?
+        None -> fail test.failure("expected live tree")
+    }
+    destroyState[Fake](&mut st)
 }
 
 fn createdCount() -> Int {

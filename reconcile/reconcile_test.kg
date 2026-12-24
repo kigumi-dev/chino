@@ -263,6 +263,16 @@ fn fakeFreed(root: *mut u8) -> Bool {
     })
 }
 
+fn fakeNodeGrow(handle: *mut u8) -> Bool {
+    let id = handleId(handle)
+    withFakeModel((m: &mut FakeModel) => {
+        match m.nodes.with(&id, (node: &FakeNode) => node.grow) {
+            Some(grow) -> grow
+            None -> false
+        }
+    })
+}
+
 fn fakeLastTextArea() -> *mut u8 {
     let id = withFakeModel((m: &mut FakeModel) => m.lastTextArea)
     if id == 0 {
@@ -295,11 +305,16 @@ fn fakeNew(kind: FakeKind) -> *mut u8 {
     let id = withFakeModel((m: &mut FakeModel) => {
         let next = m.nextHandle
         m.nextHandle = next + 1
+        let grow = match &kind {
+            FScrolled -> true
+            FSplit -> true
+            _ -> false
+        }
         m.nodes.set(next, FakeNode {
             kind: kind
             parent: 0
             children: Array.empty[Int]()
-            grow: false
+            grow: grow
             focused: false
             freed: false
             text: ""
@@ -700,7 +715,16 @@ pub fn Fake.widgetSetGrow(w: *mut u8, grow: Bool) {
             match m.nodes.take(&id) {
                 Some(node) -> {
                     let mut node = node
-                    node.grow = grow
+                    let defaultGrow = match &node.kind {
+                        FScrolled -> true
+                        FSplit -> true
+                        _ -> false
+                    }
+                    node.grow = if grow {
+                        true
+                    } else {
+                        defaultGrow
+                    }
                     m.nodes.set(id, node)
                 }
                 None -> {}
@@ -1272,6 +1296,56 @@ test "default containers do not call widgetSetGrow" {
         ),
     )))
     test.expectEq(fakeGrowCalls() - before, 0)?
+}
+
+fn growResetView(grow: Bool) -> ui.Element {
+    let scrolled = ui.scrolled(ui.ScrolledProps.default(), ui.label(ui.LabelProps.default()))
+    let split = ui.split(ui.SplitProps.default(), ui.label(ui.LabelProps.default()), ui.label(ui.LabelProps.default()))
+    let first = if grow {
+        ui.grow(scrolled)
+    } else {
+        scrolled
+    }
+    let second = if grow {
+        ui.grow(split)
+    } else {
+        split
+    }
+    rootElement(ui.window(ui.WindowProps.default(), ui.column(ui.BoxProps.default(), first, second)))
+}
+
+fn columnChildNative(st: &State, index: Int) -> *mut u8 {
+    match &st.live {
+        Some(window) -> {
+            if window.kids.len() > 0 {
+                let column = &window.kids[0]
+                if index >= 0 {
+                    match index.toUsize() {
+                        Some(pos) -> {
+                            if pos < column.kids.len() {
+                                return column.kids[pos].native
+                            }
+                        }
+                        None -> {}
+                    }
+                }
+            }
+            nullMut()
+        }
+        None -> nullMut()
+    }
+}
+
+test "removing grow restores scrolled and split defaults" {
+    let mut st = createState()
+    commitRender[Fake](&mut st, nullMut(), growResetView(true))
+    let scrolled = columnChildNative(&st, 0)
+    let split = columnChildNative(&st, 1)
+    test.expectEq(fakeNodeGrow(scrolled), true)?
+    test.expectEq(fakeNodeGrow(split), true)?
+    commitRender[Fake](&mut st, nullMut(), growResetView(false))
+    test.expectEq(fakeNodeGrow(columnChildNative(&st, 0)), true)?
+    test.expectEq(fakeNodeGrow(columnChildNative(&st, 1)), true)?
 }
 
 test "grow calls only for growing children and on prop change" {

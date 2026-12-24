@@ -652,6 +652,11 @@ void kg_gtk_widget_set_grow(void *w, int32_t grow) {
         return;
     }
     GtkWidget *widget = GTK_WIDGET(w);
+    if (!grow && (GTK_IS_SCROLLED_WINDOW(widget) || GTK_IS_PANED(widget))) {
+        gtk_widget_set_hexpand(widget, TRUE);
+        gtk_widget_set_vexpand(widget, TRUE);
+        return;
+    }
     GtkWidget *parent = gtk_widget_get_parent(widget);
     const gboolean expand = grow != 0;
     if (parent && GTK_IS_ORIENTABLE(parent)) {

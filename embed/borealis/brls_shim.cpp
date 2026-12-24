@@ -557,6 +557,11 @@ void kg_tk_widget_set_grow(void* w, int32_t grow)
     brls::View* view = V(w);
     if (!view)
         return;
+    if (!grow && (dynamic_cast<brls::ScrollingFrame*>(view) || dynamic_cast<ChinoSplit*>(view)))
+    {
+        view->setGrow(1.0f);
+        return;
+    }
     view->setGrow(grow ? 1.0f : 0.0f);
 }
 

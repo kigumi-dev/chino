@@ -86,7 +86,15 @@ static gboolean finish_case(gpointer ud) {
     g_assert_true(gtk_widget_get_vexpand(GTK_WIDGET(test_scroll)));
     kg_gtk_scrolled_set_vertical(test_scroll, 0);
     g_assert_false(gtk_widget_get_vexpand(GTK_WIDGET(test_scroll)));
+    kg_gtk_widget_set_grow(test_scroll, 1);
+    kg_gtk_widget_set_grow(test_scroll, 0);
+    g_assert_true(gtk_widget_get_hexpand(GTK_WIDGET(test_scroll)));
+    g_assert_true(gtk_widget_get_vexpand(GTK_WIDGET(test_scroll)));
     kg_gtk_widget_free(test_scroll);
+    kg_gtk_widget_set_grow(test_pane, 1);
+    kg_gtk_widget_set_grow(test_pane, 0);
+    g_assert_true(gtk_widget_get_hexpand(GTK_WIDGET(test_pane)));
+    g_assert_true(gtk_widget_get_vexpand(GTK_WIDGET(test_pane)));
 
     gtk_widget_grab_focus(GTK_WIDGET(test_entry));
     GtkWidget *focused = gtk_window_get_focus(GTK_WINDOW(test_window));

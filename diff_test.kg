@@ -152,23 +152,7 @@ test "mixed keyed insert makes unkeyed siblings fresh" {
 }
 
 test "sameKind distinguishes all fifteen node kinds" {
-    let variants: Array[Element] = Array.of(
-        window(WindowProps.default()),
-        column(BoxProps.default()),
-        row(BoxProps.default()),
-        scrolled(ScrolledProps.default()),
-        list(ListProps.default()),
-        label(LabelProps.default()),
-        button(ButtonProps.default()),
-        textField(TextFieldProps.default()),
-        checkbox(CheckboxProps.default()),
-        statusPage(StatusPageProps.default()),
-        progress(ProgressProps.default()),
-        separator(),
-        fragment(),
-        split(SplitProps.default(), separator(), separator()),
-        textArea(TextAreaProps.default()),
-    )
+    let variants: Array[Element] = Array.of(window(WindowProps.default()), column(BoxProps.default()), row(BoxProps.default()), scrolled(ScrolledProps.default()), list(ListProps.default()), label(LabelProps.default()), button(ButtonProps.default()), textField(TextFieldProps.default()), checkbox(CheckboxProps.default()), statusPage(StatusPageProps.default()), progress(ProgressProps.default()), separator(), fragment(), split(SplitProps.default(), separator(), separator()), textArea(TextAreaProps.default()))
     let n = variants.len()
     test.expectEq(n, 15)?
     let mut i: usize = 0

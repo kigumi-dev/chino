@@ -434,11 +434,13 @@ pub fn Fake.spacePx(space: ui.Space) -> i32 {
 }
 
 pub fn Fake.syncBegin() {}
+
 pub fn Fake.syncEnd() {}
 
 pub fn Fake.windowNew() -> *mut u8 {
     fakeNew(FWindow)
 }
+
 pub fn Fake.windowSetTitle(win: *mut u8, title: &String) {
     let _ = win
     let _ = title
@@ -446,11 +448,13 @@ pub fn Fake.windowSetTitle(win: *mut u8, title: &String) {
         m.windowTitleCalls += 1
     })
 }
+
 pub fn Fake.windowSetContent(win: *mut u8, child: *mut u8) {
     let _ = withFakeModel((m: &mut FakeModel) => {
         setFakeSingleChild(m, handleId(win), handleId(child))
     })
 }
+
 pub fn Fake.windowPresent(win: *mut u8) {
     let _ = win
     let _ = withFakeModel((m: &mut FakeModel) => {
@@ -460,6 +464,7 @@ pub fn Fake.windowPresent(win: *mut u8) {
         presented += 1
     }
 }
+
 pub fn Fake.windowFree(win: *mut u8) {
     let id = handleId(win)
     let _ = withFakeModel((m: &mut FakeModel) => {
@@ -478,6 +483,7 @@ pub fn Fake.boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
     }
     fakeNew(FBox)
 }
+
 pub fn Fake.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
     let boxId = handleId(box)
     let childId = handleId(child)
@@ -497,6 +503,7 @@ pub fn Fake.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
         setFakeParent(m, childId, boxId)
     })
 }
+
 pub fn Fake.boxRemove(box: *mut u8, child: *mut u8) {
     let boxId = handleId(box)
     let childId = handleId(child)
@@ -515,6 +522,7 @@ pub fn Fake.boxRemove(box: *mut u8, child: *mut u8) {
         setFakeParent(m, childId, 0)
     })
 }
+
 pub fn Fake.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
     let boxId = handleId(box)
     let childId = handleId(child)
@@ -537,6 +545,7 @@ pub fn Fake.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
         moved += 1
     }
 }
+
 pub fn Fake.boxSetSpacing(box: *mut u8, spacing: i32) {
     let _ = box
     let _ = spacing
@@ -544,6 +553,7 @@ pub fn Fake.boxSetSpacing(box: *mut u8, spacing: i32) {
         m.boxSpacingCalls += 1
     })
 }
+
 pub fn Fake.boxSetVertical(box: *mut u8, vertical: Bool) {
     let _ = box
     let _ = vertical
@@ -551,6 +561,7 @@ pub fn Fake.boxSetVertical(box: *mut u8, vertical: Bool) {
         boxSetVerticalCount += 1
     }
 }
+
 pub fn Fake.boxSetAlign(box: *mut u8, align: ui.Align) {
     let _ = box
     let _ = align
@@ -558,6 +569,7 @@ pub fn Fake.boxSetAlign(box: *mut u8, align: ui.Align) {
         m.boxAlignCalls += 1
     })
 }
+
 pub fn Fake.boxSetMargin(box: *mut u8, margin: i32) {
     let _ = box
     let _ = margin
@@ -570,11 +582,13 @@ pub fn Fake.scrolledNew(vertical: Bool) -> *mut u8 {
     let _ = vertical
     fakeNew(FScrolled)
 }
+
 pub fn Fake.scrolledSetChild(scroll: *mut u8, child: *mut u8) {
     let _ = withFakeModel((m: &mut FakeModel) => {
         setFakeSingleChild(m, handleId(scroll), handleId(child))
     })
 }
+
 pub fn Fake.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     let _ = scroll
     let _ = vertical
@@ -591,6 +605,7 @@ pub fn Fake.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
     }
     fakeNew(FSplit)
 }
+
 pub fn Fake.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
     let _ = pane
     let _ = vertical
@@ -604,6 +619,7 @@ pub fn Fake.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePositio
 pub fn Fake.labelNew() -> *mut u8 {
     fakeNew(FLabel)
 }
+
 pub fn Fake.labelSetText(label: *mut u8, text: &String) {
     let id = handleId(label)
     let _ = withFakeModel((m: &mut FakeModel) => {
@@ -613,6 +629,7 @@ pub fn Fake.labelSetText(label: *mut u8, text: &String) {
         labelTextCount += 1
     }
 }
+
 pub fn Fake.labelSetSelectable(label: *mut u8, selectable: Bool) {
     let _ = label
     let _ = selectable
@@ -624,6 +641,7 @@ pub fn Fake.labelSetSelectable(label: *mut u8, selectable: Bool) {
 pub fn Fake.buttonNew() -> *mut u8 {
     fakeNew(FButton)
 }
+
 pub fn Fake.buttonSetLabel(btn: *mut u8, text: &String) {
     let id = handleId(btn)
     let _ = withFakeModel((m: &mut FakeModel) => {
@@ -633,6 +651,7 @@ pub fn Fake.buttonSetLabel(btn: *mut u8, text: &String) {
         buttonLabelCount += 1
     }
 }
+
 pub fn Fake.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
     let _ = btn
     let _ = style
@@ -640,6 +659,7 @@ pub fn Fake.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
         buttonStyleCount += 1
     }
 }
+
 pub fn Fake.buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
     let _ = btn
     let _ = ud
@@ -653,6 +673,7 @@ pub fn Fake.widgetSetEnabled(w: *mut u8, enabled: Bool) {
         widgetEnabledCount += 1
     }
 }
+
 pub fn Fake.widgetFree(w: *mut u8) {
     let id = handleId(w)
     let _ = withFakeModel((m: &mut FakeModel) => {
@@ -663,6 +684,7 @@ pub fn Fake.widgetFree(w: *mut u8) {
         freed += 1
     }
 }
+
 pub fn Fake.widgetFocus(w: *mut u8) {
     let id = handleId(w)
     let _ = withFakeModel((m: &mut FakeModel) => {
@@ -739,14 +761,17 @@ pub fn Fake.entryNew() -> *mut u8 {
     }
     fakeNew(FEntry)
 }
+
 pub fn Fake.entrySetText(entry: *mut u8, text: &String) {
     let _ = entry
     let _ = text
 }
+
 pub fn Fake.entryText(entry: *mut u8) -> String? {
     let _ = entry
     None
 }
+
 pub fn Fake.entrySetPlaceholder(entry: *mut u8, text: &String) {
     let _ = entry
     let _ = text
@@ -754,11 +779,13 @@ pub fn Fake.entrySetPlaceholder(entry: *mut u8, text: &String) {
         placeholderCount += 1
     }
 }
+
 pub fn Fake.entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
     let _ = entry
     let _ = ud
     let _ = node
 }
+
 pub fn Fake.entryOnSubmit(entry: *mut u8, ud: *mut u8, node: Int) {
     let _ = entry
     let _ = ud
@@ -779,6 +806,7 @@ pub fn Fake.textAreaNew() -> *mut u8 {
     })
     area
 }
+
 pub fn Fake.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
     let id = handleId(area)
     let _ = withFakeModel((m: &mut FakeModel) => {
@@ -788,6 +816,7 @@ pub fn Fake.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
         textAreaSetCount += 1
     }
 }
+
 pub fn Fake.textAreaText(area: *mut u8) -> String? {
     let id = handleId(area)
     withFakeModel((m: &mut FakeModel) => {
@@ -797,6 +826,7 @@ pub fn Fake.textAreaText(area: *mut u8) -> String? {
         }
     })
 }
+
 pub fn Fake.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
     let _ = area
     let _ = ud
@@ -807,6 +837,7 @@ pub fn Fake.checkNew(checked: Bool) -> *mut u8 {
     let _ = checked
     fakeNew(FCheck)
 }
+
 pub fn Fake.checkSetLabel(check: *mut u8, text: &String) {
     let _ = check
     let _ = text
@@ -814,14 +845,17 @@ pub fn Fake.checkSetLabel(check: *mut u8, text: &String) {
         checkLabelCount += 1
     }
 }
+
 pub fn Fake.checkActive(check: *mut u8) -> Bool {
     let _ = check
     false
 }
+
 pub fn Fake.checkSetActive(check: *mut u8, checked: Bool) {
     let _ = check
     let _ = checked
 }
+
 pub fn Fake.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
     let _ = check
     let _ = ud
@@ -831,6 +865,7 @@ pub fn Fake.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
 pub fn Fake.statusNew() -> *mut u8 {
     fakeNew(FStatus)
 }
+
 pub fn Fake.statusSetTitle(page: *mut u8, text: &String) {
     let _ = page
     let _ = text
@@ -838,6 +873,7 @@ pub fn Fake.statusSetTitle(page: *mut u8, text: &String) {
         statusTitleCount += 1
     }
 }
+
 pub fn Fake.statusSetDescription(page: *mut u8, text: &String) {
     let _ = page
     let _ = text
@@ -849,6 +885,7 @@ pub fn Fake.statusSetDescription(page: *mut u8, text: &String) {
 pub fn Fake.progressNew() -> *mut u8 {
     fakeNew(FProgress)
 }
+
 pub fn Fake.progressSetFraction(bar: *mut u8, fraction: f64) {
     let _ = bar
     let _ = fraction
@@ -869,11 +906,7 @@ test "commit renders normalized fragments and releases nodes on replace" {
     }
 
     state.activated = true
-    state.view_fn = () => ui.window(ui.WindowProps.default(), ui.fragment(
-        ui.label(ui.LabelProps.default()),
-        ui.separator(),
-        ui.label(ui.LabelProps.default()),
-    ))
+    state.view_fn = () => ui.window(ui.WindowProps.default(), ui.fragment(ui.label(ui.LabelProps.default()), ui.separator(), ui.label(ui.LabelProps.default())))
     let vf = viewToRender(&state).expect("activated view")
     commitRender[Fake](&mut state, nullMut(), ui.normalizeRoot((vf)()))
     test.expectEq(state.nodes.entries.len(), 4)?
@@ -905,18 +938,13 @@ test "commit renders normalized fragments and releases nodes on replace" {
 
 test "fake backend tracks handles and tree order" {
     let mut st = createState()
-    commitRender[Fake](&mut st, nullMut(), rootElement(ui.window(ui.WindowProps.default(),
-        ui.column(ui.BoxProps.default(),
-            ui.label(ui.LabelProps {
-                ..ui.LabelProps.default()
-                text: "hi"
-            }),
-            ui.button(ui.ButtonProps {
-                ..ui.ButtonProps.default()
-                label: "go"
-            }),
-        ),
-    )))
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.window(ui.WindowProps.default(), ui.column(ui.BoxProps.default(), ui.label(ui.LabelProps {
+        ..ui.LabelProps.default()
+        text: "hi"
+    }), ui.button(ui.ButtonProps {
+        ..ui.ButtonProps.default()
+        label: "go"
+    })))))
     match &st.live {
         Some(live) -> test.expectEq(fakeDump(live.native), "window[box[box[label(hi),button(go)]]]")?
         None -> fail test.failure("expected live tree")
@@ -928,10 +956,14 @@ test "removed node handlers stay inert after replacement" {
     let mut state = createState()
     let calls = Mutex.new(0)
     let previous = allocNode(&mut state.nodes, nullMut())
-    setHandlers(&mut state.nodes, previous, () => calls.withLock((n: &mut Int) => { *n += 100 }), ui.nopText, ui.nopBool)
+    setHandlers(&mut state.nodes, previous, () => calls.withLock((n: &mut Int) => {
+        *n += 100
+    }), ui.nopText, ui.nopBool)
     removeNode(&mut state.nodes, previous)
     let replacement = allocNode(&mut state.nodes, nullMut())
-    setHandlers(&mut state.nodes, replacement, () => calls.withLock((n: &mut Int) => { *n += 1 }), ui.nopText, ui.nopBool)
+    setHandlers(&mut state.nodes, replacement, () => calls.withLock((n: &mut Int) => {
+        *n += 1
+    }), ui.nopText, ui.nopBool)
     test.expectEq(replacement > previous, true)?
     (getNodeRec(&state, previous).on_click)()
     test.expectEq(calls.withLock((n: &mut Int) => *n), 0)?
@@ -1167,15 +1199,7 @@ test "destroyState frees every mounted widget" {
 }
 
 test "normalizeRoot removes every fragment from a nested tree" {
-    let el = rootElement(ui.column(
-        ui.BoxProps.default(),
-        ui.fragment(
-            ui.label(ui.LabelProps.default()),
-            ui.fragment(ui.separator()),
-        ),
-        ui.keyed(ui.Key.KeyInt(1), ui.fragment(ui.label(ui.LabelProps.default()))),
-        ui.empty(),
-    ))
+    let el = rootElement(ui.column(ui.BoxProps.default(), ui.fragment(ui.label(ui.LabelProps.default()), ui.fragment(ui.separator())), ui.keyed(ui.Key.KeyInt(1), ui.fragment(ui.label(ui.LabelProps.default()))), ui.empty()))
     test.expectEq(containsFragment(&el), false)?
 }
 
@@ -1289,12 +1313,7 @@ test "text area falls back to an entry when the backend lacks multiline text" {
 test "default containers do not call widgetSetGrow" {
     let mut st = createState()
     let before = fakeGrowCalls()
-    commitRender[Fake](&mut st, nullMut(), rootElement(ui.window(ui.WindowProps.default(),
-        ui.column(ui.BoxProps.default(),
-            ui.scrolled(ui.ScrolledProps.default(), ui.label(ui.LabelProps.default())),
-            ui.split(ui.SplitProps.default(), ui.label(ui.LabelProps.default()), ui.label(ui.LabelProps.default())),
-        ),
-    )))
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.window(ui.WindowProps.default(), ui.column(ui.BoxProps.default(), ui.scrolled(ui.ScrolledProps.default(), ui.label(ui.LabelProps.default())), ui.split(ui.SplitProps.default(), ui.label(ui.LabelProps.default()), ui.label(ui.LabelProps.default()))))))
     test.expectEq(fakeGrowCalls() - before, 0)?
 }
 
@@ -1351,37 +1370,24 @@ test "removing grow restores scrolled and split defaults" {
 test "grow calls only for growing children and on prop change" {
     let mut st = createState()
     let before = fakeGrowCalls()
-    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
-        ui.grow(ui.label(ui.LabelProps.default())),
-    )))
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(), ui.grow(ui.label(ui.LabelProps.default())))))
     test.expectEq(fakeGrowCalls() - before, 1)?
     let grown = fakeGrowCalls()
-    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
-        ui.grow(ui.label(ui.LabelProps.default())),
-    )))
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(), ui.grow(ui.label(ui.LabelProps.default())))))
     test.expectEq(fakeGrowCalls(), grown)?
-    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
-        ui.label(ui.LabelProps.default()),
-    )))
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(), ui.label(ui.LabelProps.default()))))
     test.expectEq(fakeGrowCalls() - grown, 1)?
     let shrunk = fakeGrowCalls()
-    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
-        ui.grow(ui.label(ui.LabelProps.default())),
-    )))
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(), ui.grow(ui.label(ui.LabelProps.default())))))
     test.expectEq(fakeGrowCalls() - shrunk, 1)?
 }
 
 fn containerView(title: String, spacing: ui.Space, align: ui.Align, margin: ui.Space, vertical: Bool, listSpacing: ui.Space) -> ui.Element {
-    rootElement(ui.window(ui.WindowProps { title: title },
-        ui.column(ui.BoxProps {
-            spacing: spacing
-            align: align
-            margin: margin
-        },
-            ui.scrolled(ui.ScrolledProps { vertical: vertical }, ui.label(ui.LabelProps.default())),
-            ui.list(ui.ListProps { spacing: listSpacing }, ui.label(ui.LabelProps.default())),
-        ),
-    ))
+    rootElement(ui.window(ui.WindowProps { title: title }, ui.column(ui.BoxProps {
+        spacing: spacing
+        align: align
+        margin: margin
+    }, ui.scrolled(ui.ScrolledProps { vertical: vertical }, ui.label(ui.LabelProps.default())), ui.list(ui.ListProps { spacing: listSpacing }, ui.label(ui.LabelProps.default())))))
 }
 
 test "container props only update when changed" {
@@ -1448,42 +1454,33 @@ fn leafSetterCalls() -> Int {
 }
 
 fn leafView(labelText: String) -> ui.Element {
-    ui.column(ui.BoxProps.default(),
-        ui.label(ui.LabelProps {
-            ..ui.LabelProps.default()
-            text: labelText
-            selectable: true
-        }),
-        ui.button(ui.ButtonProps {
-            ..ui.ButtonProps.default()
-            label: "go"
-            style: ui.ButtonStyle.Suggested
-            enabled: false
-        }),
-        ui.textField(ui.TextFieldProps {
-            ..ui.TextFieldProps.default()
-            placeholder: "hint"
-            enabled: false
-        }),
-        ui.textArea(ui.TextAreaProps {
-            ..ui.TextAreaProps.default()
-            value: "body"
-            editable: false
-            monospace: true
-        }),
-        ui.checkbox(ui.CheckboxProps {
-            ..ui.CheckboxProps.default()
-            label: "check"
-            checked: true
-            enabled: false
-        }),
-        ui.statusPage(ui.StatusPageProps {
-            title: "title"
-            description: "description"
-        }),
-        ui.progress(ui.ProgressProps { fraction: 0.5 }),
-        ui.separator(),
-    )
+    ui.column(ui.BoxProps.default(), ui.label(ui.LabelProps {
+        ..ui.LabelProps.default()
+        text: labelText
+        selectable: true
+    }), ui.button(ui.ButtonProps {
+        ..ui.ButtonProps.default()
+        label: "go"
+        style: ui.ButtonStyle.Suggested
+        enabled: false
+    }), ui.textField(ui.TextFieldProps {
+        ..ui.TextFieldProps.default()
+        placeholder: "hint"
+        enabled: false
+    }), ui.textArea(ui.TextAreaProps {
+        ..ui.TextAreaProps.default()
+        value: "body"
+        editable: false
+        monospace: true
+    }), ui.checkbox(ui.CheckboxProps {
+        ..ui.CheckboxProps.default()
+        label: "check"
+        checked: true
+        enabled: false
+    }), ui.statusPage(ui.StatusPageProps {
+        title: "title"
+        description: "description"
+    }), ui.progress(ui.ProgressProps { fraction: 0.5 }), ui.separator())
 }
 
 test "unchanged leaf props do not call native setters" {
@@ -1497,16 +1494,7 @@ test "unchanged leaf props do not call native setters" {
 }
 
 fn keyedFragmentPair(first: Int, second: Int) -> ui.Element {
-    rootElement(ui.column(ui.BoxProps.default(),
-        ui.keyed(ui.Key.KeyInt(first), ui.fragment(
-            ui.label(ui.LabelProps.default()),
-            ui.separator(),
-        )),
-        ui.keyed(ui.Key.KeyInt(second), ui.fragment(
-            ui.label(ui.LabelProps.default()),
-            ui.separator(),
-        )),
-    ))
+    rootElement(ui.column(ui.BoxProps.default(), ui.keyed(ui.Key.KeyInt(first), ui.fragment(ui.label(ui.LabelProps.default()), ui.separator())), ui.keyed(ui.Key.KeyInt(second), ui.fragment(ui.label(ui.LabelProps.default()), ui.separator()))))
 }
 
 test "keyed fragment children reuse widgets across sibling swaps" {
@@ -1519,18 +1507,9 @@ test "keyed fragment children reuse widgets across sibling swaps" {
 
 test "duplicate keyed fragment children keep first and create later fresh" {
     let mut st = createState()
-    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
-        ui.keyed(ui.Key.KeyInt(1), ui.fragment(
-            ui.keyed(ui.Key.KeyInt(2), ui.label(ui.LabelProps.default())),
-        )),
-    )))
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(), ui.keyed(ui.Key.KeyInt(1), ui.fragment(ui.keyed(ui.Key.KeyInt(2), ui.label(ui.LabelProps.default())))))))
     let made = createdCount()
-    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
-        ui.keyed(ui.Key.KeyInt(1), ui.fragment(
-            ui.keyed(ui.Key.KeyInt(2), ui.label(ui.LabelProps.default())),
-            ui.keyed(ui.Key.KeyInt(2), ui.label(ui.LabelProps.default())),
-        )),
-    )))
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(), ui.keyed(ui.Key.KeyInt(1), ui.fragment(ui.keyed(ui.Key.KeyInt(2), ui.label(ui.LabelProps.default())), ui.keyed(ui.Key.KeyInt(2), ui.label(ui.LabelProps.default())))))))
     test.expectEq(createdCount() - made, 1)?
 }
 
@@ -1569,24 +1548,19 @@ test "dispatch to a removed node is a no-op" {
 }
 
 fn focusView() -> ui.Element {
-    rootElement(ui.column(ui.BoxProps.default(),
-        ui.button(ui.ButtonProps {
-            ..ui.ButtonProps.default()
-            autofocus: true
-        }),
-        ui.textField(ui.TextFieldProps {
-            ..ui.TextFieldProps.default()
-            autofocus: true
-        }),
-        ui.checkbox(ui.CheckboxProps {
-            ..ui.CheckboxProps.default()
-            autofocus: true
-        }),
-        ui.textArea(ui.TextAreaProps {
-            ..ui.TextAreaProps.default()
-            autofocus: true
-        }),
-    ))
+    rootElement(ui.column(ui.BoxProps.default(), ui.button(ui.ButtonProps {
+        ..ui.ButtonProps.default()
+        autofocus: true
+    }), ui.textField(ui.TextFieldProps {
+        ..ui.TextFieldProps.default()
+        autofocus: true
+    }), ui.checkbox(ui.CheckboxProps {
+        ..ui.CheckboxProps.default()
+        autofocus: true
+    }), ui.textArea(ui.TextAreaProps {
+        ..ui.TextAreaProps.default()
+        autofocus: true
+    })))
 }
 
 test "autofocus runs only when a widget is mounted" {
@@ -1833,15 +1807,19 @@ fn randomCase(seed0: Int, universe: Int, rounds: Int) -> Bool {
 test "rev random reorder 1" {
     test.expectEq(randomCase(1, 6, 60), true)?
 }
+
 test "rev random reorder 2" {
     test.expectEq(randomCase(77, 8, 60), true)?
 }
+
 test "rev random reorder 3" {
     test.expectEq(randomCase(12345, 5, 80), true)?
 }
+
 test "rev random reorder 4" {
     test.expectEq(randomCase(99991, 10, 50), true)?
 }
+
 test "rev random reorder 5" {
     test.expectEq(randomCase(424242, 7, 70), true)?
 }

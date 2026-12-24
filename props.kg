@@ -12,7 +12,11 @@ pub type ButtonStyle =
     | Destructive
     | Flat
 
-pub type Align = Start | Center | End | Fill
+pub type Align =
+    | Start
+    | Center
+    | End
+    | Fill
 
 pub fn nop() {}
 

@@ -1,6 +1,6 @@
 import ffi from std/ffi
-import ui from github.com/kigumi-dev/chino
 import {Map} from std/map
+import ui from github.com/kigumi-dev/chino
 
 pub type LiveKind =
     | WindowLive
@@ -60,7 +60,10 @@ pub fn createState() -> State {
         can_close: allowClose
         prev: None
         live: None
-        nodes: NodeTable { next_id: 0, entries: Map.empty[Int, NodeRec]() }
+        nodes: NodeTable {
+            next_id: 0
+            entries: Map.empty[Int, NodeRec]()
+        }
         activated: false
     }
 }
@@ -78,13 +81,7 @@ pub fn allocNode(nodes: &mut NodeTable, native: *mut u8) -> Int {
     id
 }
 
-pub fn setHandlers(
-    nodes: &mut NodeTable,
-    id: Int,
-    click: escaping fn() -> Void,
-    text: escaping fn(String) -> Void,
-    b: escaping fn(Bool) -> Void,
-) {
+pub fn setHandlers(nodes: &mut NodeTable, id: Int, click: escaping fn() -> Void, text: escaping fn(String) -> Void, b: escaping fn(Bool) -> Void) {
     let old_submit = match nodes.entries.with(&id, (rec: &NodeRec) => rec.on_submit) {
         Some(handler) -> handler
         None -> ui.nopText
@@ -182,16 +179,7 @@ fn newLeaf(nodes: &mut NodeTable, native: *mut u8) -> Live {
     leafLive(allocNode(nodes, native), native)
 }
 
-fn mountLive[B: Backend](
-    ud: *mut u8,
-    id: Int,
-    native: *mut u8,
-    container: *mut u8,
-    children: &Array[ui.Element],
-    nodes: &mut NodeTable,
-    kind: LiveKind,
-    focuses: &mut Array[*mut u8],
-) -> Live {
+fn mountLive[B: Backend](ud: *mut u8, id: Int, native: *mut u8, container: *mut u8, children: &Array[ui.Element], nodes: &mut NodeTable, kind: LiveKind, focuses: &mut Array[*mut u8]) -> Live {
     let kids = createChildren[B](ud, children, nodes, focuses)
     Live {
         id: id
@@ -348,8 +336,8 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, f
             let sep = B.separatorNew()
             newLeaf(nodes, sep)
         }
-    };
-    live.grow = el.grow;
+    }
+    live.grow = el.grow
     live
 }
 
@@ -360,15 +348,7 @@ fn childOldIndex(m: &ui.ChildMatch) -> Int? {
     }
 }
 
-fn reconcileChildren[B: Backend](
-    ud: *mut u8,
-    oldChildren: &Array[ui.Element],
-    newChildren: &Array[ui.Element],
-    container: *mut u8,
-    oldKids: Array[Live],
-    nodes: &mut NodeTable,
-    focuses: &mut Array[*mut u8],
-) -> Array[Live] {
+fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], newChildren: &Array[ui.Element], container: *mut u8, oldKids: Array[Live], nodes: &mut NodeTable, focuses: &mut Array[*mut u8]) -> Array[Live] {
     let plan = ui.planChildren(oldChildren, newChildren)
 
     let mut slots = Array.empty[Live?]()
@@ -431,19 +411,12 @@ fn reconcileChildren[B: Backend](
     newKids
 }
 
-fn kindMismatch() -> Void {
+fn kindMismatch() {
     let missing: Bool? = None
     let _ = missing.expect("updateNode: kind mismatch")
 }
 
-fn reconcileInto[B: Backend](
-    ud: *mut u8,
-    oldChildren: &Array[ui.Element],
-    newChildren: &Array[ui.Element],
-    current: Live,
-    nodes: &mut NodeTable,
-    focuses: &mut Array[*mut u8],
-) -> Live {
+fn reconcileInto[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], newChildren: &Array[ui.Element], current: Live, nodes: &mut NodeTable, focuses: &mut Array[*mut u8]) -> Live {
     let mut live = current
     let container = live.container
     let oldKids = move live.kids
@@ -451,14 +424,7 @@ fn reconcileInto[B: Backend](
     live
 }
 
-fn updateNode[B: Backend](
-    ud: *mut u8,
-    oldEl: &ui.Element,
-    newEl: &ui.Element,
-    oldLive: Live,
-    nodes: &mut NodeTable,
-    focuses: &mut Array[*mut u8],
-) -> Live {
+fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, oldLive: Live, nodes: &mut NodeTable, focuses: &mut Array[*mut u8]) -> Live {
     let mut live = oldLive
     match &newEl.node {
         ui.Node.Window(props, newChildren) -> {

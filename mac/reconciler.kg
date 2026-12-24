@@ -11,8 +11,8 @@ fn noMargin(box: *mut u8, margin: i32) {
     let _ = margin
 }
 
-@impl(reconcile.Backend)
 /// macOS backend is unverified because its native shim has never been compiled.
+@impl(reconcile.Backend)
 pub type Mac = {}
 
 pub fn Mac.supports(feature: reconcile.Feature) -> Bool {

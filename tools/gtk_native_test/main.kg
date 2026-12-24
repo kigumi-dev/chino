@@ -19,7 +19,7 @@ fn main() -> Void! {
     let source = args.get(1) || fail error.text("missing native test source path")
     let binary = args.get(2) || fail error.text("missing native test output path")
     match host.env("PKG_CONFIG_PATH_FOR_TARGET") {
-        Some(paths) -> host.setEnv("PKG_CONFIG_PATH", paths)?,
+        Some(paths) -> host.setEnv("PKG_CONFIG_PATH", paths)?
         None -> {}
     }
     let captured = $"pkg-config --cflags --libs gtk4" |> shell.capture(host.shell())?

@@ -66,7 +66,7 @@ test "constructors set nodes and key None" {
     match &splitEl.node {
         Split(p, kids) -> {
             test.expectEq(p.vertical, false)?
-            test.expectEq(p.position, 320)?
+            test.expectEq(p.fraction == 0.35, true)?
             test.expectEq(kids.len(), 2)?
         }
         _ -> {
@@ -184,7 +184,7 @@ test "props defaults" {
     test.expectEq(LabelProps.default().selectable, false)?
     test.expectEq(ScrolledProps.default().vertical, true)?
     test.expectEq(SplitProps.default().vertical, false)?
-    test.expectEq(SplitProps.default().position, 320)?
+    test.expectEq(SplitProps.default().fraction == 0.35, true)?
     test.expectEq(ListProps.default().spacing == Space.Small, true)?
     test.expectEq(LabelProps.default().text.len(), 0)?
     test.expectEq(ButtonProps.default().style == ButtonStyle.Default, true)?
@@ -231,6 +231,16 @@ test "normalizes fragments into parent containers" {
         Window(_, kids) -> test.expectEq(kids.len(), 0)?
         _ -> fail test.failure("expected Window")
     }
+}
+
+test "grow wrapper marks the element and preserves its key" {
+    let el = grow(keyed(Key.KeyInt(3), label(LabelProps.default())))
+    match &el.key {
+        Some(KeyInt(n)) -> test.expectEq(n, 3)?
+        _ -> fail test.failure("expected KeyInt(3)")
+    }
+    test.expectEq(el.grow, true)?
+    test.expectEq(label(LabelProps.default()).grow, false)?
 }
 
 test "keyed sets key and preserves node" {

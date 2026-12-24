@@ -52,7 +52,8 @@ struct Widget
     int spacing;
     int padding;
     int align;
-    int position;
+    float fraction;
+    bool grow;
 
     char* text;
     char* text2;
@@ -397,7 +398,7 @@ static void clipNone(void)
 /* Layout                                                                     */
 /* ------------------------------------------------------------------------- */
 
-static bool grows(Widget* w) { return w->kind == W_SCROLL || w->kind == W_STATUS || w->kind == W_SPLIT; }
+static bool grows(Widget* w) { return w->grow || w->kind == W_SCROLL || w->kind == W_STATUS || w->kind == W_SPLIT; }
 
 static void measure(Widget* w, float availW, float* outW, float* outH);
 
@@ -521,7 +522,7 @@ static void arrangeBox(Widget* w, int screen, float x, float y, float width, flo
         sizeCross[i] = w->vertical ? cw : ch;
         if (isSplit)
         {
-            float firstShare = (w->vertical ? ih : iw) * 0.4f;
+            float firstShare = (w->vertical ? ih : iw) * w->fraction;
             sizeMain[i]      = i == 0 ? firstShare : 0;
             if (i > 0)
                 growers++;
@@ -1293,26 +1294,26 @@ void* kg_tk_scrolled_new(int32_t vertical)
 
 void kg_tk_scrolled_set_child(void* scroll, void* child) { kg_tk_window_set_content(scroll, child); }
 
-void* kg_tk_split_new(int32_t vertical, int32_t position)
+void* kg_tk_split_new(int32_t vertical, double fraction)
 {
     Widget* w = newWidget(W_SPLIT);
     if (w)
     {
         w->vertical = vertical != 0;
-        w->position = position;
+        w->fraction = (float)fraction;
         w->spacing  = 8;
     }
     return w;
 }
 
-void kg_tk_split_set(void* pane, int32_t vertical, int32_t position, int32_t update_position)
+void kg_tk_split_set(void* pane, int32_t vertical, double fraction, int32_t update_position)
 {
     Widget* w = W(pane);
     if (!w)
         return;
     w->vertical = vertical != 0;
     if (update_position)
-        w->position = position;
+        w->fraction = (float)fraction;
     g_layout_dirty = true;
 }
 
@@ -1352,6 +1353,15 @@ void kg_tk_widget_set_enabled(void* w, int32_t enabled)
 {
     if (w)
         W(w)->enabled = enabled != 0;
+}
+
+void kg_tk_widget_set_grow(void* w, int32_t grow)
+{
+    if (w)
+    {
+        W(w)->grow     = grow != 0;
+        g_layout_dirty = true;
+    }
 }
 
 void kg_tk_widget_free(void* w)

@@ -46,7 +46,7 @@ pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
 
         ui.window(ui.WindowProps { title: "chino widgets" }, ui.split(ui.SplitProps {
             ..ui.SplitProps.default()
-            position: 420
+            fraction: 0.4
         }, ui.column(ui.BoxProps {
             ..ui.BoxProps.default()
             spacing: ui.Space.Small

@@ -449,9 +449,26 @@ void kg_gtk_scrolled_set_vertical(void *scroll, int32_t vertical) {
 /* Split                                                                      */
 /* ------------------------------------------------------------------------- */
 
-void *kg_gtk_split_new(int32_t vertical, int32_t position) {
+static void on_split_max_position(GObject *object, GParamSpec *pspec, gpointer user_data) {
+    (void)pspec;
+    (void)user_data;
+    GtkPaned *pane = GTK_PANED(object);
+    double *fraction = g_object_get_data(object, "chino-split-fraction");
+    const int max = gtk_paned_get_max_position(pane);
+    if (fraction && max > 0) {
+        const int position = (int)(*fraction * (double)max);
+        if (gtk_paned_get_position(pane) != position) {
+            gtk_paned_set_position(pane, position);
+        }
+    }
+}
+
+void *kg_gtk_split_new(int32_t vertical, double fraction) {
     GtkWidget *pane = gtk_paned_new(vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL);
-    gtk_paned_set_position(GTK_PANED(pane), position);
+    double *stored = g_new(double, 1);
+    *stored = fraction;
+    g_object_set_data_full(G_OBJECT(pane), "chino-split-fraction", stored, g_free);
+    g_signal_connect(pane, "notify::max-position", G_CALLBACK(on_split_max_position), NULL);
     /* Keep the divider fixed when the split's allocation changes. */
     gtk_paned_set_resize_start_child(GTK_PANED(pane), FALSE);
     gtk_paned_set_resize_end_child(GTK_PANED(pane), TRUE);
@@ -463,13 +480,22 @@ void *kg_gtk_split_new(int32_t vertical, int32_t position) {
     return pane;
 }
 
-void kg_gtk_split_set(void *pane, int32_t vertical, int32_t position, int32_t update_position) {
+void kg_gtk_split_set(void *pane, int32_t vertical, double fraction, int32_t update_position) {
     if (!pane) {
         return;
     }
     gtk_orientable_set_orientation(GTK_ORIENTABLE(pane), vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL);
     if (update_position) {
-        gtk_paned_set_position(GTK_PANED(pane), position);
+        double *stored = g_object_get_data(G_OBJECT(pane), "chino-split-fraction");
+        if (!stored) {
+            stored = g_new(double, 1);
+            g_object_set_data_full(G_OBJECT(pane), "chino-split-fraction", stored, g_free);
+        }
+        *stored = fraction;
+        const int max = gtk_paned_get_max_position(GTK_PANED(pane));
+        if (max > 0) {
+            gtk_paned_set_position(GTK_PANED(pane), (int)(fraction * (double)max));
+        }
     }
 }
 
@@ -564,6 +590,25 @@ void kg_gtk_widget_focus(void *w) {
         return;
     }
     gtk_widget_grab_focus(GTK_WIDGET(w));
+}
+
+void kg_gtk_widget_set_grow(void *w, int32_t grow) {
+    if (!w) {
+        return;
+    }
+    GtkWidget *widget = GTK_WIDGET(w);
+    GtkWidget *parent = gtk_widget_get_parent(widget);
+    const gboolean expand = grow != 0;
+    if (parent && GTK_IS_ORIENTABLE(parent)) {
+        if (gtk_orientable_get_orientation(GTK_ORIENTABLE(parent)) == GTK_ORIENTATION_VERTICAL) {
+            gtk_widget_set_vexpand(widget, expand);
+        } else {
+            gtk_widget_set_hexpand(widget, expand);
+        }
+    } else {
+        gtk_widget_set_hexpand(widget, expand);
+        gtk_widget_set_vexpand(widget, expand);
+    }
 }
 
 void kg_gtk_widget_free(void *w) {

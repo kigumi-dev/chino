@@ -142,18 +142,18 @@ pub fn Fake.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     let _ = vertical
 }
 
-pub fn Fake.splitNew(vertical: Bool, position: Int) -> *mut u8 {
+pub fn Fake.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
     let _ = vertical
-    let _ = position
+    let _ = fraction
     unsafe {
         splitNewCount += 1
     }
     fakeHandle()
 }
-pub fn Fake.splitSet(pane: *mut u8, vertical: Bool, position: Int, updatePosition: Bool) {
+pub fn Fake.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
     let _ = pane
     let _ = vertical
-    let _ = position
+    let _ = fraction
     let _ = updatePosition
     unsafe {
         splitSetCount += 1
@@ -219,6 +219,11 @@ pub fn Fake.widgetFocus(w: *mut u8) {
     unsafe {
         focusCount += 1
     }
+}
+
+pub fn Fake.widgetSetGrow(w: *mut u8, grow: Bool) {
+    let _ = w
+    let _ = grow
 }
 
 pub fn Fake.entryNew() -> *mut u8 {

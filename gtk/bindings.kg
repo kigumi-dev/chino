@@ -36,8 +36,8 @@ extern(C) {
     fn kg_gtk_scrolled_set_child(scroll: *mut u8, child: *mut u8)
     fn kg_gtk_scrolled_set_vertical(scroll: *mut u8, vertical: i32)
 
-    fn kg_gtk_split_new(vertical: i32, position: i32) -> *mut u8
-    fn kg_gtk_split_set(pane: *mut u8, vertical: i32, position: i32, update_position: i32)
+    fn kg_gtk_split_new(vertical: i32, fraction: f64) -> *mut u8
+    fn kg_gtk_split_set(pane: *mut u8, vertical: i32, fraction: f64, update_position: i32)
 
     fn kg_gtk_label_new(utf8: *const u8) -> *mut u8
     fn kg_gtk_label_set_text(label: *mut u8, utf8: *const u8)
@@ -51,6 +51,7 @@ extern(C) {
     fn kg_gtk_widget_set_visible(w: *mut u8, visible: i32)
     fn kg_gtk_widget_set_enabled(w: *mut u8, enabled: i32)
     fn kg_gtk_widget_focus(w: *mut u8)
+    fn kg_gtk_widget_set_grow(w: *mut u8, grow: i32)
     fn kg_gtk_widget_free(w: *mut u8)
 
     fn kg_gtk_entry_new(utf8: *const u8, placeholder: *const u8) -> *mut u8
@@ -284,23 +285,23 @@ fn splitPosition(position: Int) -> i32 {
     }
 }
 
-pub fn Gtk.splitNew(vertical: Bool, position: Int) -> *mut u8 {
+pub fn Gtk.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
     unsafe {
         kg_gtk_split_new(if vertical {
             1
         } else {
             0
-        }, splitPosition(position))
+        }, fraction)
     }
 }
 
-pub fn Gtk.splitSet(pane: *mut u8, vertical: Bool, position: Int, updatePosition: Bool) {
+pub fn Gtk.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
     unsafe {
         kg_gtk_split_set(pane, if vertical {
             1
         } else {
             0
-        }, splitPosition(position), if updatePosition {
+        }, fraction, if updatePosition {
             1
         } else {
             0
@@ -377,6 +378,16 @@ pub fn Gtk.widgetFree(w: *mut u8) {
 pub fn Gtk.widgetFocus(w: *mut u8) {
     unsafe {
         kg_gtk_widget_focus(w)
+    }
+}
+
+pub fn Gtk.widgetSetGrow(w: *mut u8, grow: Bool) {
+    unsafe {
+        kg_gtk_widget_set_grow(w, if grow {
+            1
+        } else {
+            0
+        })
     }
 }
 

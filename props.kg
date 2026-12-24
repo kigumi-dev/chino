@@ -56,13 +56,13 @@ pub fn ScrolledProps.default() -> ScrolledProps {
 
 pub type SplitProps = {
     pub vertical Bool
-    pub position Int
+    pub fraction f64
 }
 
 pub fn SplitProps.default() -> SplitProps {
     SplitProps {
         vertical: false
-        position: 320
+        fraction: 0.35
     }
 }
 

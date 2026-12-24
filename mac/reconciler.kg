@@ -29,13 +29,13 @@ pub fn Mac.boxSetMargin(box: *mut u8, margin: i32) {
     noMargin(box, margin)
 }
 
-pub fn Mac.splitNew(vertical: Bool, position: Int) -> *mut u8 {
-    let _ = position
+pub fn Mac.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
+    let _ = fraction
     Mac.boxNew(vertical, 0)
 }
 
-pub fn Mac.splitSet(pane: *mut u8, vertical: Bool, position: Int, updatePosition: Bool) {
-    let _ = position
+pub fn Mac.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
+    let _ = fraction
     let _ = updatePosition
     Mac.boxSetVertical(pane, vertical)
 }

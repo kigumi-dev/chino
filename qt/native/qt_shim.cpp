@@ -44,7 +44,7 @@ struct QtHandle {
     bool visible = true;
     int32_t buttonStyle = -1;
     int32_t align = 3;
-    int32_t splitPosition = 0;
+    double splitFraction = 0.35;
 };
 
 static QtHandle* H(void* p) {
@@ -562,15 +562,9 @@ static void qt_apply_split_position(QtHandle* h) {
     }
     int total = splitter->orientation() == Qt::Horizontal ? splitter->width() : splitter->height();
     if (total <= 0) {
-        const QList<int> sizes = splitter->sizes();
-        for (int size : sizes) {
-            total += size;
-        }
+        total = 1000;
     }
-    if (total <= 0) {
-        total = h->splitPosition + 100;
-    }
-    int first = h->splitPosition;
+    int first = (int)(h->splitFraction * (double)total);
     if (first < 0) {
         first = 0;
     }
@@ -580,16 +574,16 @@ static void qt_apply_split_position(QtHandle* h) {
     splitter->setSizes(QList<int>{first, total - first});
 }
 
-extern "C" void* kg_qt_split_new(int32_t vertical, int32_t position) {
+extern "C" void* kg_qt_split_new(int32_t vertical, double fraction) {
     auto* h = new QtHandle();
     auto* splitter = new QSplitter(vertical != 0 ? Qt::Vertical : Qt::Horizontal);
     splitter->setChildrenCollapsible(false);
     h->widget = splitter;
-    h->splitPosition = position;
+    h->splitFraction = fraction;
     return h;
 }
 
-extern "C" void kg_qt_split_set(void* pane, int32_t vertical, int32_t position, int32_t update_position) {
+extern "C" void kg_qt_split_set(void* pane, int32_t vertical, double fraction, int32_t update_position) {
     auto* h = H(pane);
     if (!h || !h->widget) {
         return;
@@ -599,7 +593,7 @@ extern "C" void kg_qt_split_set(void* pane, int32_t vertical, int32_t position, 
         return;
     }
     splitter->setOrientation(vertical != 0 ? Qt::Vertical : Qt::Horizontal);
-    h->splitPosition = position;
+    h->splitFraction = fraction;
     if (update_position != 0) {
         qt_apply_split_position(h);
     }
@@ -744,6 +738,21 @@ extern "C" void kg_qt_widget_focus(void* w) {
         return;
     }
     h->widget->setFocus(Qt::OtherFocusReason);
+}
+
+extern "C" void kg_qt_widget_set_grow(void* w, int32_t grow) {
+    auto* h = H(w);
+    if (!h || !h->widget) {
+        return;
+    }
+    QWidget* parent = h->widget->parentWidget();
+    QLayout* layout = parent ? parent->layout() : nullptr;
+    if (auto* box = qobject_cast<QBoxLayout*>(layout)) {
+        const int index = box->indexOf(h->widget);
+        if (index >= 0) {
+            box->setStretch(index, grow != 0 ? 1 : 0);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -17,12 +17,14 @@ pub type Node =
 
 pub type Element = {
     pub key Key?
+    pub grow Bool
     pub node Node
 }
 
 pub fn window(props: WindowProps, children: ...Element) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Window(props, children)
     }
 }
@@ -30,6 +32,7 @@ pub fn window(props: WindowProps, children: ...Element) -> Element {
 pub fn column(props: BoxProps, children: ...Element) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Column(props, children)
     }
 }
@@ -37,6 +40,7 @@ pub fn column(props: BoxProps, children: ...Element) -> Element {
 pub fn row(props: BoxProps, children: ...Element) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Row(props, children)
     }
 }
@@ -44,6 +48,7 @@ pub fn row(props: BoxProps, children: ...Element) -> Element {
 pub fn scrolled(props: ScrolledProps, children: ...Element) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Scrolled(props, children)
     }
 }
@@ -51,6 +56,7 @@ pub fn scrolled(props: ScrolledProps, children: ...Element) -> Element {
 pub fn split(props: SplitProps, first: Element, second: Element) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Split(props, Array.of(first, second))
     }
 }
@@ -58,6 +64,7 @@ pub fn split(props: SplitProps, first: Element, second: Element) -> Element {
 pub fn list(props: ListProps, children: ...Element) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.List(props, children)
     }
 }
@@ -65,6 +72,7 @@ pub fn list(props: ListProps, children: ...Element) -> Element {
 pub fn label(props: LabelProps) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Label(props)
     }
 }
@@ -72,6 +80,7 @@ pub fn label(props: LabelProps) -> Element {
 pub fn button(props: ButtonProps) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Button(props)
     }
 }
@@ -79,6 +88,7 @@ pub fn button(props: ButtonProps) -> Element {
 pub fn textField(props: TextFieldProps) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.TextField(props)
     }
 }
@@ -86,6 +96,7 @@ pub fn textField(props: TextFieldProps) -> Element {
 pub fn textArea(props: TextAreaProps) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.TextArea(props)
     }
 }
@@ -93,6 +104,7 @@ pub fn textArea(props: TextAreaProps) -> Element {
 pub fn checkbox(props: CheckboxProps) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Checkbox(props)
     }
 }
@@ -100,6 +112,7 @@ pub fn checkbox(props: CheckboxProps) -> Element {
 pub fn statusPage(props: StatusPageProps) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.StatusPage(props)
     }
 }
@@ -107,6 +120,7 @@ pub fn statusPage(props: StatusPageProps) -> Element {
 pub fn progress(props: ProgressProps) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Progress(props)
     }
 }
@@ -114,6 +128,7 @@ pub fn progress(props: ProgressProps) -> Element {
 pub fn separator() -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Separator
     }
 }
@@ -121,6 +136,7 @@ pub fn separator() -> Element {
 pub fn fragment(children: ...Element) -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Fragment(children)
     }
 }
@@ -128,13 +144,28 @@ pub fn fragment(children: ...Element) -> Element {
 pub fn keyed(key: Key, el: Element) -> Element {
     Element {
         key: Some(key)
+        grow: el.grow
         node: move el.node
+    }
+}
+
+pub fn grow(el: Element) -> Element {
+    let Element {
+        key: key
+        grow: _
+        node: node
+    } = el
+    Element {
+        key: key
+        grow: true
+        node: node
     }
 }
 
 pub fn empty() -> Element {
     Element {
         key: None
+        grow: false
         node: Node.Fragment(Array.empty[Element]())
     }
 }
@@ -173,6 +204,7 @@ fn normalizeChildren(children: Array[Element], path: &Array[Key], out: &mut Arra
     for child in children {
         let Element {
             key: childKey
+            grow: childGrow
             node: childNode
         } = child
         match childNode {
@@ -199,6 +231,7 @@ fn normalizeChildren(children: Array[Element], path: &Array[Key], out: &mut Arra
                 }
                 out.push(Element {
                     key: effectiveKey
+                    grow: childGrow
                     node: normalizeNode(node)
                 })
             }
@@ -245,10 +278,12 @@ fn normalizedChildren(children: Array[Element]) -> Array[Element] {
 pub fn normalizeElement(el: Element) -> Element {
     let Element {
         key: key
+        grow: grow
         node: node
     } = el
     Element {
         key: key
+        grow: grow
         node: normalizeNode(node)
     }
 }

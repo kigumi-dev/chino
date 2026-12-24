@@ -398,13 +398,13 @@ pub fn Win.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     noScrolledVertical(scroll, vertical)
 }
 
-pub fn Win.splitNew(vertical: Bool, position: Int) -> *mut u8 {
-    let _ = position
+pub fn Win.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
+    let _ = fraction
     boxNew(vertical, 0)
 }
 
-pub fn Win.splitSet(pane: *mut u8, vertical: Bool, position: Int, updatePosition: Bool) {
-    let _ = position
+pub fn Win.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
+    let _ = fraction
     let _ = updatePosition
     boxSetVertical(pane, vertical)
 }
@@ -449,6 +449,12 @@ pub fn Win.widgetFocus(w: *mut u8) {
     unsafe {
         kg_win_widget_focus(w)
     }
+}
+
+/// Ignored by this backend.
+pub fn Win.widgetSetGrow(w: *mut u8, grow: Bool) {
+    let _ = w
+    let _ = grow
 }
 
 pub fn Win.entryNew() -> *mut u8 {

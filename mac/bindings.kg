@@ -300,6 +300,12 @@ pub fn Mac.widgetFocus(w: *mut u8) {
     }
 }
 
+/// Ignored by this backend.
+pub fn Mac.widgetSetGrow(w: *mut u8, grow: Bool) {
+    let _ = w
+    let _ = grow
+}
+
 pub fn Mac.entryNew() -> *mut u8 {
     unsafe {
         kg_mac_entry_new(ffi.null[u8](), ffi.null[u8]())

@@ -15,6 +15,7 @@ pub type Live = {
     pub mut container *mut u8
     pub mut kids Array[Live]
     pub mut kind LiveKind
+    pub mut grow Bool
 }
 
 pub type NodeRec = {
@@ -149,6 +150,7 @@ fn mountAll[B: Backend](container: *mut u8, kids: Array[Live]) -> Array[Live] {
         let pos = i.toI32().expect("native child index")
         let _ = kids.with(i, (kid: &Live) => {
             B.boxInsert(container, kid.native, pos)
+            B.widgetSetGrow(kid.native, kid.grow)
         })
     }
     kids
@@ -170,6 +172,7 @@ fn leafLive(id: Int, native: *mut u8) -> Live {
         container: nullMut()
         kids: Array.empty[Live]()
         kind: LeafLive
+        grow: false
     }
 }
 
@@ -193,6 +196,7 @@ fn mountLive[B: Backend](
         container: container
         kids: mountAll[B](container, kids)
         kind: kind
+        grow: false
     }
 }
 
@@ -200,8 +204,18 @@ fn boxLive[B: Backend](ud: *mut u8, box: *mut u8, children: &Array[ui.Element], 
     mountLive[B](ud, allocNode(nodes, box), box, box, children, nodes, BoxLive)
 }
 
+fn splitFraction(fraction: f64) -> f64 {
+    if fraction < 0.05 {
+        0.05
+    } else if fraction > 0.95 {
+        0.95
+    } else {
+        fraction
+    }
+}
+
 fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -> Live {
-    match &el.node {
+    let mut live = match &el.node {
         ui.Node.Window(props, children) -> {
             let win = B.windowNew()
             let root = B.boxNew(true, 0)
@@ -230,7 +244,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
         }
         ui.Node.Split(props, children) -> {
             if B.supports(Feature.SplitPane) {
-                let pane = B.splitNew(props.vertical, props.position)
+                let pane = B.splitNew(props.vertical, splitFraction(props.fraction))
                 mountLive[B](ud, allocNode(nodes, pane), pane, pane, children, nodes, SplitLive)
             } else {
                 let box = B.boxNew(props.vertical, B.spacePx(ui.Space.Small))
@@ -331,7 +345,9 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
             let sep = B.separatorNew()
             newLeaf(nodes, sep)
         }
-    }
+    };
+    live.grow = el.grow;
+    live
 }
 
 fn childOldIndex(m: &ui.ChildMatch) -> Int? {
@@ -393,6 +409,7 @@ fn reconcileChildren[B: Backend](
                     _ -> {
                         let kid = createNode[B](ud, childEl, nodes)
                         B.boxInsert(container, kid.native, pos)
+                        B.widgetSetGrow(kid.native, kid.grow)
                         newKids.push(kid)
                     }
                 }
@@ -400,6 +417,7 @@ fn reconcileChildren[B: Backend](
             None -> {
                 let kid = createNode[B](ud, childEl, nodes)
                 B.boxInsert(container, kid.native, pos)
+                B.widgetSetGrow(kid.native, kid.grow)
                 newKids.push(kid)
             }
         }
@@ -480,7 +498,7 @@ fn updateNode[B: Backend](
             match &oldEl.node {
                 ui.Node.Split(oldProps, oldChildren) -> {
                     if B.supports(Feature.SplitPane) {
-                        B.splitSet(live.native, props.vertical, props.position, oldProps.position != props.position)
+                        B.splitSet(live.native, props.vertical, splitFraction(props.fraction), oldProps.fraction != props.fraction)
                     } else {
                         B.boxSetVertical(live.native, props.vertical)
                     }
@@ -628,6 +646,10 @@ fn updateNode[B: Backend](
         }
         ui.Node.Separator -> {}
     }
+    if oldEl.grow != newEl.grow {
+        B.widgetSetGrow(live.native, newEl.grow)
+    }
+    live.grow = newEl.grow
     live
 }
 

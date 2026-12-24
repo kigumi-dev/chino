@@ -50,9 +50,9 @@ NVGcolor themeColor(const char* name) { return brls::Application::getTheme()[nam
 class ChinoSplit : public brls::Box
 {
   public:
-    ChinoSplit(bool vertical, int32_t position)
+    ChinoSplit(bool vertical, double fraction)
         : brls::Box(vertical ? brls::Axis::COLUMN : brls::Axis::ROW)
-        , position(position)
+        , fraction(fraction)
     {
         this->setGrow(1.0f);
         this->setAlignItems(brls::AlignItems::STRETCH);
@@ -70,9 +70,9 @@ class ChinoSplit : public brls::Box
                 kid->setGrow(0.0f);
                 kid->setShrink(0.0f);
                 if (vertical)
-                    kid->setHeight((float)position);
+                    kid->setHeightPercentage((float)(fraction * 100.0));
                 else
-                    kid->setWidth((float)position);
+                    kid->setWidthPercentage((float)(fraction * 100.0));
             }
             else
             {
@@ -81,7 +81,7 @@ class ChinoSplit : public brls::Box
         }
     }
 
-    int32_t position;
+    double fraction;
 };
 
 class ChinoStatus : public brls::Box
@@ -468,16 +468,16 @@ void kg_tk_scrolled_set_child(void* scroll, void* child)
     frame->setContentView(V(child));
 }
 
-void* kg_tk_split_new(int32_t vertical, int32_t position) { return new ChinoSplit(vertical != 0, position); }
+void* kg_tk_split_new(int32_t vertical, double fraction) { return new ChinoSplit(vertical != 0, fraction); }
 
-void kg_tk_split_set(void* pane, int32_t vertical, int32_t position, int32_t update_position)
+void kg_tk_split_set(void* pane, int32_t vertical, double fraction, int32_t update_position)
 {
     auto* split = dynamic_cast<ChinoSplit*>(V(pane));
     if (!split)
         return;
     split->setAxis(vertical ? brls::Axis::COLUMN : brls::Axis::ROW);
     if (update_position)
-        split->position = position;
+        split->fraction = fraction;
     split->relayout();
 }
 
@@ -550,6 +550,14 @@ void kg_tk_widget_set_enabled(void* w, int32_t enabled)
     }
     view->setFocusable(enabled != 0);
     view->setAlpha(enabled ? 1.0f : 0.5f);
+}
+
+void kg_tk_widget_set_grow(void* w, int32_t grow)
+{
+    brls::View* view = V(w);
+    if (!view)
+        return;
+    view->setGrow(grow ? 1.0f : 0.0f);
 }
 
 void kg_tk_widget_free(void* w)

@@ -154,7 +154,13 @@ static gboolean finish_case(gpointer ud) {
     first = gtk_widget_get_next_sibling(first);
     g_assert_true(first == GTK_WIDGET(b));
     g_assert_null(gtk_widget_get_next_sibling(first));
+    kg_gtk_box_remove(order_box, c);
+    kg_gtk_box_remove(order_box, a);
+    kg_gtk_box_remove(order_box, b);
     kg_gtk_widget_free(order_box);
+    kg_gtk_widget_free(a);
+    kg_gtk_widget_free(b);
+    kg_gtk_widget_free(c);
 
     kg_gtk_box_reorder(test_pane, test_area, 0);
     g_assert_true(gtk_paned_get_start_child(GTK_PANED(test_pane)) == GTK_WIDGET(test_area));
@@ -164,6 +170,22 @@ static gboolean finish_case(gpointer ud) {
     g_assert_null(gtk_window_get_focus(GTK_WINDOW(test_window)));
     kg_gtk_box_insert(test_box, test_entry, 0);
     gtk_widget_grab_focus(GTK_WIDGET(test_entry));
+
+    void *batch[100];
+    for (int i = 0; i < 100; i++) {
+        batch[i] = kg_gtk_label_new("mounted leak batch");
+        kg_gtk_box_insert(test_box, batch[i], 10000);
+    }
+    pump_events();
+    g_assert_cmpint(box_child_count(GTK_WIDGET(test_box)), ==, 102);
+    for (int i = 0; i < 100; i++) {
+        kg_gtk_box_remove(test_box, batch[i]);
+    }
+    for (int i = 0; i < 100; i++) {
+        kg_gtk_widget_free(batch[i]);
+    }
+    pump_events();
+    g_assert_cmpint(box_child_count(GTK_WIDGET(test_box)), ==, 2);
 
     g_assert_cmpint(kg_gtk_run(&renders, "dev.kigumi.ChinoTest", 960, 640), ==, -1);
 

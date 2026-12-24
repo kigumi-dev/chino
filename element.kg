@@ -156,26 +156,54 @@ fn cloneKey(key: &Key) -> Key {
     }
 }
 
-fn normalizeChildren(children: Array[Element], inherited: Key?, out: &mut Array[Element]) {
+fn appendKeyPath(path: &Array[Key], segment: Key) -> Array[Key] {
+    let mut out = Array.empty[Key]()
+    let mut i: usize = 0
+    for i < path.len() {
+        let cloned = path.with(i, (k: &Key) => cloneKey(k)).unwrapOr(KeyInt(0))
+        out.push(cloned)
+        i = i + 1
+    }
+    out.push(segment)
+    out
+}
+
+fn normalizeChildren(children: Array[Element], path: &Array[Key], out: &mut Array[Element]) {
+    let mut pos: Int = 0
     for child in children {
         let Element {
             key: childKey
             node: childNode
         } = child
-        let effectiveKey = match childKey {
-            Some(k) -> Some(k)
-            None -> match &inherited {
-                Some(k) -> Some(cloneKey(k))
-                None -> None
+        match childNode {
+            Node.Fragment(grandchildren) -> {
+                let nextPath = match childKey {
+                    Some(k) -> appendKeyPath(path, k)
+                    None -> if path.len() == 0 {
+                        Array.empty[Key]()
+                    } else {
+                        appendKeyPath(path, KeyInt(pos))
+                    }
+                }
+                normalizeChildren(grandchildren, &nextPath, out)
+            }
+            node -> {
+                let effectiveKey = if path.len() == 0 {
+                    childKey
+                } else {
+                    let segment = match childKey {
+                        Some(k) -> k
+                        None -> KeyInt(pos)
+                    }
+                    Some(KeyPath(appendKeyPath(path, segment)))
+                }
+                out.push(Element {
+                    key: effectiveKey
+                    node: normalizeNode(node)
+                })
             }
         }
-        match childNode {
-            Node.Fragment(grandchildren) -> normalizeChildren(grandchildren, effectiveKey, out)
-            node -> out.push(Element {
-                key: effectiveKey
-                node: normalizeNode(node)
-            })
-        }
+        pos = pos + 1
     }
 }
 
@@ -208,7 +236,8 @@ fn normalizeNode(node: Node) -> Node {
 
 fn normalizedChildren(children: Array[Element]) -> Array[Element] {
     let mut out = Array.empty[Element]()
-    normalizeChildren(children, None, &mut out)
+    let path: Array[Key] = Array.empty[Key]()
+    normalizeChildren(children, &path, &mut out)
     out
 }
 

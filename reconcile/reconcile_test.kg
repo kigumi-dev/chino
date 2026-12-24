@@ -671,3 +671,41 @@ test "unchanged leaf props do not call native setters" {
     commitRender[Fake](&mut st, nullMut(), rootElement(leafView("changed")))
     test.expectEq(leafSetterCalls() - before, 1)?
 }
+
+fn keyedFragmentPair(first: Int, second: Int) -> ui.Element {
+    rootElement(ui.column(ui.BoxProps.default(),
+        ui.keyed(ui.Key.KeyInt(first), ui.fragment(
+            ui.label(ui.LabelProps.default()),
+            ui.separator(),
+        )),
+        ui.keyed(ui.Key.KeyInt(second), ui.fragment(
+            ui.label(ui.LabelProps.default()),
+            ui.separator(),
+        )),
+    ))
+}
+
+test "keyed fragment children reuse widgets across sibling swaps" {
+    let mut st = createState()
+    commitRender[Fake](&mut st, nullMut(), keyedFragmentPair(1, 2))
+    let made = createdCount()
+    commitRender[Fake](&mut st, nullMut(), keyedFragmentPair(2, 1))
+    test.expectEq(createdCount(), made)?
+}
+
+test "duplicate keyed fragment children keep first and create later fresh" {
+    let mut st = createState()
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
+        ui.keyed(ui.Key.KeyInt(1), ui.fragment(
+            ui.keyed(ui.Key.KeyInt(2), ui.label(ui.LabelProps.default())),
+        )),
+    )))
+    let made = createdCount()
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
+        ui.keyed(ui.Key.KeyInt(1), ui.fragment(
+            ui.keyed(ui.Key.KeyInt(2), ui.label(ui.LabelProps.default())),
+            ui.keyed(ui.Key.KeyInt(2), ui.label(ui.LabelProps.default())),
+        )),
+    )))
+    test.expectEq(createdCount() - made, 1)?
+}

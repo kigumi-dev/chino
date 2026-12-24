@@ -320,6 +320,41 @@ test "split with empty child keeps two children" {
     }
 }
 
+fn expectKeyPathInt(key: &Key?, first: Int, second: Int) -> Void! {
+    match key {
+        Some(KeyPath(parts)) -> {
+            test.expectEq(parts.len(), 2)?
+            match &parts[0] {
+                KeyInt(n) -> test.expectEq(n, first)?
+                _ -> fail test.failure("expected KeyInt")
+            }
+            match &parts[1] {
+                KeyInt(n) -> test.expectEq(n, second)?
+                _ -> fail test.failure("expected KeyInt")
+            }
+        }
+        _ -> fail test.failure("expected KeyPath")
+    }
+}
+
+test "keyed fragment with two children gets composite keys" {
+    let tree = normalizeRoot(column(BoxProps.default(), keyed(Key.KeyInt(7), fragment(label(LabelProps.default()), separator()))))
+    match &tree.node {
+        Window(_, windows) -> {
+            test.expectEq(windows.len(), 1)?
+            match &windows[0].node {
+                Column(_, kids) -> {
+                    test.expectEq(kids.len(), 2)?
+                    expectKeyPathInt(&kids[0].key, 7, 0)?
+                    expectKeyPathInt(&kids[1].key, 7, 1)?
+                }
+                _ -> fail test.failure("expected Column")
+            }
+        }
+        _ -> fail test.failure("expected Window")
+    }
+}
+
 test "fragment and empty" {
     let f = fragment(label(LabelProps.default()), separator())
     match &f.node {

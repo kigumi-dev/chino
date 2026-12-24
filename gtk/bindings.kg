@@ -267,18 +267,6 @@ pub fn Gtk.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     }
 }
 
-fn splitPosition(position: Int) -> i32 {
-    let min: i32 = -2147483648
-    let max: i32 = 2147483647
-    if position < min.toInt() {
-        min
-    } else if position > max.toInt() {
-        max
-    } else {
-        position.toI32() || min
-    }
-}
-
 pub fn Gtk.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
     unsafe {
         kg_gtk_split_new(if vertical {

@@ -7,29 +7,3 @@ pub fn Gtk.supports(feature: reconcile.Feature) -> Bool {
     let _ = feature
     true
 }
-
-pub fn createState() -> reconcile.State {
-    reconcile.createState()
-}
-
-pub fn allocNode(nodes: &mut reconcile.NodeTable, native: *mut u8) -> Int {
-    reconcile.allocNode(nodes, native)
-}
-
-pub fn setHandlers(
-    nodes: &mut reconcile.NodeTable,
-    id: Int,
-    click: escaping fn() -> Void,
-    text: escaping fn(String) -> Void,
-    b: escaping fn(Bool) -> Void,
-) {
-    reconcile.setHandlers(nodes, id, click, text, b)
-}
-
-pub fn removeNode(nodes: &mut reconcile.NodeTable, id: Int) {
-    reconcile.removeNode(nodes, id)
-}
-
-pub fn getNodeRec(st: &reconcile.State, node: Int) -> reconcile.NodeRec {
-    reconcile.getNodeRec(st, node)
-}

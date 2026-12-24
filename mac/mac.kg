@@ -44,6 +44,7 @@ pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     Ok(())
 }
 
+/// macOS backend is unverified: its shim has never been compiled or run in this environment.
 pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     runApp(setup)
 }

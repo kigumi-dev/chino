@@ -306,6 +306,7 @@ fn separatorNew() -> *mut u8 {
 }
 
 @impl(reconcile.Backend)
+/// Windows backend is unsupported and check-only because its native Source cannot be linked.
 pub type Win = {}
 
 pub fn Win.supports(feature: reconcile.Feature) -> Bool {

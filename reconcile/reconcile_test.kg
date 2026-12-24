@@ -16,6 +16,7 @@ static mut multilineSupported: Bool = true
 static mut boxNewCount: Int = 0
 static mut splitNewCount: Int = 0
 static mut splitSetCount: Int = 0
+static mut splitSetUpdateCount: Int = 0
 static mut boxSetVerticalCount: Int = 0
 static mut entryNewCount: Int = 0
 static mut textAreaNewCount: Int = 0
@@ -610,9 +611,11 @@ pub fn Fake.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePositio
     let _ = pane
     let _ = vertical
     let _ = fraction
-    let _ = updatePosition
     unsafe {
         splitSetCount += 1
+        if updatePosition {
+            splitSetUpdateCount += 1
+        }
     }
 }
 
@@ -1773,6 +1776,98 @@ test "flooding inbox drains at capacity and keeps rendering" {
         dirtyCount
     }, 2)?
     destroyState[Fake](&mut state)
+}
+
+test "render returns false before activation and true after" {
+    let pin = pinState()
+    let ud = pin.ptr()
+    setView(ud, () => ui.label(ui.LabelProps.default()))
+    test.expectEq(render[Fake](ud), false)?
+    test.expectEq(activate[Fake](ud), true)?
+    test.expectEq(render[Fake](ud), true)?
+    teardown[Fake](ud)
+    let _ = &pin
+}
+
+test "dispatch text, submit and toggle reach the newest handlers" {
+    let text_seen = Mutex.new("".clone())
+    let submit_seen = Mutex.new("".clone())
+    let toggle_seen = Mutex.new(0)
+    let pin = pinState()
+    let ud = pin.ptr()
+    setView(ud, () => ui.column(ui.BoxProps.default(),
+        ui.textField(ui.TextFieldProps {
+            ..ui.TextFieldProps.default()
+            on_change: (text: String) => {
+                text_seen.withLock((seen: &mut String) => {
+                    *seen = text
+                })
+            }
+            on_submit: (text: String) => {
+                submit_seen.withLock((seen: &mut String) => {
+                    *seen = text
+                })
+            }
+        }),
+        ui.checkbox(ui.CheckboxProps {
+            ..ui.CheckboxProps.default()
+            on_change: (checked: Bool) => {
+                toggle_seen.withLock((seen: &mut Int) => {
+                    *seen = if checked {
+                        1
+                    } else {
+                        0
+                    }
+                })
+            }
+        }),
+    ))
+    test.expectEq(activate[Fake](ud), true)?
+    let checkbox_node = nextNodeId(ud) - 1
+    let field_node = nextNodeId(ud) - 2
+    dispatchText(ud, field_node, ffi.null[u8]())
+    dispatchSubmit(ud, field_node, ffi.null[u8]())
+    test.expectEq(text_seen.withLock((seen: &mut String) => seen.clone()), "")?
+    test.expectEq(submit_seen.withLock((seen: &mut String) => seen.clone()), "")?
+    dispatch(ud, checkbox_node, 2, 1)
+    test.expectEq(toggle_seen.withLock((seen: &mut Int) => *seen), 1)?
+    dispatch(ud, checkbox_node, 2, 0)
+    test.expectEq(toggle_seen.withLock((seen: &mut Int) => *seen), 0)?
+    teardown[Fake](ud)
+    let _ = &pin
+}
+
+test "split fraction changes update the pane position" {
+    let mut st = createState()
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.split(ui.SplitProps {
+        ..ui.SplitProps.default()
+        fraction: 0.4
+    }, ui.label(ui.LabelProps.default()), ui.label(ui.LabelProps.default()))))
+    let before_calls = splitSetCalls()
+    let before_updates = unsafe {
+        splitSetUpdateCount
+    }
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.split(ui.SplitProps {
+        ..ui.SplitProps.default()
+        fraction: 0.4
+    }, ui.label(ui.LabelProps.default()), ui.label(ui.LabelProps.default()))))
+    test.expectEq(splitSetCalls() - before_calls, 0)?
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.split(ui.SplitProps {
+        ..ui.SplitProps.default()
+        fraction: 0.6
+    }, ui.label(ui.LabelProps.default()), ui.label(ui.LabelProps.default()))))
+    test.expectEq(splitSetCalls() - before_calls, 1)?
+    test.expectEq(unsafe {
+        splitSetUpdateCount
+    } - before_updates, 1)?
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.split(ui.SplitProps {
+        vertical: true
+        fraction: 0.6
+    }, ui.label(ui.LabelProps.default()), ui.label(ui.LabelProps.default()))))
+    test.expectEq(splitSetCalls() - before_calls, 2)?
+    test.expectEq(unsafe {
+        splitSetUpdateCount
+    } - before_updates, 1)?
 }
 
 fn lcgNext(s: Int) -> Int {

@@ -1,7 +1,7 @@
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
-@impl(reconcile.Backend)
 /// GTK4 backend implementation.
+@impl(reconcile.Backend)
 pub type Gtk = {}
 
 /// Reports that this backend supports split panes and multiline text.

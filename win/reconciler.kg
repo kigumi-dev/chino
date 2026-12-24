@@ -299,8 +299,8 @@ fn separatorNew() -> *mut u8 {
 }
 
 /// Windows backend is unsupported and check-only because its native Source cannot be linked.
-@impl(reconcile.Backend)
 /// Check-only Windows backend implementation.
+@impl(reconcile.Backend)
 pub type Win = {}
 
 /// Reports that this check-only backend supports no optional widget features.

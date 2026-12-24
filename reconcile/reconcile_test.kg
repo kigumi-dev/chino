@@ -2030,7 +2030,7 @@ test "stress keeps 1000 keyed children ordered without leaking handles" {
     test.expectEq(createdCount() - madeBefore, freedCount() - freedBefore)?
 }
 
-async fn stressProducer(ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[Int], outstanding: Mutex[Int], peak: Mutex[Int], closed: Mutex[Bool]) -> Void {
+async fn stressProducer(ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[Int], outstanding: Mutex[Int], peak: Mutex[Int], closed: Mutex[Bool]) {
     for v in 1..=10000 {
         let mut posted = false
         for !posted {
@@ -2067,7 +2067,7 @@ async fn stressProducer(ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[In
     }
 }
 
-async fn stressJob(pool: task.Executor, ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[Int], outstanding: Mutex[Int], peak: Mutex[Int], closed: Mutex[Bool], finished: Mutex[Bool]) -> Void {
+async fn stressJob(pool: task.Executor, ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[Int], outstanding: Mutex[Int], peak: Mutex[Int], closed: Mutex[Bool], finished: Mutex[Bool]) {
     let t = pool.handoff(stressProducer(ib, fulls, accepted, outstanding, peak, closed))
     await t
     finished.withLock((w: &mut Bool) => {

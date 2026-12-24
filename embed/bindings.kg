@@ -91,8 +91,8 @@ fn clampI32(v: Int) -> i32 {
 
 /// The toolkit the embedder links in through the kg_tk_* C ABI: embed/borealis for Switch,
 /// PS Vita and desktop, embed/citro2d for 3DS.
-@impl(reconcile.Backend)
 /// Embedded toolkit backend implementation.
+@impl(reconcile.Backend)
 pub type Embedded = {}
 
 /// Reports that this backend supports split panes and multiline text.

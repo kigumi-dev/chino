@@ -51,8 +51,7 @@ pub fn Runtime.invalidate(self) {
 }
 
 /// Why an inbox could not be created.
-pub type InboxError =
-    | InvalidCapacity
+pub type InboxError = | InvalidCapacity
 
 /// The sending side of a bounded queue that any thread may post to; the UI thread hands each value to the handler before the next render.
 pub type Inbox[T] = {

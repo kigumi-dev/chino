@@ -1,5 +1,5 @@
-import embed from github.com/kigumi-dev/chino/embed
 import ui from github.com/kigumi-dev/chino
+import embed from github.com/kigumi-dev/chino/embed
 
 /// Backend selected by the app launcher.
 pub type Backend =

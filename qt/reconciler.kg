@@ -1,7 +1,7 @@
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
-@impl(reconcile.Backend)
 /// Qt backend implementation.
+@impl(reconcile.Backend)
 pub type Qt = {}
 
 /// Reports that this backend supports split panes and multiline text.

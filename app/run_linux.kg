@@ -1,7 +1,7 @@
+import ui from github.com/kigumi-dev/chino
 import adw from github.com/kigumi-dev/chino/adw
 import gtk from github.com/kigumi-dev/chino/gtk
 import qt from github.com/kigumi-dev/chino/qt
-import ui from github.com/kigumi-dev/chino
 
 /// Backend selected by the app launcher.
 pub type Backend =

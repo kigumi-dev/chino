@@ -12,8 +12,8 @@ fn noMargin(box: *mut u8, margin: i32) {
 }
 
 /// macOS backend is unverified because its native shim has never been compiled.
-@impl(reconcile.Backend)
 /// Unverified macOS backend implementation.
+@impl(reconcile.Backend)
 pub type Mac = {}
 
 /// Reports that this unverified backend supports no optional widget features.

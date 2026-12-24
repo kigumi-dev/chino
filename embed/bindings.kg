@@ -92,13 +92,16 @@ fn clampI32(v: Int) -> i32 {
 /// The toolkit the embedder links in through the kg_tk_* C ABI: embed/borealis for Switch,
 /// PS Vita and desktop, embed/citro2d for 3DS.
 @impl(reconcile.Backend)
+/// Embedded toolkit backend implementation.
 pub type Embedded = {}
 
+/// Reports that this backend supports split panes and multiline text.
 pub fn Embedded.supports(feature: reconcile.Feature) -> Bool {
     let _ = feature
     true
 }
 
+/// Converts a layout spacing to native pixels without touching native state.
 pub fn Embedded.spacePx(space: ui.Space) -> i32 {
     let level: i32 = match space {
         ui.Space.NoSpace -> 0
@@ -111,24 +114,28 @@ pub fn Embedded.spacePx(space: ui.Space) -> i32 {
     }
 }
 
+/// Begins a UI-thread batch of native mutations.
 pub fn Embedded.syncBegin() {
     unsafe {
         kg_tk_sync_begin()
     }
 }
 
+/// Ends a UI-thread batch of native mutations.
 pub fn Embedded.syncEnd() {
     unsafe {
         kg_tk_sync_end()
     }
 }
 
+/// Creates a new native window handle owned by the caller.
 pub fn Embedded.windowNew() -> *mut u8 {
     unsafe {
         kg_tk_window_new()
     }
 }
 
+/// Sets the window title while the handle is alive.
 pub fn Embedded.windowSetTitle(win: *mut u8, title: &String) {
     reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
@@ -137,60 +144,70 @@ pub fn Embedded.windowSetTitle(win: *mut u8, title: &String) {
     })
 }
 
+/// Attaches child as the window content without taking ownership; null detaches it.
 pub fn Embedded.windowSetContent(win: *mut u8, child: *mut u8) {
     unsafe {
         kg_tk_window_set_content(win, child)
     }
 }
 
+/// Presents the window on the UI thread.
 pub fn Embedded.windowPresent(win: *mut u8) {
     unsafe {
         kg_tk_window_present(win)
     }
 }
 
+/// Releases a detached window handle without freeing its content widget.
 pub fn Embedded.windowFree(win: *mut u8) {
     unsafe {
         kg_tk_window_free(win)
     }
 }
 
+/// Creates a new owned box container handle.
 pub fn Embedded.boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
     unsafe {
         kg_tk_box_new(flag(vertical), spacing)
     }
 }
 
+/// Inserts child into box at pos without taking ownership.
 pub fn Embedded.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
     unsafe {
         kg_tk_box_insert(box, child, pos)
     }
 }
 
+/// Detaches child from box without freeing it.
 pub fn Embedded.boxRemove(box: *mut u8, child: *mut u8) {
     unsafe {
         kg_tk_box_remove(box, child)
     }
 }
 
+/// Moves child to pos inside box without changing ownership.
 pub fn Embedded.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
     unsafe {
         kg_tk_box_reorder(box, child, pos)
     }
 }
 
+/// Sets the box child spacing in pixels.
 pub fn Embedded.boxSetSpacing(box: *mut u8, spacing: i32) {
     unsafe {
         kg_tk_box_set_spacing(box, spacing)
     }
 }
 
+/// Sets the box layout direction.
 pub fn Embedded.boxSetVertical(box: *mut u8, vertical: Bool) {
     unsafe {
         kg_tk_box_set_vertical(box, flag(vertical))
     }
 }
 
+/// Hint; backends may ignore this property.
 pub fn Embedded.boxSetAlign(box: *mut u8, align: ui.Align) {
     let code: i32 = match align {
         ui.Align.Start -> 0
@@ -203,18 +220,21 @@ pub fn Embedded.boxSetAlign(box: *mut u8, align: ui.Align) {
     }
 }
 
+/// Hint; backends may ignore this property.
 pub fn Embedded.boxSetMargin(box: *mut u8, margin: i32) {
     unsafe {
         kg_tk_box_set_margin(box, margin)
     }
 }
 
+/// Creates a new owned scroll container handle.
 pub fn Embedded.scrolledNew(vertical: Bool) -> *mut u8 {
     unsafe {
         kg_tk_scrolled_new(flag(vertical))
     }
 }
 
+/// Attaches child as scroll content without taking ownership; null detaches it.
 pub fn Embedded.scrolledSetChild(scroll: *mut u8, child: *mut u8) {
     unsafe {
         kg_tk_scrolled_set_child(scroll, child)
@@ -227,24 +247,28 @@ pub fn Embedded.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     let _ = vertical
 }
 
+/// Creates a new owned split-pane handle with the first pane fraction.
 pub fn Embedded.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
     unsafe {
         kg_tk_split_new(flag(vertical), fraction)
     }
 }
 
+/// Updates pane orientation and first-pane fraction; updatePosition controls whether fraction is written.
 pub fn Embedded.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
     unsafe {
         kg_tk_split_set(pane, flag(vertical), fraction, flag(updatePosition))
     }
 }
 
+/// Creates a new owned label handle.
 pub fn Embedded.labelNew() -> *mut u8 {
     unsafe {
         kg_tk_label_new()
     }
 }
 
+/// Sets the label text while the handle is alive.
 pub fn Embedded.labelSetText(label: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -259,12 +283,14 @@ pub fn Embedded.labelSetSelectable(label: *mut u8, selectable: Bool) {
     let _ = selectable
 }
 
+/// Creates a new owned button handle.
 pub fn Embedded.buttonNew() -> *mut u8 {
     unsafe {
         kg_tk_button_new()
     }
 }
 
+/// Sets the button label while the handle is alive.
 pub fn Embedded.buttonSetLabel(btn: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -273,6 +299,7 @@ pub fn Embedded.buttonSetLabel(btn: *mut u8, text: &String) {
     })
 }
 
+/// Sets the button style.
 pub fn Embedded.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
     let code: i32 = match style {
         ui.ButtonStyle.Default -> 0
@@ -285,18 +312,21 @@ pub fn Embedded.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
     }
 }
 
+/// Registers the UI-thread click callback for node; the handle stays owned by the caller.
 pub fn Embedded.buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_tk_button_on_click(btn, ud, node)
     }
 }
 
+/// Enables or disables a widget owned by the caller.
 pub fn Embedded.widgetSetEnabled(w: *mut u8, enabled: Bool) {
     unsafe {
         kg_tk_widget_set_enabled(w, flag(enabled))
     }
 }
 
+/// Frees a detached widget and any children it still owns.
 pub fn Embedded.widgetFree(w: *mut u8) {
     unsafe {
         kg_tk_widget_free(w)
@@ -308,18 +338,21 @@ pub fn Embedded.widgetFocus(w: *mut u8) {
     let _ = w
 }
 
+/// Hint; asks the backend to let an attached widget grow along its parent's main axis.
 pub fn Embedded.widgetSetGrow(w: *mut u8, grow: Bool) {
     unsafe {
         kg_tk_widget_set_grow(w, flag(grow))
     }
 }
 
+/// Creates a new owned single-line entry handle.
 pub fn Embedded.entryNew() -> *mut u8 {
     unsafe {
         kg_tk_entry_new()
     }
 }
 
+/// Sets the entry text while the handle is alive.
 pub fn Embedded.entrySetText(entry: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -328,6 +361,7 @@ pub fn Embedded.entrySetText(entry: *mut u8, text: &String) {
     })
 }
 
+/// Returns a copy of the entry text, or None when unavailable; the native buffer is valid only until the next call to this method.
 pub fn Embedded.entryText(entry: *mut u8) -> String? {
     let p = unsafe {
         kg_tk_entry_text(entry)
@@ -341,6 +375,7 @@ pub fn Embedded.entryText(entry: *mut u8) -> String? {
     }
 }
 
+/// Sets the placeholder text while the handle is alive.
 pub fn Embedded.entrySetPlaceholder(entry: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -349,18 +384,21 @@ pub fn Embedded.entrySetPlaceholder(entry: *mut u8, text: &String) {
     })
 }
 
+/// Registers the UI-thread text-change callback for node.
 pub fn Embedded.entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_tk_entry_on_change(entry, ud, node)
     }
 }
 
+/// Registers the UI-thread submit callback for node.
 pub fn Embedded.entryOnSubmit(entry: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_tk_entry_on_submit(entry, ud, node)
     }
 }
 
+/// Creates a new owned multiline text-area handle.
 pub fn Embedded.textAreaNew() -> *mut u8 {
     unsafe {
         kg_tk_text_area_new()
@@ -378,24 +416,28 @@ pub fn Embedded.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
     })
 }
 
+/// Returns a copy of the text-area text, or None when unavailable; the native buffer is valid only until the next call to this method.
 pub fn Embedded.textAreaText(area: *mut u8) -> String? {
     unsafe {
         ffi.stringChecked(kg_tk_text_area_text(area))
     }
 }
 
+/// Registers the UI-thread text-change callback for node.
 pub fn Embedded.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_tk_text_area_on_change(area, ud, node)
     }
 }
 
+/// Creates a new owned checkbox handle.
 pub fn Embedded.checkNew(checked: Bool) -> *mut u8 {
     unsafe {
         kg_tk_check_new(flag(checked))
     }
 }
 
+/// Sets the checkbox label while the handle is alive.
 pub fn Embedded.checkSetLabel(check: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -404,30 +446,35 @@ pub fn Embedded.checkSetLabel(check: *mut u8, text: &String) {
     })
 }
 
+/// Reads whether the checkbox is currently checked.
 pub fn Embedded.checkActive(check: *mut u8) -> Bool {
     unsafe {
         kg_tk_check_active(check) != 0
     }
 }
 
+/// Sets the checkbox checked state.
 pub fn Embedded.checkSetActive(check: *mut u8, checked: Bool) {
     unsafe {
         kg_tk_check_set_active(check, flag(checked))
     }
 }
 
+/// Registers the UI-thread toggle callback for node.
 pub fn Embedded.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_tk_check_on_toggle(check, ud, node)
     }
 }
 
+/// Creates a new owned status-page handle.
 pub fn Embedded.statusNew() -> *mut u8 {
     unsafe {
         kg_tk_status_new()
     }
 }
 
+/// Sets the status-page title while the handle is alive.
 pub fn Embedded.statusSetTitle(page: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -436,6 +483,7 @@ pub fn Embedded.statusSetTitle(page: *mut u8, text: &String) {
     })
 }
 
+/// Sets the status-page description while the handle is alive.
 pub fn Embedded.statusSetDescription(page: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -444,18 +492,21 @@ pub fn Embedded.statusSetDescription(page: *mut u8, text: &String) {
     })
 }
 
+/// Creates a new owned progress-bar handle.
 pub fn Embedded.progressNew() -> *mut u8 {
     unsafe {
         kg_tk_progress_new()
     }
 }
 
+/// Sets the progress fraction.
 pub fn Embedded.progressSetFraction(bar: *mut u8, fraction: f64) {
     unsafe {
         kg_tk_progress_set_fraction(bar, fraction)
     }
 }
 
+/// Creates a new owned separator handle.
 pub fn Embedded.separatorNew() -> *mut u8 {
     unsafe {
         kg_tk_separator_new()

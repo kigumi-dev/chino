@@ -7,12 +7,17 @@ static mut preparedUid: usize = 0
 
 /// Launcher options shared by every backend; fields a toolkit does not expose are ignored.
 pub type RunOptions = {
+    /// Window title used by backends that expose one.
     pub title String
+    /// Application identifier used by desktop toolkits.
     pub application_id String
+    /// Initial window width in logical pixels where supported.
     pub width Int
+    /// Initial window height in logical pixels where supported.
     pub height Int
 }
 
+/// Returns default launcher options for this backend.
 pub fn RunOptions.default() -> RunOptions {
     RunOptions {
         title: "chino"
@@ -23,16 +28,19 @@ pub fn RunOptions.default() -> RunOptions {
 }
 
 export(C) {
+    /// Native export that activates the rendered view and returns 0.
     pub fn kg_chino_tk_activate(ud: *mut u8) -> i32 {
         let _ = reconcile.activate[Embedded](ud)
         0
     }
 
+    /// Native export that re-renders the view and returns 0.
     pub fn kg_chino_tk_render(ud: *mut u8) -> i32 {
         let _ = reconcile.render[Embedded](ud)
         0
     }
 
+    /// Native export that dispatches a native event to the reconciler.
     pub fn kg_chino_tk_event(ud: *mut u8, node: i64, kind: i32, iparam: i64, text: *const u8) {
         if kind == 1 {
             reconcile.dispatchText(ud, node, text)
@@ -43,6 +51,7 @@ export(C) {
         }
     }
 
+    /// Native export that reports whether the window may close.
     pub fn kg_chino_tk_can_close(ud: *mut u8) -> i32 {
         if reconcile.canClose(ud) {
             1
@@ -51,6 +60,7 @@ export(C) {
         }
     }
 
+    /// Native export that tears down the mounted reconciler state.
     pub fn kg_chino_tk_teardown(ud: *mut u8) {
         reconcile.teardown[Embedded](ud)
     }
@@ -63,6 +73,7 @@ pub fn quit() {
     }
 }
 
+/// Installs the predicate consulted before the native window closes.
 pub fn setCloseGuard(guard: escaping fn() -> Bool) {
     let uid = unsafe {
         preparedUid
@@ -76,6 +87,7 @@ pub fn setCloseGuard(guard: escaping fn() -> Bool) {
     reconcile.setCloseGuard(ud, guard)
 }
 
+/// Runs setup with the given launcher options on this backend.
 pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     let pin = reconcile.pinState()
     let ud = pin.ptr()
@@ -108,10 +120,12 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
     Ok(())
 }
 
+/// Runs setup with default launcher options.
 pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     runConfigured(RunOptions.default(), setup)
 }
 
+/// Runs setup with default launcher options.
 pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     runApp(setup)
 }

@@ -1,8 +1,10 @@
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
 @impl(reconcile.Backend)
+/// libadwaita backend implementation.
 pub type Adw = {}
 
+/// Reports that this backend supports split panes and multiline text.
 pub fn Adw.supports(feature: reconcile.Feature) -> Bool {
     let _ = feature
     true

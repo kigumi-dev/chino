@@ -5,12 +5,21 @@ import reconcile from github.com/kigumi-dev/chino/reconcile
 
 static mut preparedUid: usize = 0
 
+/// Launcher options shared by every backend; fields a toolkit does not expose are ignored.
 pub type RunOptions = {
     pub title String
+    pub application_id String
+    pub width Int
+    pub height Int
 }
 
 pub fn RunOptions.default() -> RunOptions {
-    RunOptions { title: "chino" }
+    RunOptions {
+        title: "chino"
+        application_id: "dev.kigumi.chino"
+        width: 800
+        height: 600
+    }
 }
 
 export(C) {
@@ -99,6 +108,10 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
     Ok(())
 }
 
-pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     runConfigured(RunOptions.default(), setup)
+}
+
+pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    runApp(setup)
 }

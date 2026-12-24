@@ -4,7 +4,9 @@ import task from std/task
 import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
+/// Launcher options shared by every backend; fields a toolkit does not expose are ignored.
 pub type RunOptions = {
+    pub title String
     pub application_id String
     pub width Int
     pub height Int
@@ -12,6 +14,7 @@ pub type RunOptions = {
 
 pub fn RunOptions.default() -> RunOptions {
     RunOptions {
+        title: "chino"
         application_id: "dev.kigumi.chino"
         width: 800
         height: 600

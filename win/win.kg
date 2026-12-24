@@ -4,6 +4,25 @@ import task from std/task
 import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
+static mut preparedUid: usize = 0
+
+/// Launcher options shared by every backend; fields a toolkit does not expose are ignored.
+pub type RunOptions = {
+    pub title String
+    pub application_id String
+    pub width Int
+    pub height Int
+}
+
+pub fn RunOptions.default() -> RunOptions {
+    RunOptions {
+        title: "chino"
+        application_id: "dev.kigumi.chino"
+        width: 800
+        height: 600
+    }
+}
+
 export(C) {
     pub fn kg_chino_win_activate(ud: *mut u8) -> i32 {
         let _ = reconcile.activate[Win](ud)
@@ -26,10 +45,27 @@ export(C) {
     }
 }
 
+pub fn setCloseGuard(guard: escaping fn() -> Bool) {
+    let uid = unsafe {
+        preparedUid
+    }
+    if uid == 0 {
+        return
+    }
+    let ud = unsafe {
+        ffi.intToPtr[u8](uid)
+    }
+    reconcile.setCloseGuard(ud, guard)
+}
+
 /// Windows backend is unsupported: the native Source cannot be linked until Kigumi allows a Windows host.
-pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    let _ = &options
     let pin = reconcile.pinState()
     let ud = pin.ptr()
+    unsafe {
+        preparedUid = ffi.ptrToInt(ffi.toConst(ud))
+    }
 
     let wakeId = ffi.ptrToInt(ffi.toConst(ud))
     let driver = task.currentThreadExecutor().driver(() => {
@@ -53,10 +89,20 @@ pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     let _ = driver.close()
     unsafe {
         kg_win_cleanup()
+        preparedUid = 0
     }
     let _ = &pin
     if status != 0 {
         fail error.text("chino: windows application exited with status ${status}")
     }
     Ok(())
+}
+
+pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    runConfigured(RunOptions.default(), setup)
+}
+
+/// Windows backend is unsupported: the native Source cannot be linked until Kigumi allows a Windows host.
+pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    runApp(setup)
 }

@@ -1,5 +1,8 @@
 import embed from github.com/kigumi-dev/chino/embed
 
 fn main() -> Void! {
-    embed.runConfigured(embed.RunOptions { title: "chino demo" }, setup)
+    embed.runConfigured(embed.RunOptions {
+        ..embed.RunOptions.default()
+        title: "chino demo"
+    }, setup)
 }

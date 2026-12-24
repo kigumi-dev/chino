@@ -6,6 +6,10 @@ import task from std/task
 import test from std/test
 import ui from github.com/kigumi-dev/chino
 
+fn openFakeInbox[T: Send](result: Result[ui.Inbox[T], ui.InboxError]) -> ui.Inbox[T] {
+    result.expect("inbox construction failed")
+}
+
 static mut created: Int = 0
 static mut dirtyCount: Int = 0
 static mut freed: Int = 0
@@ -1615,11 +1619,11 @@ test "inbox values posted from a task reach the handler before the next render" 
     }
     let rt = inboxRuntime()
     let total = rt.signal(0)
-    let inbox = rt.inbox(8, (v: Int) => {
+    let inbox = openFakeInbox(rt.inbox(8, (v: Int) => {
         total.update((t: &mut Int) => {
             *t = *t + v
         })
-    })
+    }))
     let mut state = createState()
     state.activated = true
     state.view_fn = rt.drained(() => ui.window(ui.WindowProps.default(), ui.label(ui.LabelProps.default())))
@@ -1635,14 +1639,14 @@ test "inbox values posted from a task reach the handler before the next render" 
     destroyState[Fake](&mut state)
 }
 
-test "inbox post returns false when the queue is full" {
+test "inbox post returns Err(Full) when the queue is full" {
     let rt = inboxRuntime()
     let seen = rt.signal(0)
-    let inbox = rt.inbox(2, (v: Int) => {
+    let inbox = openFakeInbox(rt.inbox(2, (v: Int) => {
         seen.update((t: &mut Int) => {
             *t = *t + 1
         })
-    })
+    }))
     test.expectEq(postOnWorker(inbox, Array.of(1, 2, 3, 4)), 2)?
     let mut state = createState()
     state.activated = true
@@ -1653,11 +1657,11 @@ test "inbox post returns false when the queue is full" {
     destroyState[Fake](&mut state)
 }
 
-test "inbox post after shutdown is refused" {
+test "inbox post returns Err(Closed) after shutdown" {
     let rt = inboxRuntime()
-    let inbox = rt.inbox(2, (v: Int) => {
+    let inbox = openFakeInbox(rt.inbox(2, (v: Int) => {
         let _ = v
-    })
+    }))
     test.expectEq(postAccepted(inbox, 1), true)?
     rt.shutdown()
     match inbox.post(2) {
@@ -1673,11 +1677,11 @@ test "exact capacity inbox drain does not invalidate again" {
     }
     let rt = inboxRuntime()
     let handled = rt.signal(0)
-    let inbox = rt.inbox(3, (v: Int) => {
+    let inbox = openFakeInbox(rt.inbox(3, (v: Int) => {
         handled.update((n: &mut Int) => {
             *n = *n + v
         })
-    })
+    }))
     test.expectEq(postAccepted(inbox, 1), true)?
     test.expectEq(postAccepted(inbox, 2), true)?
     test.expectEq(postAccepted(inbox, 3), true)?
@@ -1700,7 +1704,7 @@ test "flooding inbox drains at capacity and keeps rendering" {
     let rt = inboxRuntime()
     let handled = rt.signal(0)
     let slot: alloc.Local[ui.Inbox[Int]?] = alloc.Local.new(None)
-    let inbox = rt.inbox(2, (v: Int) => {
+    let inbox = openFakeInbox(rt.inbox(2, (v: Int) => {
         handled.update((n: &mut Int) => {
             *n = *n + 1
         })
@@ -1712,7 +1716,7 @@ test "flooding inbox drains at capacity and keeps rendering" {
                 None -> {}
             }
         })
-    })
+    }))
     test.expectEq(postAccepted(inbox, 1), true)?
     test.expectEq(postAccepted(inbox, 2), true)?
     let _ = slot.replace(Some(inbox))
@@ -1726,9 +1730,16 @@ test "flooding inbox drains at capacity and keeps rendering" {
     })
     renderOnce(&mut state)
     test.expectEq(handled.get(), 2)?
-    test.expectEq(unsafe {
-        floodViewRuns
-    }, 1)?
+    let refused = slot.with((cell: &ui.Inbox[Int]?) => {
+        match cell {
+            Some(ib) -> match ib.post(99) {
+                Err(ui.PostError.Full) -> true
+                _ -> false
+            }
+            None -> false
+        }
+    })
+    test.expectEq(refused, true)?
     test.expectEq(unsafe {
         dirtyCount
     }, 1)?

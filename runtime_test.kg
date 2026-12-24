@@ -1,6 +1,10 @@
 import sync from std/sync
 import test from std/test
 
+fn openInbox[T: Send](result: Result[Inbox[T], InboxError]) -> Inbox[T] {
+    result.expect("inbox construction failed")
+}
+
 test "runtime invalidate calls markDirty" {
     let count = sync.Mutex.new(0)
     let rt = Runtime.new(() => {
@@ -15,9 +19,9 @@ test "runtime invalidate calls markDirty" {
 
 test "inbox post reports full and closed errors" {
     let rt = Runtime.new(() => {}, None)
-    let inbox = rt.inbox(1, (value: Int) => {
+    let inbox = openInbox(rt.inbox(1, (value: Int) => {
         let _ = value
-    })
+    }))
     match inbox.post(1) {
         Ok(_) -> {}
         Err(_) -> fail test.failure("expected the first post to succeed")
@@ -26,9 +30,9 @@ test "inbox post reports full and closed errors" {
         Err(PostError.Full) -> {}
         _ -> fail test.failure("expected PostError.Full")
     }
-    let closed = rt.inbox(1, (value: Int) => {
+    let closed = openInbox(rt.inbox(1, (value: Int) => {
         let _ = value
-    })
+    }))
     rt.shutdown()
     match closed.post(3) {
         Err(PostError.Closed) -> {}
@@ -38,9 +42,9 @@ test "inbox post reports full and closed errors" {
 
 test "inbox enforces capacity minus one, capacity and capacity plus one" {
     let rt = Runtime.new(() => {}, None)
-    let inbox = rt.inbox(3, (value: Int) => {
+    let inbox = openInbox(rt.inbox(3, (value: Int) => {
         let _ = value
-    })
+    }))
     match inbox.post(1) {
         Ok(_) -> {}
         Err(_) -> fail test.failure("capacity-1 post should succeed")
@@ -59,19 +63,53 @@ test "inbox enforces capacity minus one, capacity and capacity plus one" {
     }
 }
 
+test "inbox rejects zero capacity and accepts one and maximum" {
+    let rt = Runtime.new(() => {}, None)
+    match rt.inbox(0, (value: Int) => {
+        let _ = value
+    }) {
+        Err(InboxError.InvalidCapacity) -> {}
+        _ -> fail test.failure("expected InvalidCapacity for zero")
+    }
+    let one = openInbox(rt.inbox(1, (value: Int) => {
+        let _ = value
+    }))
+    let _ = one
+    let maximum = openInbox(rt.inbox(sync.maxCapacity, (value: Int) => {
+        let _ = value
+    }))
+    let _ = maximum
+}
+
+test "closed inbox reports Closed before Full" {
+    let rt = Runtime.new(() => {}, None)
+    let inbox = openInbox(rt.inbox(1, (value: Int) => {
+        let _ = value
+    }))
+    match inbox.post(1) {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("expected first post to succeed")
+    }
+    rt.shutdown()
+    match inbox.post(2) {
+        Err(PostError.Closed) -> {}
+        _ -> fail test.failure("expected PostError.Closed before PostError.Full")
+    }
+}
+
 test "runtime drains inboxes in registration order before the view" {
     let log = sync.Mutex.new("".clone())
     let rt = Runtime.new(() => {}, None)
-    let first = rt.inbox(1, (value: String) => {
+    let first = openInbox(rt.inbox(1, (value: String) => {
         log.withLock((text: &mut String) => {
             *text = text.concat(value)
         })
-    })
-    let second = rt.inbox(1, (value: String) => {
+    }))
+    let second = openInbox(rt.inbox(1, (value: String) => {
         log.withLock((text: &mut String) => {
             *text = text.concat(value)
         })
-    })
+    }))
     match first.post("a".clone()) {
         Ok(_) -> {}
         Err(_) -> fail test.failure("expected first inbox post")

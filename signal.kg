@@ -20,8 +20,8 @@ pub fn Signal[T].with[R](self, f: fn(&T) -> R) -> R {
     self.cell.with(f)
 }
 
-/// A value that builds an independent copy of itself.
-pub interface Clone {
+/// A signal value that can produce an independent snapshot of itself.
+pub interface SignalSnapshot {
     /// Returns an independent copy of the value.
     fn clone(self) -> Self
 }
@@ -32,7 +32,7 @@ pub fn Signal[T: Copy].get(self) -> T {
 }
 
 /// Returns a cloned copy of the current value.
-pub fn Signal[T: Clone].cloned(self) -> T {
+pub fn Signal[T: SignalSnapshot].cloned(self) -> T {
     self.cell.with((value: &T) => value.clone())
 }
 

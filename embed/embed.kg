@@ -1,6 +1,9 @@
 import error from std/error
+import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
+
+static mut preparedUid: usize = 0
 
 pub type RunOptions = {
     pub title String
@@ -49,9 +52,25 @@ pub fn quit() {
     }
 }
 
+pub fn setCloseGuard(guard: escaping fn() -> Bool) {
+    let uid = unsafe {
+        preparedUid
+    }
+    if uid == 0 {
+        return
+    }
+    let ud = unsafe {
+        ffi.intToPtr[u8](uid)
+    }
+    reconcile.setCloseGuard(ud, guard)
+}
+
 pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     let pin = reconcile.pinState()
     let ud = pin.ptr()
+    unsafe {
+        preparedUid = ffi.ptrToInt(ffi.toConst(ud))
+    }
     let rt = ui.Runtime {
         markDirty: () => {
             unsafe {
@@ -66,6 +85,9 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
             kg_tk_run(ud, p)
         }
     })
+    unsafe {
+        preparedUid = 0
+    }
     let _ = &pin
     if status != 0 {
         fail error.text("embedded toolkit exited with status ${status}")

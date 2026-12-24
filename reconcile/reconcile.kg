@@ -547,60 +547,123 @@ fn updateNode[B: Backend](
             }
         }
         ui.Node.Label(props) -> {
-            B.labelSetText(live.native, &props.text)
-            B.labelSetSelectable(live.native, props.selectable)
+            match &oldEl.node {
+                ui.Node.Label(oldProps) -> {
+                    if !props.text.equals(&oldProps.text) {
+                        B.labelSetText(live.native, &props.text)
+                    }
+                    if props.selectable != oldProps.selectable {
+                        B.labelSetSelectable(live.native, props.selectable)
+                    }
+                }
+                _ -> {}
+            }
         }
         ui.Node.Button(props) -> {
-            B.buttonSetLabel(live.native, &props.label)
-            B.buttonSetStyle(live.native, props.style)
-            B.widgetSetEnabled(live.native, props.enabled)
+            match &oldEl.node {
+                ui.Node.Button(oldProps) -> {
+                    if !props.label.equals(&oldProps.label) {
+                        B.buttonSetLabel(live.native, &props.label)
+                    }
+                    if props.style != oldProps.style {
+                        B.buttonSetStyle(live.native, props.style)
+                    }
+                    if props.enabled != oldProps.enabled {
+                        B.widgetSetEnabled(live.native, props.enabled)
+                    }
+                }
+                _ -> {}
+            }
             setHandlers(nodes, live.id, props.on_click, nopText, nopBool)
         }
         ui.Node.TextField(props) -> {
-            B.entrySetPlaceholder(live.native, &props.placeholder)
-            match B.entryText(live.native) {
-                Some(cur) -> {
-                    if !cur.equals(&props.value) {
-                        B.entrySetText(live.native, &props.value)
+            match &oldEl.node {
+                ui.Node.TextField(oldProps) -> {
+                    if !props.placeholder.equals(&oldProps.placeholder) {
+                        B.entrySetPlaceholder(live.native, &props.placeholder)
                     }
-                }
-                None -> {
-                    B.entrySetText(live.native, &props.value)
-                }
-            }
-            B.widgetSetEnabled(live.native, props.enabled)
-            setHandlers(nodes, live.id, nop, props.on_change, nopBool)
-        }
-        ui.Node.TextArea(props) -> {
-            if B.supports(Feature.MultilineText) {
-                B.textAreaSet(live.native, props)
-            } else {
-                match B.entryText(live.native) {
-                    Some(cur) -> {
-                        if !cur.equals(&props.value) {
+                    match B.entryText(live.native) {
+                        Some(cur) -> {
+                            if !cur.equals(&props.value) {
+                                B.entrySetText(live.native, &props.value)
+                            }
+                        }
+                        None -> {
                             B.entrySetText(live.native, &props.value)
                         }
                     }
-                    None -> B.entrySetText(live.native, &props.value)
+                    if props.enabled != oldProps.enabled {
+                        B.widgetSetEnabled(live.native, props.enabled)
+                    }
                 }
-                B.widgetSetEnabled(live.native, props.editable)
+                _ -> {}
+            }
+            setHandlers(nodes, live.id, nop, props.on_change, nopBool)
+        }
+        ui.Node.TextArea(props) -> {
+            match &oldEl.node {
+                ui.Node.TextArea(oldProps) -> {
+                    if B.supports(Feature.MultilineText) {
+                        if !props.value.equals(&oldProps.value) || props.editable != oldProps.editable || props.monospace != oldProps.monospace {
+                            B.textAreaSet(live.native, props)
+                        }
+                    } else {
+                        match B.entryText(live.native) {
+                            Some(cur) -> {
+                                if !cur.equals(&props.value) {
+                                    B.entrySetText(live.native, &props.value)
+                                }
+                            }
+                            None -> B.entrySetText(live.native, &props.value)
+                        }
+                        if props.editable != oldProps.editable {
+                            B.widgetSetEnabled(live.native, props.editable)
+                        }
+                    }
+                }
+                _ -> {}
             }
             setHandlers(nodes, live.id, nop, props.on_change, nopBool)
         }
         ui.Node.Checkbox(props) -> {
-            B.checkSetLabel(live.native, &props.label)
-            if B.checkActive(live.native) != props.checked {
-                B.checkSetActive(live.native, props.checked)
+            match &oldEl.node {
+                ui.Node.Checkbox(oldProps) -> {
+                    if !props.label.equals(&oldProps.label) {
+                        B.checkSetLabel(live.native, &props.label)
+                    }
+                    if B.checkActive(live.native) != props.checked {
+                        B.checkSetActive(live.native, props.checked)
+                    }
+                    if props.enabled != oldProps.enabled {
+                        B.widgetSetEnabled(live.native, props.enabled)
+                    }
+                }
+                _ -> {}
             }
-            B.widgetSetEnabled(live.native, props.enabled)
             setHandlers(nodes, live.id, nop, nopText, props.on_change)
         }
         ui.Node.StatusPage(props) -> {
-            B.statusSetTitle(live.native, &props.title)
-            B.statusSetDescription(live.native, &props.description)
+            match &oldEl.node {
+                ui.Node.StatusPage(oldProps) -> {
+                    if !props.title.equals(&oldProps.title) {
+                        B.statusSetTitle(live.native, &props.title)
+                    }
+                    if !props.description.equals(&oldProps.description) {
+                        B.statusSetDescription(live.native, &props.description)
+                    }
+                }
+                _ -> {}
+            }
         }
         ui.Node.Progress(props) -> {
-            B.progressSetFraction(live.native, props.fraction)
+            match &oldEl.node {
+                ui.Node.Progress(oldProps) -> {
+                    if props.fraction != oldProps.fraction {
+                        B.progressSetFraction(live.native, props.fraction)
+                    }
+                }
+                _ -> {}
+            }
         }
         ui.Node.Separator -> {}
     }

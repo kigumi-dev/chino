@@ -580,6 +580,7 @@ void *kg_adw_split_new(int32_t vertical, double fraction) {
     g_signal_connect(drag, "cancel", G_CALLBACK(on_split_drag_cancel), pane);
     gtk_widget_add_controller(target, GTK_EVENT_CONTROLLER(drag));
     GtkEventController *keys = gtk_event_controller_key_new();
+    gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
     g_signal_connect(keys, "key-pressed", G_CALLBACK(on_split_key_pressed), pane);
     g_signal_connect(keys, "key-released", G_CALLBACK(on_split_key_released), pane);
     gtk_widget_add_controller(pane, keys);

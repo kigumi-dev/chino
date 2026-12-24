@@ -284,8 +284,21 @@ test "grow wrapper marks the element and preserves its key" {
         Some(KeyInt(n)) -> test.expectEq(n, 3)?
         _ -> fail test.failure("expected KeyInt(3)")
     }
-    test.expectEq(el.grow, true)?
-    test.expectEq(label(LabelProps.default()).grow, false)?
+    let grown = match el.grow {
+        Some(value) -> value
+        None -> fail test.failure("expected explicit grow true")
+    }
+    test.expectEq(grown, true)?
+    let shrunk = grow(label(LabelProps.default()), false)
+    let off = match shrunk.grow {
+        Some(value) -> value
+        None -> fail test.failure("expected explicit grow false")
+    }
+    test.expectEq(off, false)?
+    match label(LabelProps.default()).grow {
+        None -> {}
+        Some(_) -> fail test.failure("expected unset grow")
+    }
 }
 
 test "titled keeps an explicit window title and fills a missing one" {

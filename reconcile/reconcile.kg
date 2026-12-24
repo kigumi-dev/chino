@@ -22,8 +22,8 @@ pub type Live = {
     pub mut kids Array[Live]
     /// Kind of native node.
     pub mut kind LiveKind
-    /// Requested grow hint for the node.
-    pub mut grow Bool
+    /// Requested grow override; None leaves the backend default.
+    pub mut grow Bool?
 }
 
 /// Native handle and current event callbacks for a node.
@@ -172,14 +172,19 @@ pub fn getNodeRec(st: &State, node: Int) -> NodeRec {
     })
 }
 
+fn applyGrow[B: Backend](native: *mut u8, value: Bool?) {
+    match value {
+        Some(flag) -> B.widgetSetGrow(native, flag)
+        None -> {}
+    }
+}
+
 fn mountAll[B: Backend](container: *mut u8, kids: Array[Live]) -> Array[Live] {
     for i in 0..kids.len() {
         let pos = i.toI32().expect("native child index")
         let _ = kids.with(i, (kid: &Live) => {
             B.boxInsert(container, kid.native, pos)
-            if kid.grow {
-                B.widgetSetGrow(kid.native, true)
-            }
+            applyGrow[B](kid.native, kid.grow)
         })
     }
     kids
@@ -201,7 +206,7 @@ fn leafLive(id: Int, native: *mut u8) -> Live {
         container: nullMut()
         kids: Array.empty[Live]()
         kind: LeafLive
-        grow: false
+        grow: None
     }
 }
 
@@ -217,7 +222,7 @@ fn mountLive[B: Backend](ud: *mut u8, id: Int, native: *mut u8, container: *mut 
         container: container
         kids: mountAll[B](container, kids)
         kind: kind
-        grow: false
+        grow: None
     }
 }
 
@@ -449,9 +454,7 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
                             order.push(freshTag)
                         }
                         freshTag = freshTag - 1
-                        if kid.grow {
-                            B.widgetSetGrow(kid.native, true)
-                        }
+                        applyGrow[B](kid.native, kid.grow)
                         newKids.push(kid)
                     }
                 }
@@ -463,9 +466,7 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
                     order.push(freshTag)
                 }
                 freshTag = freshTag - 1
-                if kid.grow {
-                    B.widgetSetGrow(kid.native, true)
-                }
+                applyGrow[B](kid.native, kid.grow)
                 newKids.push(kid)
             }
         }
@@ -713,13 +714,21 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
         ui.Node.Separator -> {}
     }
     if oldEl.grow != newEl.grow {
-        let restores_default = !newEl.grow && match live.kind {
-            ScrolledLive -> true
-            SplitLive -> true
-            _ -> false
-        }
-        if !restores_default {
-            B.widgetSetGrow(live.native, newEl.grow)
+        match newEl.grow {
+            Some(flag) -> B.widgetSetGrow(live.native, flag)
+            None -> {
+                let default_grow = match live.kind {
+                    ScrolledLive -> true
+                    SplitLive -> true
+                    _ -> false
+                }
+                match oldEl.grow {
+                    Some(previous) -> if previous != default_grow {
+                        B.widgetSetGrow(live.native, default_grow)
+                    }
+                    None -> {}
+                }
+            }
         }
     }
     live.grow = newEl.grow

@@ -1308,35 +1308,43 @@ test "default containers do not call widgetSetGrow" {
     test.expectEq(fakeGrowCalls() - before, 0)?
 }
 
-fn growResetView(grow: Bool) -> ui.Element {
+fn growModeView(mode: Int) -> ui.Element {
     let scrolled = ui.scrolled(ui.ScrolledProps.default(), ui.label(ui.LabelProps.default()))
     let split = ui.split(ui.SplitProps.default(), ui.label(ui.LabelProps.default()), ui.label(ui.LabelProps.default()))
-    let first = if grow {
+    let first = if mode == 1 {
         ui.grow(scrolled)
+    } else if mode == 2 {
+        ui.grow(scrolled, false)
     } else {
         scrolled
     }
-    let second = if grow {
+    let second = if mode == 1 {
         ui.grow(split)
+    } else if mode == 2 {
+        ui.grow(split, false)
     } else {
         split
     }
     rootElement(ui.window(ui.WindowProps.default(), ui.column(ui.BoxProps.default(), first, second)))
 }
 
-test "grow updates send true then false calls for scrolled and split" {
+test "grow updates send explicit values and restore defaults only when unset" {
     let mut st = createState()
     let calls = fakeGrowCalls()
     let true_calls = fakeGrowTrueCalls()
     let false_calls = fakeGrowFalseCalls()
-    commitRender[Fake](&mut st, nullMut(), growResetView(true))
+    commitRender[Fake](&mut st, nullMut(), growModeView(1))
     test.expectEq(fakeGrowCalls() - calls, 2)?
     test.expectEq(fakeGrowTrueCalls() - true_calls, 2)?
     test.expectEq(fakeGrowFalseCalls() - false_calls, 0)?
-    commitRender[Fake](&mut st, nullMut(), growResetView(false))
-    test.expectEq(fakeGrowCalls() - calls, 2)?
+    commitRender[Fake](&mut st, nullMut(), growModeView(2))
+    test.expectEq(fakeGrowCalls() - calls, 4)?
     test.expectEq(fakeGrowTrueCalls() - true_calls, 2)?
-    test.expectEq(fakeGrowFalseCalls() - false_calls, 0)?
+    test.expectEq(fakeGrowFalseCalls() - false_calls, 2)?
+    commitRender[Fake](&mut st, nullMut(), growModeView(0))
+    test.expectEq(fakeGrowCalls() - calls, 6)?
+    test.expectEq(fakeGrowTrueCalls() - true_calls, 4)?
+    test.expectEq(fakeGrowFalseCalls() - false_calls, 2)?
 }
 
 test "grow calls only for growing children and on prop change" {

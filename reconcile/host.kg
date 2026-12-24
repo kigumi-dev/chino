@@ -16,6 +16,7 @@ pub fn pinState() -> ffi.Pin[alloc.Shared[State]] {
     ffi.Pin.new(alloc.Shared.new(createState()))
 }
 
+/// Installs the view builder behind the pinned state pointer.
 pub fn setView(ud: *mut u8, view: escaping fn() -> ui.Element) {
     unsafe {
         ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.withMut((st: &mut State) => {
@@ -24,6 +25,7 @@ pub fn setView(ud: *mut u8, view: escaping fn() -> ui.Element) {
     }
 }
 
+/// Installs the close predicate behind the pinned state pointer.
 pub fn setCloseGuard(ud: *mut u8, guard: escaping fn() -> Bool) {
     unsafe {
         ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.withMut((st: &mut State) => {
@@ -49,6 +51,7 @@ pub fn render[B: Backend](ud: *mut u8) -> Bool {
     }
 }
 
+/// Marks the state activated and performs the first render.
 pub fn activate[B: Backend](ud: *mut u8) -> Bool {
     unsafe {
         ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.withMut((st: &mut State) => {
@@ -102,6 +105,7 @@ pub fn dispatch(ud: *mut u8, node: Int, kind: i32, iparam: i64) {
     }
 }
 
+/// Evaluates the installed close predicate.
 pub fn canClose(ud: *mut u8) -> Bool {
     let guard = unsafe {
         ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.with((st: &State) => st.can_close))
@@ -109,6 +113,7 @@ pub fn canClose(ud: *mut u8) -> Bool {
     guard()
 }
 
+/// Synchronously destroys the mounted tree for the pinned state.
 pub fn teardown[B: Backend](ud: *mut u8) {
     unsafe {
         ffi.Pin.with(ud, (s: &alloc.Shared[State]) => s.withMut((st: &mut State) => {

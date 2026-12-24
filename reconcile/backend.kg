@@ -1,5 +1,6 @@
 import ui from github.com/kigumi-dev/chino
 
+/// Optional structural widget features a backend may support.
 pub type Feature =
     | SplitPane
     | MultilineText

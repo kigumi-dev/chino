@@ -37,12 +37,14 @@ Embedder { symbol: "kg_tk_button_set_label" }
 Embedder { symbol: "kg_tk_button_set_style" }
 Embedder { symbol: "kg_tk_button_on_click" }
 Embedder { symbol: "kg_tk_widget_set_enabled" }
+Embedder { symbol: "kg_tk_widget_set_grow" }
 Embedder { symbol: "kg_tk_widget_free" }
 Embedder { symbol: "kg_tk_entry_new" }
 Embedder { symbol: "kg_tk_entry_set_text" }
 Embedder { symbol: "kg_tk_entry_text" }
 Embedder { symbol: "kg_tk_entry_set_placeholder" }
 Embedder { symbol: "kg_tk_entry_on_change" }
+Embedder { symbol: "kg_tk_entry_on_submit" }
 Embedder { symbol: "kg_tk_text_area_new" }
 Embedder { symbol: "kg_tk_text_area_set" }
 Embedder { symbol: "kg_tk_text_area_on_change" }

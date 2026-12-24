@@ -51,28 +51,49 @@ fn embedOptions(options: &RunOptions) -> embed.RunOptions {
     }
 }
 
-static mut active_backend: Int = 1
+static mut active_backend: Int = 0
+
+fn runWin(options: &RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element, guard: (fn() -> Bool)?) -> Void! {
+    match guard {
+        Some(callback) -> win.runConfigured(winOptions(options), (rt: ui.Runtime) => {
+            win.setCloseGuard(callback)
+            setup(rt)
+        })
+        None -> win.runConfigured(winOptions(options), setup)
+    }
+}
+
+fn runEmbed(options: &RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element, guard: (fn() -> Bool)?) -> Void! {
+    match guard {
+        Some(callback) -> embed.runConfigured(embedOptions(options), (rt: ui.Runtime) => {
+            embed.setCloseGuard(callback)
+            setup(rt)
+        })
+        None -> embed.runConfigured(embedOptions(options), setup)
+    }
+}
 
 /// Runs setup with the selected Windows backend and launcher options.
 pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    let pending = takeCloseGuard()
     match options.backend {
         Backend.PlatformDefault -> {
             unsafe {
                 active_backend = 1
             }
-            win.runConfigured(winOptions(&options), setup)
+            runWin(&options, setup, pending)
         }
         Backend.Windows -> {
             unsafe {
                 active_backend = 1
             }
-            win.runConfigured(winOptions(&options), setup)
+            runWin(&options, setup, pending)
         }
         Backend.Embed -> {
             unsafe {
                 active_backend = 2
             }
-            embed.runConfigured(embedOptions(&options), setup)
+            runEmbed(&options, setup, pending)
         }
     }
 }
@@ -94,7 +115,9 @@ pub fn setCloseGuard(guard: escaping fn() -> Bool) {
     }
     if selected == 2 {
         embed.setCloseGuard(guard)
-    } else {
+    } else if selected == 1 {
         win.setCloseGuard(guard)
+    } else {
+        storeCloseGuard(guard)
     }
 }

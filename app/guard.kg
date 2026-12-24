@@ -1,0 +1,36 @@
+import ffi from std/ffi
+
+type PendingGuard = {
+    mut guard (fn() -> Bool)?
+}
+
+static mut pendingGuardUid: usize = 0
+
+fn withPendingGuard[R](f: fn(&mut PendingGuard) -> R) -> R {
+    unsafe {
+        if pendingGuardUid == 0 {
+            let pin = ffi.Pin.new(PendingGuard { guard: None })
+            let pointer = pin.release()
+            pendingGuardUid = ffi.ptrToInt(ffi.toConst(pointer))
+        }
+        let pointer = ffi.intToPtr[u8](pendingGuardUid)
+        let pin = ffi.Pin.reclaim[PendingGuard](pointer)
+        let result = ffi.Pin.withMut(pointer, f)
+        let _ = pin.release()
+        result
+    }
+}
+
+fn storeCloseGuard(guard: escaping fn() -> Bool) {
+    withPendingGuard((pending: &mut PendingGuard) => {
+        pending.guard = Some(guard)
+    })
+}
+
+fn takeCloseGuard() -> (fn() -> Bool)? {
+    withPendingGuard((pending: &mut PendingGuard) => {
+        let current = pending.guard
+        pending.guard = None
+        current
+    })
+}

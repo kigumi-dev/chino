@@ -35,7 +35,7 @@ pub fn RunOptions.default() -> RunOptions {
     }
 }
 
-static mut active_backend: Int = 1
+static mut active_backend: Int = 0
 
 fn adwOptions(options: &RunOptions) -> adw.RunOptions {
     adw.RunOptions {
@@ -64,32 +64,63 @@ fn qtOptions(options: &RunOptions) -> qt.RunOptions {
     }
 }
 
+fn runAdw(options: &RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element, guard: (fn() -> Bool)?) -> Void! {
+    match guard {
+        Some(callback) -> adw.runConfigured(adwOptions(options), (rt: ui.Runtime) => {
+            adw.setCloseGuard(callback)
+            setup(rt)
+        })
+        None -> adw.runConfigured(adwOptions(options), setup)
+    }
+}
+
+fn runGtk(options: &RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element, guard: (fn() -> Bool)?) -> Void! {
+    match guard {
+        Some(callback) -> gtk.runConfigured(gtkOptions(options), (rt: ui.Runtime) => {
+            gtk.setCloseGuard(callback)
+            setup(rt)
+        })
+        None -> gtk.runConfigured(gtkOptions(options), setup)
+    }
+}
+
+fn runQt(options: &RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element, guard: (fn() -> Bool)?) -> Void! {
+    match guard {
+        Some(callback) -> qt.runConfigured(qtOptions(options), (rt: ui.Runtime) => {
+            qt.setCloseGuard(callback)
+            setup(rt)
+        })
+        None -> qt.runConfigured(qtOptions(options), setup)
+    }
+}
+
 /// Runs setup with the selected Linux backend and launcher options.
 pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    let pending = takeCloseGuard()
     match options.backend {
         Backend.PlatformDefault -> {
             unsafe {
                 active_backend = 1
             }
-            adw.runConfigured(adwOptions(&options), setup)
+            runAdw(&options, setup, pending)
         }
         Backend.Adwaita -> {
             unsafe {
                 active_backend = 1
             }
-            adw.runConfigured(adwOptions(&options), setup)
+            runAdw(&options, setup, pending)
         }
         Backend.Gtk -> {
             unsafe {
                 active_backend = 2
             }
-            gtk.runConfigured(gtkOptions(&options), setup)
+            runGtk(&options, setup, pending)
         }
         Backend.Qt -> {
             unsafe {
                 active_backend = 3
             }
-            qt.runConfigured(qtOptions(&options), setup)
+            runQt(&options, setup, pending)
         }
     }
 }
@@ -113,7 +144,9 @@ pub fn setCloseGuard(guard: escaping fn() -> Bool) {
         qt.setCloseGuard(guard)
     } else if selected == 2 {
         gtk.setCloseGuard(guard)
-    } else {
+    } else if selected == 1 {
         adw.setCloseGuard(guard)
+    } else {
+        storeCloseGuard(guard)
     }
 }

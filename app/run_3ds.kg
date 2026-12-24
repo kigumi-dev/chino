@@ -40,11 +40,27 @@ fn embedOptions(options: &RunOptions) -> embed.RunOptions {
     }
 }
 
+static mut active_backend: Int = 0
+
+fn runEmbed(options: &RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element, guard: (fn() -> Bool)?) -> Void! {
+    match guard {
+        Some(callback) -> embed.runConfigured(embedOptions(options), (rt: ui.Runtime) => {
+            embed.setCloseGuard(callback)
+            setup(rt)
+        })
+        None -> embed.runConfigured(embedOptions(options), setup)
+    }
+}
+
 /// Runs setup with the embedded backend and launcher options.
 pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    unsafe {
+        active_backend = 1
+    }
+    let pending = takeCloseGuard()
     match options.backend {
-        Backend.PlatformDefault -> embed.runConfigured(embedOptions(&options), setup)
-        Backend.Embed -> embed.runConfigured(embedOptions(&options), setup)
+        Backend.PlatformDefault -> runEmbed(&options, setup, pending)
+        Backend.Embed -> runEmbed(&options, setup, pending)
     }
 }
 
@@ -60,5 +76,12 @@ pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
 
 /// Installs the close predicate on the embedded backend.
 pub fn setCloseGuard(guard: escaping fn() -> Bool) {
-    embed.setCloseGuard(guard)
+    let selected = unsafe {
+        active_backend
+    }
+    if selected == 1 {
+        embed.setCloseGuard(guard)
+    } else {
+        storeCloseGuard(guard)
+    }
 }

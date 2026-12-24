@@ -630,6 +630,16 @@ void kg_tk_text_area_set(void* area, const char* utf8, int32_t editable, int32_t
     a->text->setText(a->current);
 }
 
+const char* kg_tk_text_area_text(void* area)
+{
+    static std::string buffer;
+    auto* a = dynamic_cast<ChinoTextArea*>(V(area));
+    if (!a)
+        return nullptr;
+    buffer = a->current;
+    return buffer.c_str();
+}
+
 void kg_tk_text_area_on_change(void* area, void* ud, int64_t node)
 {
     (void)ud;

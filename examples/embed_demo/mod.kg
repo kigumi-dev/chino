@@ -47,6 +47,7 @@ Embedder { symbol: "kg_tk_entry_on_change" }
 Embedder { symbol: "kg_tk_entry_on_submit" }
 Embedder { symbol: "kg_tk_text_area_new" }
 Embedder { symbol: "kg_tk_text_area_set" }
+Embedder { symbol: "kg_tk_text_area_text" }
 Embedder { symbol: "kg_tk_text_area_on_change" }
 Embedder { symbol: "kg_tk_check_new" }
 Embedder { symbol: "kg_tk_check_set_label" }

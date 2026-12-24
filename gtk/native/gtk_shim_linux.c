@@ -752,6 +752,23 @@ void kg_gtk_text_area_set(void *area, const char *utf8, int32_t editable, int32_
     gtk_text_view_set_monospace(view, monospace != 0);
 }
 
+const char *kg_gtk_text_area_text(void *area) {
+    static char *buffer = NULL;
+    if (buffer) {
+        g_free(buffer);
+        buffer = NULL;
+    }
+    if (!area) {
+        return "";
+    }
+    GtkTextView *view = text_area_view(area);
+    GtkTextBuffer *text_buffer = gtk_text_view_get_buffer(view);
+    GtkTextIter start, end;
+    gtk_text_buffer_get_bounds(text_buffer, &start, &end);
+    buffer = gtk_text_buffer_get_text(text_buffer, &start, &end, TRUE);
+    return buffer ? buffer : "";
+}
+
 static void on_text_area_changed(GtkTextBuffer *buffer, gpointer user_data) {
     EventData *ev = user_data;
     if (syncing() || g_closed || ev->ud != g_ud) {

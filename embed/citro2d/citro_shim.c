@@ -1403,6 +1403,8 @@ void kg_tk_text_area_set(void* area, const char* utf8, int32_t editable, int32_t
     w->editable = editable != 0;
 }
 
+const char* kg_tk_text_area_text(void* area) { return area ? W(area)->text : NULL; }
+
 void kg_tk_text_area_on_change(void* area, void* ud, int64_t node) { kg_tk_button_on_click(area, ud, node); }
 
 void* kg_tk_check_new(int32_t active)

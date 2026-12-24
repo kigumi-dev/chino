@@ -611,8 +611,18 @@ fn updateNode[B: Backend](
             match &oldEl.node {
                 ui.Node.TextArea(oldProps) -> {
                     if B.supports(Feature.MultilineText) {
-                        if !props.value.equals(&oldProps.value) || props.editable != oldProps.editable || props.monospace != oldProps.monospace {
-                            B.textAreaSet(live.native, props)
+                        let changed = props.editable != oldProps.editable || props.monospace != oldProps.monospace
+                        match B.textAreaText(live.native) {
+                            Some(current) -> {
+                                if !current.equals(&props.value) || changed {
+                                    B.textAreaSet(live.native, props)
+                                }
+                            }
+                            None -> {
+                                if changed || !props.value.equals(&oldProps.value) {
+                                    B.textAreaSet(live.native, props)
+                                }
+                            }
                         }
                     } else {
                         match B.entryText(live.native) {

@@ -872,6 +872,18 @@ extern "C" void kg_qt_text_area_set(void* area, const char* utf8, int32_t editab
     edit->setFont(font);
 }
 
+extern "C" const char* kg_qt_text_area_text(void* area) {
+    static thread_local QByteArray out;
+    auto* h = H(area);
+    if (!h || !h->widget) {
+        out.clear();
+        return out.constData();
+    }
+    auto* edit = static_cast<QPlainTextEdit*>(h->widget);
+    out = edit->toPlainText().toUtf8();
+    return out.constData();
+}
+
 extern "C" void kg_qt_text_area_on_change(void* area, void* ud, int64_t node) {
     auto* h = H(area);
     if (!h || !h->widget) {

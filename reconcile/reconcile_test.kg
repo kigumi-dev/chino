@@ -70,6 +70,7 @@ type FakeModel = {
     mut boxAlignCalls Int
     mut boxMarginCalls Int
     mut scrolledVerticalCalls Int
+    mut lastTextArea Int
     mut events String
 }
 
@@ -91,6 +92,7 @@ fn withFakeModel[R](f: fn(&mut FakeModel) -> R) -> R {
                 boxAlignCalls: 0
                 boxMarginCalls: 0
                 scrolledVerticalCalls: 0
+                lastTextArea: 0
                 events: ""
             })
             let pointer = pin.release()
@@ -256,6 +258,34 @@ fn fakeFreed(root: *mut u8) -> Bool {
         match m.nodes.with(&id, (node: &FakeNode) => node.freed) {
             Some(freed) -> freed
             None -> true
+        }
+    })
+}
+
+fn fakeLastTextArea() -> *mut u8 {
+    let id = withFakeModel((m: &mut FakeModel) => m.lastTextArea)
+    if id == 0 {
+        nullMut()
+    } else {
+        unsafe {
+            ffi.intToPtr[u8](id.toUsize().expect("fake text area id"))
+        }
+    }
+}
+
+fn fakeSetText(handle: *mut u8, value: String) {
+    let id = handleId(handle)
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        setFakeText(m, id, &value)
+    })
+}
+
+fn fakeText(handle: *mut u8) -> String {
+    let id = handleId(handle)
+    withFakeModel((m: &mut FakeModel) => {
+        match m.nodes.with(&id, (node: &FakeNode) => node.text.clone()) {
+            Some(text) -> text
+            None -> ""
         }
     })
 }
@@ -717,14 +747,30 @@ pub fn Fake.textAreaNew() -> *mut u8 {
     unsafe {
         textAreaNewCount += 1
     }
-    fakeNew(FTextArea)
+    let area = fakeNew(FTextArea)
+    let id = handleId(area)
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        m.lastTextArea = id
+    })
+    area
 }
 pub fn Fake.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
-    let _ = area
-    let _ = props
+    let id = handleId(area)
+    let _ = withFakeModel((m: &mut FakeModel) => {
+        setFakeText(m, id, &props.value)
+    })
     unsafe {
         textAreaSetCount += 1
     }
+}
+pub fn Fake.textAreaText(area: *mut u8) -> String? {
+    let id = handleId(area)
+    withFakeModel((m: &mut FakeModel) => {
+        match m.nodes.with(&id, (node: &FakeNode) => node.text.clone()) {
+            Some(text) -> Some(text)
+            None -> None
+        }
+    })
 }
 pub fn Fake.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
     let _ = area
@@ -1260,6 +1306,38 @@ test "container props only update when changed" {
     test.expectEq(fakeBoxMarginCalls() - marginBefore, 1)?
     test.expectEq(fakeScrolledVerticalCalls() - scrolledBefore, 1)?
     test.expectEq(boxSetVerticalCalls() - verticalBefore, 1)?
+}
+
+test "text area compares with native text and restores rejected edits" {
+    let mut st = createState()
+    let initial = ui.TextAreaProps {
+        ..ui.TextAreaProps.default()
+        value: "hello"
+    }
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.textArea(initial)))
+    let area = fakeLastTextArea()
+    test.expectEq(fakeText(area), "hello")?
+    let before = unsafe {
+        textAreaSetCount
+    }
+    fakeSetText(area, "edited")
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.textArea(ui.TextAreaProps {
+        ..ui.TextAreaProps.default()
+        value: "edited"
+    })))
+    test.expectEq(fakeText(area), "edited")?
+    test.expectEq(unsafe {
+        textAreaSetCount
+    } - before, 0)?
+    fakeSetText(area, "rejected")
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.textArea(ui.TextAreaProps {
+        ..ui.TextAreaProps.default()
+        value: "edited"
+    })))
+    test.expectEq(fakeText(area), "edited")?
+    test.expectEq(unsafe {
+        textAreaSetCount
+    } - before, 1)?
 }
 
 fn leafSetterCalls() -> Int {

@@ -681,7 +681,14 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
         ui.Node.Separator -> {}
     }
     if oldEl.grow != newEl.grow {
-        B.widgetSetGrow(live.native, newEl.grow)
+        let restores_default = !newEl.grow && match live.kind {
+            ScrolledLive -> true
+            SplitLive -> true
+            _ -> false
+        }
+        if !restores_default {
+            B.widgetSetGrow(live.native, newEl.grow)
+        }
     }
     live.grow = newEl.grow
     live

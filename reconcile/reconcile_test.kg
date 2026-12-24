@@ -1334,9 +1334,9 @@ test "grow updates send true then false calls for scrolled and split" {
     test.expectEq(fakeGrowTrueCalls() - true_calls, 2)?
     test.expectEq(fakeGrowFalseCalls() - false_calls, 0)?
     commitRender[Fake](&mut st, nullMut(), growResetView(false))
-    test.expectEq(fakeGrowCalls() - calls, 4)?
+    test.expectEq(fakeGrowCalls() - calls, 2)?
     test.expectEq(fakeGrowTrueCalls() - true_calls, 2)?
-    test.expectEq(fakeGrowFalseCalls() - false_calls, 2)?
+    test.expectEq(fakeGrowFalseCalls() - false_calls, 0)?
 }
 
 test "grow calls only for growing children and on prop change" {

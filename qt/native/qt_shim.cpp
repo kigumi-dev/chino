@@ -759,8 +759,7 @@ extern "C" void kg_qt_widget_set_grow(void* w, int32_t grow) {
     if (auto* box = qobject_cast<QBoxLayout*>(layout)) {
         const int index = box->indexOf(h->widget);
         if (index >= 0) {
-            const bool default_expand = qobject_cast<QScrollArea*>(h->widget) || qobject_cast<QSplitter*>(h->widget);
-            box->setStretch(index, (grow != 0 || default_expand) ? 1 : 0);
+            box->setStretch(index, grow != 0 ? 1 : 0);
         }
     }
 }

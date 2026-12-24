@@ -495,6 +495,24 @@ static void on_split_drag_cancel(GtkGesture *gesture, GdkEventSequence *sequence
     g_object_set_data(G_OBJECT(pane), "chino-split-dragging", NULL);
 }
 
+static gboolean on_split_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode, GdkModifierType state, gpointer pane) {
+    (void)controller;
+    (void)keycode;
+    (void)state;
+    if (keyval == GDK_KEY_Left || keyval == GDK_KEY_Right || keyval == GDK_KEY_Up || keyval == GDK_KEY_Down || keyval == GDK_KEY_Home || keyval == GDK_KEY_End) {
+        g_object_set_data(G_OBJECT(pane), "chino-split-key", GINT_TO_POINTER(1));
+    }
+    return FALSE;
+}
+
+static void on_split_key_released(GtkEventControllerKey *controller, guint keyval, guint keycode, GdkModifierType state, gpointer pane) {
+    (void)controller;
+    (void)keyval;
+    (void)keycode;
+    (void)state;
+    g_object_set_data(G_OBJECT(pane), "chino-split-key", NULL);
+}
+
 static void on_split_position(GObject *object, GParamSpec *pspec, gpointer user_data) {
     (void)pspec;
     (void)user_data;
@@ -508,7 +526,7 @@ static void on_split_position(GObject *object, GParamSpec *pspec, gpointer user_
     const int min = split_min_position(pane);
     const int last_max = GPOINTER_TO_INT(g_object_get_data(object, "chino-split-max"));
     const gboolean applying = g_object_get_data(object, "chino-split-applying") != NULL;
-    const gboolean dragging = g_object_get_data(object, "chino-split-dragging") != NULL;
+    const gboolean dragging = g_object_get_data(object, "chino-split-dragging") != NULL || g_object_get_data(object, "chino-split-key") != NULL;
     if (split_user_position(dragging, applying, position, min, max, last_max)) {
         *fraction = (double)position / (double)max;
     }
@@ -536,11 +554,17 @@ void *kg_gtk_split_new(int32_t vertical, double fraction) {
     g_object_set_data_full(G_OBJECT(pane), "chino-split-fraction", stored, g_free);
     g_signal_connect(pane, "notify::max-position", G_CALLBACK(on_split_max_position), NULL);
     g_signal_connect(pane, "notify::position", G_CALLBACK(on_split_position), NULL);
+    GtkWidget *handle = gtk_widget_get_first_child(pane);
+    GtkWidget *target = handle ? handle : pane;
     GtkGesture *drag = gtk_gesture_drag_new();
     g_signal_connect(drag, "drag-begin", G_CALLBACK(on_split_drag_begin), pane);
     g_signal_connect(drag, "drag-end", G_CALLBACK(on_split_drag_end), pane);
     g_signal_connect(drag, "cancel", G_CALLBACK(on_split_drag_cancel), pane);
-    gtk_widget_add_controller(pane, GTK_EVENT_CONTROLLER(drag));
+    gtk_widget_add_controller(target, GTK_EVENT_CONTROLLER(drag));
+    GtkEventController *keys = gtk_event_controller_key_new();
+    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_split_key_pressed), pane);
+    g_signal_connect(keys, "key-released", G_CALLBACK(on_split_key_released), pane);
+    gtk_widget_add_controller(pane, keys);
     /* Keep the divider fixed when the split's allocation changes. */
     gtk_paned_set_resize_start_child(GTK_PANED(pane), FALSE);
     gtk_paned_set_resize_end_child(GTK_PANED(pane), TRUE);
@@ -678,11 +702,6 @@ void kg_gtk_widget_set_grow(void *w, int32_t grow) {
         return;
     }
     GtkWidget *widget = GTK_WIDGET(w);
-    if (!grow && (GTK_IS_SCROLLED_WINDOW(widget) || GTK_IS_PANED(widget))) {
-        gtk_widget_set_hexpand(widget, TRUE);
-        gtk_widget_set_vexpand(widget, TRUE);
-        return;
-    }
     GtkWidget *parent = gtk_widget_get_parent(widget);
     const gboolean expand = grow != 0;
     if (parent && GTK_IS_ORIENTABLE(parent)) {

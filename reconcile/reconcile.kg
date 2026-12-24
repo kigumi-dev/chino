@@ -142,6 +142,43 @@ fn createChildren[B: Backend](ud: *mut u8, children: &Array[ui.Element], nodes: 
     kids
 }
 
+fn leafLive(id: Int, native: *mut u8) -> Live {
+    Live {
+        id: id
+        native: native
+        container: nullMut()
+        kids: Array.empty[Live]()
+        kind: LeafLive
+    }
+}
+
+fn newLeaf(nodes: &mut NodeTable, native: *mut u8) -> Live {
+    leafLive(allocNode(nodes, native), native)
+}
+
+fn mountLive[B: Backend](
+    ud: *mut u8,
+    id: Int,
+    native: *mut u8,
+    container: *mut u8,
+    children: &Array[ui.Element],
+    nodes: &mut NodeTable,
+    kind: LiveKind,
+) -> Live {
+    let kids = createChildren[B](ud, children, nodes)
+    Live {
+        id: id
+        native: native
+        container: container
+        kids: mountAll[B](container, kids)
+        kind: kind
+    }
+}
+
+fn boxLive[B: Backend](ud: *mut u8, box: *mut u8, children: &Array[ui.Element], nodes: &mut NodeTable) -> Live {
+    mountLive[B](ud, allocNode(nodes, box), box, box, children, nodes, BoxLive)
+}
+
 fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -> Live {
     match &el.node {
         ui.Node.Window(props, children) -> {
@@ -149,121 +186,50 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
             let root = B.boxNew(true, 0)
             B.windowSetContent(win, root)
             B.windowSetTitle(win, &props.title)
-            let id = allocNode(nodes, win)
-            let kids = createChildren[B](ud, children, nodes)
-            Live {
-                id: id
-                native: win
-                container: root
-                kids: mountAll[B](root, kids)
-                kind: WindowLive
-            }
+            mountLive[B](ud, allocNode(nodes, win), win, root, children, nodes, WindowLive)
         }
         ui.Node.Column(props, children) -> {
             let box = B.boxNew(true, B.spacePx(props.spacing))
             B.boxSetAlign(box, props.align)
             B.boxSetMargin(box, B.spacePx(props.margin))
-            let id = allocNode(nodes, box)
-            let kids = createChildren[B](ud, children, nodes)
-            Live {
-                id: id
-                native: box
-                container: box
-                kids: mountAll[B](box, kids)
-                kind: BoxLive
-            }
+            boxLive[B](ud, box, children, nodes)
         }
         ui.Node.Row(props, children) -> {
             let box = B.boxNew(false, B.spacePx(props.spacing))
             B.boxSetAlign(box, props.align)
             B.boxSetMargin(box, B.spacePx(props.margin))
-            let id = allocNode(nodes, box)
-            let kids = createChildren[B](ud, children, nodes)
-            Live {
-                id: id
-                native: box
-                container: box
-                kids: mountAll[B](box, kids)
-                kind: BoxLive
-            }
+            boxLive[B](ud, box, children, nodes)
         }
         ui.Node.Scrolled(props, children) -> {
             let scroll = B.scrolledNew(props.vertical)
             let inner = B.boxNew(props.vertical, 0)
             B.scrolledSetChild(scroll, inner)
             B.scrolledSetVertical(scroll, props.vertical)
-            let id = allocNode(nodes, scroll)
-            let kids = createChildren[B](ud, children, nodes)
-            Live {
-                id: id
-                native: scroll
-                container: inner
-                kids: mountAll[B](inner, kids)
-                kind: ScrolledLive
-            }
+            mountLive[B](ud, allocNode(nodes, scroll), scroll, inner, children, nodes, ScrolledLive)
         }
         ui.Node.Split(props, children) -> {
             if B.supports(Feature.SplitPane) {
                 let pane = B.splitNew(props.vertical, props.position)
-                let id = allocNode(nodes, pane)
-                let kids = createChildren[B](ud, children, nodes)
-                Live {
-                    id: id
-                    native: pane
-                    container: pane
-                    kids: mountAll[B](pane, kids)
-                    kind: SplitLive
-                }
+                mountLive[B](ud, allocNode(nodes, pane), pane, pane, children, nodes, SplitLive)
             } else {
                 let box = B.boxNew(props.vertical, B.spacePx(ui.Space.Small))
-                let id = allocNode(nodes, box)
-                let kids = createChildren[B](ud, children, nodes)
-                Live {
-                    id: id
-                    native: box
-                    container: box
-                    kids: mountAll[B](box, kids)
-                    kind: BoxLive
-                }
+                boxLive[B](ud, box, children, nodes)
             }
         }
         ui.Node.List(props, children) -> {
             let box = B.boxNew(true, B.spacePx(props.spacing))
-            let id = allocNode(nodes, box)
-            let kids = createChildren[B](ud, children, nodes)
-            Live {
-                id: id
-                native: box
-                container: box
-                kids: mountAll[B](box, kids)
-                kind: BoxLive
-            }
+            boxLive[B](ud, box, children, nodes)
         }
         ui.Node.Fragment(children) -> {
             // normalizeRoot removes fragments before reconcile reaches this arm.
             let box = B.boxNew(true, 0)
-            let id = allocNode(nodes, box)
-            let kids = createChildren[B](ud, children, nodes)
-            Live {
-                id: id
-                native: box
-                container: box
-                kids: mountAll[B](box, kids)
-                kind: BoxLive
-            }
+            boxLive[B](ud, box, children, nodes)
         }
         ui.Node.Label(props) -> {
             let label = B.labelNew()
             B.labelSetText(label, &props.text)
             B.labelSetSelectable(label, props.selectable)
-            let id = allocNode(nodes, label)
-            Live {
-                id: id
-                native: label
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
+            newLeaf(nodes, label)
         }
         ui.Node.Button(props) -> {
             let btn = B.buttonNew()
@@ -273,13 +239,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
             let id = allocNode(nodes, btn)
             setHandlers(nodes, id, props.on_click, nopText, nopBool)
             B.buttonOnClick(btn, ud, id)
-            Live {
-                id: id
-                native: btn
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
+            leafLive(id, btn)
         }
         ui.Node.TextField(props) -> {
             let entry = B.entryNew()
@@ -289,13 +249,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
             let id = allocNode(nodes, entry)
             setHandlers(nodes, id, nop, props.on_change, nopBool)
             B.entryOnChange(entry, ud, id)
-            Live {
-                id: id
-                native: entry
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
+            leafLive(id, entry)
         }
         ui.Node.TextArea(props) -> {
             if B.supports(Feature.MultilineText) {
@@ -304,13 +258,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
                 let id = allocNode(nodes, area)
                 setHandlers(nodes, id, nop, props.on_change, nopBool)
                 B.textAreaOnChange(area, ud, id)
-                Live {
-                    id: id
-                    native: area
-                    container: nullMut()
-                    kids: Array.empty[Live]()
-                    kind: LeafLive
-                }
+                leafLive(id, area)
             } else {
                 let entry = B.entryNew()
                 B.entrySetText(entry, &props.value)
@@ -318,13 +266,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
                 let id = allocNode(nodes, entry)
                 setHandlers(nodes, id, nop, props.on_change, nopBool)
                 B.entryOnChange(entry, ud, id)
-                Live {
-                    id: id
-                    native: entry
-                    container: nullMut()
-                    kids: Array.empty[Live]()
-                    kind: LeafLive
-                }
+                leafLive(id, entry)
             }
         }
         ui.Node.Checkbox(props) -> {
@@ -334,49 +276,22 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
             let id = allocNode(nodes, check)
             setHandlers(nodes, id, nop, nopText, props.on_change)
             B.checkOnToggle(check, ud, id)
-            Live {
-                id: id
-                native: check
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
+            leafLive(id, check)
         }
         ui.Node.StatusPage(props) -> {
             let page = B.statusNew()
             B.statusSetTitle(page, &props.title)
             B.statusSetDescription(page, &props.description)
-            let id = allocNode(nodes, page)
-            Live {
-                id: id
-                native: page
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
+            newLeaf(nodes, page)
         }
         ui.Node.Progress(props) -> {
             let bar = B.progressNew()
             B.progressSetFraction(bar, props.fraction)
-            let id = allocNode(nodes, bar)
-            Live {
-                id: id
-                native: bar
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
+            newLeaf(nodes, bar)
         }
         ui.Node.Separator -> {
             let sep = B.separatorNew()
-            let id = allocNode(nodes, sep)
-            Live {
-                id: id
-                native: sep
-                container: nullMut()
-                kids: Array.empty[Live]()
-                kind: LeafLive
-            }
+            newLeaf(nodes, sep)
         }
     }
 }
@@ -459,6 +374,20 @@ fn kindMismatch() -> Void {
     let _ = missing.expect("updateNode: kind mismatch")
 }
 
+fn reconcileInto[B: Backend](
+    ud: *mut u8,
+    oldChildren: &Array[ui.Element],
+    newChildren: &Array[ui.Element],
+    current: Live,
+    nodes: &mut NodeTable,
+) -> Live {
+    let mut live = current
+    let container = live.container
+    let oldKids = move live.kids
+    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
+    live
+}
+
 fn updateNode[B: Backend](
     ud: *mut u8,
     oldEl: &ui.Element,
@@ -472,9 +401,7 @@ fn updateNode[B: Backend](
             match &oldEl.node {
                 ui.Node.Window(_, oldChildren) -> {
                     B.windowSetTitle(live.native, &props.title)
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
                 }
                 _ -> kindMismatch()
             }
@@ -485,9 +412,7 @@ fn updateNode[B: Backend](
                     B.boxSetSpacing(live.native, B.spacePx(props.spacing))
                     B.boxSetAlign(live.native, props.align)
                     B.boxSetMargin(live.native, B.spacePx(props.margin))
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
                 }
                 _ -> kindMismatch()
             }
@@ -498,9 +423,7 @@ fn updateNode[B: Backend](
                     B.boxSetSpacing(live.native, B.spacePx(props.spacing))
                     B.boxSetAlign(live.native, props.align)
                     B.boxSetMargin(live.native, B.spacePx(props.margin))
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
                 }
                 _ -> kindMismatch()
             }
@@ -510,9 +433,7 @@ fn updateNode[B: Backend](
                 ui.Node.Scrolled(_, oldChildren) -> {
                     B.scrolledSetVertical(live.native, props.vertical)
                     B.boxSetVertical(live.container, props.vertical)
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
                 }
                 _ -> kindMismatch()
             }
@@ -525,9 +446,7 @@ fn updateNode[B: Backend](
                     } else {
                         B.boxSetVertical(live.native, props.vertical)
                     }
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
                 }
                 _ -> kindMismatch()
             }
@@ -536,9 +455,7 @@ fn updateNode[B: Backend](
             match &oldEl.node {
                 ui.Node.List(_, oldChildren) -> {
                     B.boxSetSpacing(live.native, B.spacePx(props.spacing))
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
                 }
                 _ -> kindMismatch()
             }
@@ -546,9 +463,7 @@ fn updateNode[B: Backend](
         ui.Node.Fragment(newChildren) -> {
             match &oldEl.node {
                 ui.Node.Fragment(oldChildren) -> {
-                    let container = live.container
-                    let oldKids = move live.kids
-                    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
                 }
                 _ -> kindMismatch()
             }

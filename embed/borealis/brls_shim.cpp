@@ -26,7 +26,7 @@ enum EventKind : int32_t
 };
 
 std::atomic<bool> g_dirty{ false };
-void* g_ud                    = nullptr;
+std::atomic<void*> g_ud{ nullptr };
 int g_sync                    = 0;
 bool g_tearing_down           = false;
 brls::Activity* g_activity    = nullptr;
@@ -40,9 +40,10 @@ std::string str(const char* utf8) { return utf8 ? std::string(utf8) : std::strin
 
 void emit(int64_t node, int32_t kind, int64_t iparam, const char* text)
 {
-    if (syncing() || g_tearing_down || !g_ud)
+    void* ud = g_ud.load(std::memory_order_acquire);
+    if (syncing() || g_tearing_down || !ud)
         return;
-    kg_chino_tk_event(g_ud, node, kind, iparam, text);
+    kg_chino_tk_event(ud, node, kind, iparam, text);
 }
 
 NVGcolor themeColor(const char* name) { return brls::Application::getTheme()[name]; }
@@ -262,13 +263,13 @@ extern "C" {
 
 int32_t kg_tk_run(void* ud, const char* title)
 {
-    if (g_ud)
+    if (g_ud.load(std::memory_order_acquire))
         return 2;
     if (!brls::Application::init())
         return 1;
     brls::Application::createWindow(str(title));
 
-    g_ud           = ud;
+    g_ud.store(ud, std::memory_order_release);
     g_tearing_down = false;
     g_dirty.store(false);
 
@@ -291,7 +292,7 @@ int32_t kg_tk_run(void* ud, const char* title)
         }
     }
 
-    g_ud       = nullptr;
+    g_ud.store(nullptr, std::memory_order_release);
     g_activity = nullptr;
     g_shown    = nullptr;
     return 0;
@@ -305,8 +306,8 @@ int32_t kg_tk_space_px(int32_t level)
 
 void kg_tk_schedule(void* ud)
 {
-    if (ud && ud == g_ud)
-        g_dirty.store(true);
+    if (ud && ud == g_ud.load(std::memory_order_acquire))
+        g_dirty.store(true, std::memory_order_release);
 }
 
 void kg_tk_quit() { brls::Application::quit(); }

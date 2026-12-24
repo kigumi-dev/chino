@@ -2,6 +2,7 @@
 #include <citro2d.h>
 
 #include <math.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -78,8 +79,8 @@ struct Widget
 
 static u32 C_BG, C_TEXT, C_MUTED, C_ACCENT, C_FOCUS, C_SEPARATOR, C_CARD, C_SHADOW, C_DANGER, C_TRACK, C_HEADER_LINE;
 
-static void* g_ud;
-static bool g_dirty;
+static _Atomic(void*) g_ud;
+static atomic_bool g_dirty;
 static bool g_layout_dirty = true;
 static bool g_quit;
 static bool g_tearing_down;
@@ -227,9 +228,10 @@ static bool syncing(void) { return g_sync > 0; }
 
 static void emit(Widget* w, int32_t kind, int64_t iparam, const char* text)
 {
-    if (!w->bound || syncing() || g_tearing_down || !g_ud)
+    void* ud = atomic_load_explicit(&g_ud, memory_order_acquire);
+    if (!w->bound || syncing() || g_tearing_down || !ud)
         return;
-    kg_chino_tk_event(g_ud, w->node, kind, iparam, text);
+    kg_chino_tk_event(ud, w->node, kind, iparam, text);
 }
 
 static bool focusable(Widget* w)
@@ -1085,7 +1087,7 @@ static void initColors(void)
 int32_t kg_tk_run(void* ud, const char* title)
 {
     (void)title;
-    if (g_ud)
+    if (atomic_load_explicit(&g_ud, memory_order_acquire))
         return 2;
     gfxInitDefault();
     if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE))
@@ -1101,7 +1103,7 @@ int32_t kg_tk_run(void* ud, const char* title)
     g_measure_buf  = C2D_TextBufNew(1024);
     initColors();
 
-    g_ud           = ud;
+    atomic_store_explicit(&g_ud, ud, memory_order_release);
     g_quit         = false;
     g_tearing_down = false;
     kg_chino_tk_activate(ud);
@@ -1135,9 +1137,8 @@ int32_t kg_tk_run(void* ud, const char* title)
             g_pending_input = NULL;
             runKeyboard(w);
         }
-        if (g_dirty)
+        if (atomic_exchange_explicit(&g_dirty, false, memory_order_acq_rel))
         {
-            g_dirty = false;
             kg_chino_tk_render(ud);
         }
         if (g_layout_dirty)
@@ -1150,7 +1151,7 @@ int32_t kg_tk_run(void* ud, const char* title)
     g_sync++;
     kg_chino_tk_teardown(ud);
     g_sync--;
-    g_ud    = NULL;
+    atomic_store_explicit(&g_ud, NULL, memory_order_release);
     g_shown = NULL;
     g_focus = NULL;
 
@@ -1170,8 +1171,8 @@ int32_t kg_tk_space_px(int32_t level)
 
 void kg_tk_schedule(void* ud)
 {
-    if (ud && ud == g_ud)
-        g_dirty = true;
+    if (ud && ud == atomic_load_explicit(&g_ud, memory_order_acquire))
+        atomic_store_explicit(&g_dirty, true, memory_order_release);
 }
 
 void kg_tk_quit(void) { g_quit = true; }

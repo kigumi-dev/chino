@@ -210,6 +210,33 @@ pub fn grow(el: Element) -> Element {
     }
 }
 
+/// Wraps a view function so its root window uses the given title.
+pub fn titled(view: escaping fn() -> Element, title: String) -> fn() -> Element {
+    () => {
+        let Element {
+            key: key
+            grow: grow
+            node: node
+        } = view()
+        match node {
+            Node.Window(_, children) -> Element {
+                key: key
+                grow: grow
+                node: Node.Window(WindowProps { title: title.clone() }, children)
+            }
+            other -> Element {
+                key: key
+                grow: grow
+                node: Node.Window(WindowProps { title: title.clone() }, Array.of(Element {
+                    key: None
+                    grow: false
+                    node: other
+                }))
+            }
+        }
+    }
+}
+
 /// Creates an empty fragment element.
 pub fn empty() -> Element {
     Element {

@@ -1,12 +1,100 @@
+import embed from github.com/kigumi-dev/chino/embed
 import ui from github.com/kigumi-dev/chino
 import win from github.com/kigumi-dev/chino/win
 
-/// Runs setup on the default Windows backend (check-only until Windows hosting is supported).
+/// Backend selected by the app launcher.
+pub type Backend =
+    | PlatformDefault
+    | Windows
+    | Embed
+
+/// Launcher options shared by the facade and every backend.
+pub type RunOptions = {
+    /// Window title used when the backend exposes one.
+    pub title String
+    /// Application identifier used by desktop backends.
+    pub application_id String
+    /// Initial window width in logical pixels where supported.
+    pub width Int
+    /// Initial window height in logical pixels where supported.
+    pub height Int
+    /// Selected native backend implementation.
+    pub backend Backend
+}
+
+/// Returns default launcher options using the platform default backend.
+pub fn RunOptions.default() -> RunOptions {
+    RunOptions {
+        title: "chino"
+        application_id: "dev.kigumi.chino"
+        width: 800
+        height: 600
+        backend: Backend.PlatformDefault
+    }
+}
+
+fn winOptions(options: &RunOptions) -> win.RunOptions {
+    win.RunOptions {
+        title: options.title.clone()
+        application_id: options.application_id.clone()
+        width: options.width
+        height: options.height
+    }
+}
+
+fn embedOptions(options: &RunOptions) -> embed.RunOptions {
+    embed.RunOptions {
+        title: options.title.clone()
+        application_id: options.application_id.clone()
+        width: options.width
+        height: options.height
+    }
+}
+
+static mut active_backend: Int = 1
+
+/// Runs setup with the selected Windows backend and launcher options.
+pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    match options.backend {
+        Backend.PlatformDefault -> {
+            unsafe {
+                active_backend = 1
+            }
+            win.runConfigured(winOptions(&options), setup)
+        }
+        Backend.Windows -> {
+            unsafe {
+                active_backend = 1
+            }
+            win.runConfigured(winOptions(&options), setup)
+        }
+        Backend.Embed -> {
+            unsafe {
+                active_backend = 2
+            }
+            embed.runConfigured(embedOptions(&options), setup)
+        }
+    }
+}
+
+/// Runs setup with default launcher options.
 pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
-    win.run(setup)
+    runConfigured(RunOptions.default(), setup)
 }
 
 /// Alias for run.
 pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     run(setup)
+}
+
+/// Installs the close predicate on the active launcher backend.
+pub fn setCloseGuard(guard: escaping fn() -> Bool) {
+    let selected = unsafe {
+        active_backend
+    }
+    if selected == 2 {
+        embed.setCloseGuard(guard)
+    } else {
+        win.setCloseGuard(guard)
+    }
 }

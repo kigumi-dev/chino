@@ -89,7 +89,7 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
         cSchedule(ud)
     }, Some(driver.waker()))
     cPrepare(ud)
-    let viewFn = setup(rt)
+    let viewFn = ui.titled(setup(rt), options.title.clone())
     cPrepare(nullMut())
     reconcile.setView(ud, rt.drained(viewFn))
 

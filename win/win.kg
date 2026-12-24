@@ -69,7 +69,6 @@ pub fn setCloseGuard(guard: escaping fn() -> Bool) {
 
 /// Windows backend is unsupported: the native Source cannot be linked until Kigumi allows a Windows host.
 pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
-    let _ = &options
     let pin = reconcile.pinState()
     let ud = pin.ptr()
     unsafe {
@@ -87,7 +86,7 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
             kg_win_schedule(ud)
         }
     }, Some(driver.waker()))
-    let viewFn = setup(rt)
+    let viewFn = ui.titled(setup(rt), options.title.clone())
     reconcile.setView(ud, rt.drained(viewFn))
 
     let status = unsafe {

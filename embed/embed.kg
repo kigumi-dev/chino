@@ -103,7 +103,7 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
             kg_tk_schedule(ud)
         }
     }, wakeFn, wakeId)
-    reconcile.setView(ud, rt.drained(setup(rt)))
+    reconcile.setView(ud, rt.drained(ui.titled(setup(rt), options.title.clone())))
     let status = reconcile.withCStr(&options.title, (p: *const u8) => {
         unsafe {
             kg_tk_run(ud, p)

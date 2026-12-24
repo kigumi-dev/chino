@@ -1,0 +1,64 @@
+import embed from github.com/kigumi-dev/chino/embed
+import ui from github.com/kigumi-dev/chino
+
+/// Backend selected by the app launcher.
+pub type Backend =
+    | PlatformDefault
+    | Embed
+
+/// Launcher options shared by the facade and every backend.
+pub type RunOptions = {
+    /// Window title used when the backend exposes one.
+    pub title String
+    /// Application identifier used by desktop backends.
+    pub application_id String
+    /// Initial window width in logical pixels where supported.
+    pub width Int
+    /// Initial window height in logical pixels where supported.
+    pub height Int
+    /// Selected native backend implementation.
+    pub backend Backend
+}
+
+/// Returns default launcher options using the embedded backend.
+pub fn RunOptions.default() -> RunOptions {
+    RunOptions {
+        title: "chino"
+        application_id: "dev.kigumi.chino"
+        width: 800
+        height: 600
+        backend: Backend.PlatformDefault
+    }
+}
+
+fn embedOptions(options: &RunOptions) -> embed.RunOptions {
+    embed.RunOptions {
+        title: options.title.clone()
+        application_id: options.application_id.clone()
+        width: options.width
+        height: options.height
+    }
+}
+
+/// Runs setup with the embedded backend and launcher options.
+pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    match options.backend {
+        Backend.PlatformDefault -> embed.runConfigured(embedOptions(&options), setup)
+        Backend.Embed -> embed.runConfigured(embedOptions(&options), setup)
+    }
+}
+
+/// Runs setup with default launcher options.
+pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    runConfigured(RunOptions.default(), setup)
+}
+
+/// Alias for run.
+pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    run(setup)
+}
+
+/// Installs the close predicate on the embedded backend.
+pub fn setCloseGuard(guard: escaping fn() -> Bool) {
+    embed.setCloseGuard(guard)
+}

@@ -1,12 +1,119 @@
-import ui from github.com/kigumi-dev/chino
 import adw from github.com/kigumi-dev/chino/adw
+import gtk from github.com/kigumi-dev/chino/gtk
+import qt from github.com/kigumi-dev/chino/qt
+import ui from github.com/kigumi-dev/chino
 
-/// Runs setup on the default Linux backend (libadwaita).
+/// Backend selected by the app launcher.
+pub type Backend =
+    | PlatformDefault
+    | Adwaita
+    | Gtk
+    | Qt
+
+/// Launcher options shared by the facade and every backend.
+pub type RunOptions = {
+    /// Window title used when the backend exposes one.
+    pub title String
+    /// Application identifier used by desktop backends.
+    pub application_id String
+    /// Initial window width in logical pixels where supported.
+    pub width Int
+    /// Initial window height in logical pixels where supported.
+    pub height Int
+    /// Selected native backend implementation.
+    pub backend Backend
+}
+
+/// Returns default launcher options using the platform default backend.
+pub fn RunOptions.default() -> RunOptions {
+    RunOptions {
+        title: "chino"
+        application_id: "dev.kigumi.chino"
+        width: 800
+        height: 600
+        backend: Backend.PlatformDefault
+    }
+}
+
+static mut active_backend: Int = 1
+
+fn adwOptions(options: &RunOptions) -> adw.RunOptions {
+    adw.RunOptions {
+        title: options.title.clone()
+        application_id: options.application_id.clone()
+        width: options.width
+        height: options.height
+    }
+}
+
+fn gtkOptions(options: &RunOptions) -> gtk.RunOptions {
+    gtk.RunOptions {
+        title: options.title.clone()
+        application_id: options.application_id.clone()
+        width: options.width
+        height: options.height
+    }
+}
+
+fn qtOptions(options: &RunOptions) -> qt.RunOptions {
+    qt.RunOptions {
+        title: options.title.clone()
+        application_id: options.application_id.clone()
+        width: options.width
+        height: options.height
+    }
+}
+
+/// Runs setup with the selected Linux backend and launcher options.
+pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    match options.backend {
+        Backend.PlatformDefault -> {
+            unsafe {
+                active_backend = 1
+            }
+            adw.runConfigured(adwOptions(&options), setup)
+        }
+        Backend.Adwaita -> {
+            unsafe {
+                active_backend = 1
+            }
+            adw.runConfigured(adwOptions(&options), setup)
+        }
+        Backend.Gtk -> {
+            unsafe {
+                active_backend = 2
+            }
+            gtk.runConfigured(gtkOptions(&options), setup)
+        }
+        Backend.Qt -> {
+            unsafe {
+                active_backend = 3
+            }
+            qt.runConfigured(qtOptions(&options), setup)
+        }
+    }
+}
+
+/// Runs setup with default launcher options.
 pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
-    adw.run(setup)
+    runConfigured(RunOptions.default(), setup)
 }
 
 /// Alias for run.
 pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     run(setup)
+}
+
+/// Installs the close predicate on the active launcher backend.
+pub fn setCloseGuard(guard: escaping fn() -> Bool) {
+    let selected = unsafe {
+        active_backend
+    }
+    if selected == 3 {
+        qt.setCloseGuard(guard)
+    } else if selected == 2 {
+        gtk.setCloseGuard(guard)
+    } else {
+        adw.setCloseGuard(guard)
+    }
 }

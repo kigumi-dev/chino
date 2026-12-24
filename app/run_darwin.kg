@@ -1,12 +1,100 @@
-import ui from github.com/kigumi-dev/chino
+import embed from github.com/kigumi-dev/chino/embed
 import mac from github.com/kigumi-dev/chino/mac
+import ui from github.com/kigumi-dev/chino
 
-/// Runs setup on the default macOS backend (unverified).
+/// Backend selected by the app launcher.
+pub type Backend =
+    | PlatformDefault
+    | Mac
+    | Embed
+
+/// Launcher options shared by the facade and every backend.
+pub type RunOptions = {
+    /// Window title used when the backend exposes one.
+    pub title String
+    /// Application identifier used by desktop backends.
+    pub application_id String
+    /// Initial window width in logical pixels where supported.
+    pub width Int
+    /// Initial window height in logical pixels where supported.
+    pub height Int
+    /// Selected native backend implementation.
+    pub backend Backend
+}
+
+/// Returns default launcher options using the platform default backend.
+pub fn RunOptions.default() -> RunOptions {
+    RunOptions {
+        title: "chino"
+        application_id: "dev.kigumi.chino"
+        width: 800
+        height: 600
+        backend: Backend.PlatformDefault
+    }
+}
+
+fn macOptions(options: &RunOptions) -> mac.RunOptions {
+    mac.RunOptions {
+        title: options.title.clone()
+        application_id: options.application_id.clone()
+        width: options.width
+        height: options.height
+    }
+}
+
+fn embedOptions(options: &RunOptions) -> embed.RunOptions {
+    embed.RunOptions {
+        title: options.title.clone()
+        application_id: options.application_id.clone()
+        width: options.width
+        height: options.height
+    }
+}
+
+static mut active_backend: Int = 1
+
+/// Runs setup with the selected macOS backend and launcher options.
+pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    match options.backend {
+        Backend.PlatformDefault -> {
+            unsafe {
+                active_backend = 1
+            }
+            mac.runConfigured(macOptions(&options), setup)
+        }
+        Backend.Mac -> {
+            unsafe {
+                active_backend = 1
+            }
+            mac.runConfigured(macOptions(&options), setup)
+        }
+        Backend.Embed -> {
+            unsafe {
+                active_backend = 2
+            }
+            embed.runConfigured(embedOptions(&options), setup)
+        }
+    }
+}
+
+/// Runs setup with default launcher options.
 pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
-    mac.run(setup)
+    runConfigured(RunOptions.default(), setup)
 }
 
 /// Alias for run.
 pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     run(setup)
+}
+
+/// Installs the close predicate on the active launcher backend.
+pub fn setCloseGuard(guard: escaping fn() -> Bool) {
+    let selected = unsafe {
+        active_backend
+    }
+    if selected == 2 {
+        embed.setCloseGuard(guard)
+    } else {
+        mac.setCloseGuard(guard)
+    }
 }

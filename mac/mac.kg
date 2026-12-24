@@ -69,7 +69,6 @@ pub fn setCloseGuard(guard: escaping fn() -> Bool) {
 
 /// Runs setup with the given launcher options on this backend.
 pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
-    let _ = &options
     let pin = reconcile.pinState()
     let ud = pin.ptr()
     unsafe {
@@ -85,7 +84,7 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
     let rt = ui.Runtime.new(() => {
         cSchedule(ud)
     }, Some(driver.waker()))
-    let viewFn = setup(rt)
+    let viewFn = ui.titled(setup(rt), options.title.clone())
     reconcile.setView(ud, rt.drained(viewFn))
 
     let status = cRun(ud)

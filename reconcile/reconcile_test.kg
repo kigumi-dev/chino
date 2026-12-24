@@ -1787,3 +1787,61 @@ test "flooding inbox drains at capacity and keeps rendering" {
     }, 2)?
     destroyState[Fake](&mut state)
 }
+
+fn lcgNext(s: Int) -> Int {
+    (s * 1103515245 + 12345) % 2147483648
+}
+
+fn randomOrder(seed: &mut Int, universe: Int) -> Array[Int] {
+    let mut pool = Array.empty[Int]()
+    for k in 0..universe {
+        pool.push(k)
+    }
+    let mut out = Array.empty[Int]()
+    *seed = lcgNext(*seed)
+    let want = (*seed / 65536) % (universe + 1)
+    for _ in 0..want {
+        if pool.len() == 0 {
+            break
+        }
+        *seed = lcgNext(*seed)
+        let idx = ((*seed / 65536) % pool.len().toInt().expect("pool len")).toUsize().expect("idx")
+        let v = pool.takeAt(idx)
+        out.push(v.unwrapOr(0))
+    }
+    out
+}
+
+fn randomCase(seed0: Int, universe: Int, rounds: Int) -> Bool {
+    let mut st = createState()
+    let mut seed = seed0
+    for r in 0..rounds {
+        let order = randomOrder(&mut seed, universe)
+        commitRender[Fake](&mut st, nullMut(), keyedNumbered(&order))
+        let want = if order.len() == 0 {
+            "window[box[box]]"
+        } else {
+            numberedDump(&order)
+        }
+        if treeDump(&st) != want {
+            return false
+        }
+    }
+    true
+}
+
+test "rev random reorder 1" {
+    test.expectEq(randomCase(1, 6, 60), true)?
+}
+test "rev random reorder 2" {
+    test.expectEq(randomCase(77, 8, 60), true)?
+}
+test "rev random reorder 3" {
+    test.expectEq(randomCase(12345, 5, 80), true)?
+}
+test "rev random reorder 4" {
+    test.expectEq(randomCase(99991, 10, 50), true)?
+}
+test "rev random reorder 5" {
+    test.expectEq(randomCase(424242, 7, 70), true)?
+}

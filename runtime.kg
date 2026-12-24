@@ -50,11 +50,11 @@ pub fn Runtime.invalidate(self) {
     (self.markDirty)()
 }
 
-/// The sending side of a bounded queue that any thread may post to; the UI thread hands each value to the handler before the next render.
 /// Why an inbox could not be created.
 pub type InboxError =
     | InvalidCapacity
 
+/// The sending side of a bounded queue that any thread may post to; the UI thread hands each value to the handler before the next render.
 pub type Inbox[T] = {
     tx sync.Sender[T]
     wake task.Waker?
@@ -173,7 +173,7 @@ fn Runtime.drain(self) {
     }
 }
 
-/// Closes every Inbox: later posts return false. Backends call it after the event loop ends.
+/// Closes every Inbox: later posts return Err(Closed). Backends call it after the event loop ends.
 pub fn Runtime.shutdown(self) {
     self.drains.withMut((a: &mut Array[fn() -> Bool]) => a.clear())
 }

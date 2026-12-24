@@ -38,6 +38,7 @@
 #include <winrt/Windows.System.h>
 
 #include <atomic>
+#include <mutex>
 #include <cstdint>
 #include <string>
 
@@ -72,6 +73,7 @@ static bool g_bootstrap_initialized = false;
 static std::atomic<uint64_t> g_generation{ 0 };
 static void* g_ud = nullptr;
 static wdisp::DispatcherQueue g_dispatcher{ nullptr };
+static std::mutex g_dispatcher_lock;
 static wux::Application g_app{ nullptr };
 
 // Every handle passed across the C ABI points at one of these heap objects.
@@ -157,6 +159,7 @@ void ChinoApp::OnLaunched(wux::LaunchActivatedEventArgs const&) {
     if (!g_dispatcher) {
         auto dq = wdisp::DispatcherQueue::GetForCurrentThread();
         if (dq) {
+            std::lock_guard<std::mutex> lock(g_dispatcher_lock);
             g_dispatcher = dq;
         }
     }
@@ -207,7 +210,10 @@ extern "C" int32_t kg_win_run(void* ud) {
     }
 
     g_app = nullptr;
-    g_dispatcher = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_dispatcher_lock);
+        g_dispatcher = nullptr;
+    }
     g_ud = nullptr;
     return rc;
 }
@@ -218,7 +224,10 @@ extern "C" void kg_win_cleanup(void) {
     g_scheduled.store(false);
     g_ud = nullptr;
     g_app = nullptr;
-    g_dispatcher = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_dispatcher_lock);
+        g_dispatcher = nullptr;
+    }
 #if defined(CHINO_WIN_BOOTSTRAP)
     if (g_bootstrap_initialized) {
         MddBootstrapShutdown();
@@ -239,7 +248,11 @@ extern "C" void kg_win_schedule(void* ud) {
     if (g_scheduled.exchange(true)) {
         return;
     }
-    auto dq = g_dispatcher;
+    wdisp::DispatcherQueue dq{ nullptr };
+    {
+        std::lock_guard<std::mutex> lock(g_dispatcher_lock);
+        dq = g_dispatcher;
+    }
     if (!dq) {
         g_scheduled.store(false);
         return;
@@ -289,6 +302,7 @@ extern "C" void* kg_win_window_new(void) {
     if (!g_dispatcher) {
         auto dq = w->window.DispatcherQueue();
         if (dq) {
+            std::lock_guard<std::mutex> lock(g_dispatcher_lock);
             g_dispatcher = dq;
         }
     }

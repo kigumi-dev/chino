@@ -24,7 +24,7 @@ extern void kg_chino_mac_event(void *ud, int64_t node, int32_t kind, int64_t ipa
 // Process-wide UI state. Widgets, events, and rendering run on the main thread.
 // ---------------------------------------------------------------------------
 static bool g_syncing = false;
-static bool g_closed = false;
+static int g_closed = 0; // accessed via __atomic builtins
 static int g_scheduled = 0; // accessed via __atomic builtins
 static uint64_t g_generation = 0;
 static void *g_ud = NULL;
@@ -188,7 +188,7 @@ static void kg_mac_stop_loop(void) {
 
 - (void)windowWillClose:(NSNotification *)notification {
     (void)notification;
-    g_closed = true;
+    __atomic_store_n(&g_closed, 1, __ATOMIC_RELEASE);
     kg_mac_stop_loop();
 }
 @end
@@ -222,7 +222,7 @@ static void kg_mac_stop_loop(void) {
 
 - (void)applicationWillTerminate:(NSNotification *)notification {
     (void)notification;
-    g_closed = true;
+    __atomic_store_n(&g_closed, 1, __ATOMIC_RELEASE);
 }
 @end
 
@@ -488,7 +488,7 @@ static void KgFreeHandle(KgHandle *h) {
 int32_t kg_mac_run(void *ud) {
     __atomic_add_fetch(&g_generation, 1, __ATOMIC_ACQ_REL);
     g_ud = ud;
-    g_closed = false;
+    __atomic_store_n(&g_closed, 0, __ATOMIC_RELEASE);
     g_syncing = false;
     __atomic_store_n(&g_scheduled, 0, __ATOMIC_RELEASE);
 
@@ -521,7 +521,7 @@ int32_t kg_mac_run(void *ud) {
 
 void kg_mac_cleanup(void) {
     g_syncing = false;
-    g_closed = true;
+    __atomic_store_n(&g_closed, 1, __ATOMIC_RELEASE);
     if (g_app_delegate) {
         [NSApp setDelegate:nil];
         [g_app_delegate release];
@@ -535,7 +535,7 @@ void kg_mac_cleanup(void) {
 }
 
 void kg_mac_schedule(void *ud) {
-    if (g_closed) {
+    if (__atomic_load_n(&g_closed, __ATOMIC_ACQUIRE)) {
         return;
     }
     if (__atomic_exchange_n(&g_scheduled, 1, __ATOMIC_ACQ_REL)) {

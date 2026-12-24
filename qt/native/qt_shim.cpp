@@ -22,6 +22,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <mutex>
 
 #include <atomic>
 #include <cstdint>
@@ -58,6 +59,7 @@ static bool g_syncing = false;
 static std::atomic<bool> g_closed{ false };
 static std::atomic<bool> g_scheduled{ false };
 static QApplication* g_app = nullptr;
+static std::mutex g_app_lock;
 static void* g_ud = nullptr;
 static void* g_prepared_ud = nullptr;
 static int32_t g_window_width = 800;
@@ -128,7 +130,10 @@ extern "C" int32_t kg_qt_run(void* ud, const char* application_id, int32_t width
     if (application_id && application_id[0] != '\0') {
         app->setApplicationName(fromUtf8(application_id));
     }
-    g_app = app;
+    {
+        std::lock_guard<std::mutex> lock(g_app_lock);
+        g_app = app;
+    }
 
     QObject::connect(app, &QCoreApplication::aboutToQuit, []() {
         g_closed.store(true);
@@ -145,9 +150,12 @@ extern "C" void kg_qt_cleanup(void) {
     g_syncing = false;
     g_closed.store(true);
     g_scheduled.store(false);
-    if (g_app) {
-        delete g_app;
-        g_app = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_app_lock);
+        if (g_app) {
+            delete g_app;
+            g_app = nullptr;
+        }
     }
     g_ud = nullptr;
     g_prepared_ud = nullptr;
@@ -157,6 +165,7 @@ extern "C" void kg_qt_schedule(void* ud) {
     if (g_closed.load()) {
         return;
     }
+    std::lock_guard<std::mutex> lock(g_app_lock);
     if (g_scheduled.exchange(true)) {
         return;
     }

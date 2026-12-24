@@ -1377,6 +1377,8 @@ test "autofocus runs only when a widget is mounted" {
     let submitBefore = unsafe {
         entrySubmitCount
     }
+    let detachedBefore = fakeFocusDetached()
+    fakeResetEvents()
     let mut st = createState()
     commitRender[Fake](&mut st, nullMut(), focusView())
     test.expectEq(unsafe {
@@ -1385,6 +1387,9 @@ test "autofocus runs only when a widget is mounted" {
     test.expectEq(unsafe {
         entrySubmitCount
     } - submitBefore, 1)?
+    test.expectEq(fakeFocusDetached() - detachedBefore, 0)?
+    test.expectEq(fakeFocusedKind(), "textArea")?
+    test.expectEq(fakeEvents(), "PFFFF")?
     let focused = unsafe {
         focusCount
     }
@@ -1398,6 +1403,7 @@ test "autofocus runs only when a widget is mounted" {
     test.expectEq(unsafe {
         entrySubmitCount
     }, submitted)?
+    test.expectEq(fakeEvents(), "PFFFF")?
 }
 
 fn inboxRuntime() -> ui.Runtime {

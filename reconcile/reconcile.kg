@@ -158,10 +158,10 @@ fn mountAll[B: Backend](container: *mut u8, kids: Array[Live]) -> Array[Live] {
     kids
 }
 
-fn createChildren[B: Backend](ud: *mut u8, children: &Array[ui.Element], nodes: &mut NodeTable) -> Array[Live] {
+fn createChildren[B: Backend](ud: *mut u8, children: &Array[ui.Element], nodes: &mut NodeTable, focuses: &mut Array[*mut u8]) -> Array[Live] {
     let mut kids = Array.empty[Live]()
     for i in 0..children.len() {
-        let kid = createNode[B](ud, &children[i], nodes)
+        let kid = createNode[B](ud, &children[i], nodes, focuses)
         kids.push(kid)
     }
     kids
@@ -190,8 +190,9 @@ fn mountLive[B: Backend](
     children: &Array[ui.Element],
     nodes: &mut NodeTable,
     kind: LiveKind,
+    focuses: &mut Array[*mut u8],
 ) -> Live {
-    let kids = createChildren[B](ud, children, nodes)
+    let kids = createChildren[B](ud, children, nodes, focuses)
     Live {
         id: id
         native: native
@@ -202,8 +203,8 @@ fn mountLive[B: Backend](
     }
 }
 
-fn boxLive[B: Backend](ud: *mut u8, box: *mut u8, children: &Array[ui.Element], nodes: &mut NodeTable) -> Live {
-    mountLive[B](ud, allocNode(nodes, box), box, box, children, nodes, BoxLive)
+fn boxLive[B: Backend](ud: *mut u8, box: *mut u8, children: &Array[ui.Element], nodes: &mut NodeTable, focuses: &mut Array[*mut u8]) -> Live {
+    mountLive[B](ud, allocNode(nodes, box), box, box, children, nodes, BoxLive, focuses)
 }
 
 fn splitFraction(fraction: f64) -> f64 {
@@ -216,51 +217,51 @@ fn splitFraction(fraction: f64) -> f64 {
     }
 }
 
-fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -> Live {
+fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, focuses: &mut Array[*mut u8]) -> Live {
     let mut live = match &el.node {
         ui.Node.Window(props, children) -> {
             let win = B.windowNew()
             let root = B.boxNew(true, 0)
             B.windowSetContent(win, root)
             B.windowSetTitle(win, &props.title)
-            mountLive[B](ud, allocNode(nodes, win), win, root, children, nodes, WindowLive)
+            mountLive[B](ud, allocNode(nodes, win), win, root, children, nodes, WindowLive, focuses)
         }
         ui.Node.Column(props, children) -> {
             let box = B.boxNew(true, B.spacePx(props.spacing))
             B.boxSetAlign(box, props.align)
             B.boxSetMargin(box, B.spacePx(props.margin))
-            boxLive[B](ud, box, children, nodes)
+            boxLive[B](ud, box, children, nodes, focuses)
         }
         ui.Node.Row(props, children) -> {
             let box = B.boxNew(false, B.spacePx(props.spacing))
             B.boxSetAlign(box, props.align)
             B.boxSetMargin(box, B.spacePx(props.margin))
-            boxLive[B](ud, box, children, nodes)
+            boxLive[B](ud, box, children, nodes, focuses)
         }
         ui.Node.Scrolled(props, children) -> {
             let scroll = B.scrolledNew(props.vertical)
             let inner = B.boxNew(props.vertical, 0)
             B.scrolledSetChild(scroll, inner)
             B.scrolledSetVertical(scroll, props.vertical)
-            mountLive[B](ud, allocNode(nodes, scroll), scroll, inner, children, nodes, ScrolledLive)
+            mountLive[B](ud, allocNode(nodes, scroll), scroll, inner, children, nodes, ScrolledLive, focuses)
         }
         ui.Node.Split(props, children) -> {
             if B.supports(Feature.SplitPane) {
                 let pane = B.splitNew(props.vertical, splitFraction(props.fraction))
-                mountLive[B](ud, allocNode(nodes, pane), pane, pane, children, nodes, SplitLive)
+                mountLive[B](ud, allocNode(nodes, pane), pane, pane, children, nodes, SplitLive, focuses)
             } else {
                 let box = B.boxNew(props.vertical, B.spacePx(ui.Space.Small))
-                boxLive[B](ud, box, children, nodes)
+                boxLive[B](ud, box, children, nodes, focuses)
             }
         }
         ui.Node.List(props, children) -> {
             let box = B.boxNew(true, B.spacePx(props.spacing))
-            boxLive[B](ud, box, children, nodes)
+            boxLive[B](ud, box, children, nodes, focuses)
         }
         ui.Node.Fragment(children) -> {
             // normalizeRoot removes fragments before reconcile reaches this arm.
             let box = B.boxNew(true, 0)
-            boxLive[B](ud, box, children, nodes)
+            boxLive[B](ud, box, children, nodes, focuses)
         }
         ui.Node.Label(props) -> {
             let label = B.labelNew()
@@ -277,7 +278,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
             setHandlers(nodes, id, props.on_click, ui.nopText, ui.nopBool)
             B.buttonOnClick(btn, ud, id)
             if props.autofocus {
-                B.widgetFocus(btn)
+                focuses.push(btn)
             }
             leafLive(id, btn)
         }
@@ -292,7 +293,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
             B.entryOnChange(entry, ud, id)
             B.entryOnSubmit(entry, ud, id)
             if props.autofocus {
-                B.widgetFocus(entry)
+                focuses.push(entry)
             }
             leafLive(id, entry)
         }
@@ -304,7 +305,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
                 setHandlers(nodes, id, ui.nop, props.on_change, ui.nopBool)
                 B.textAreaOnChange(area, ud, id)
                 if props.autofocus {
-                    B.widgetFocus(area)
+                    focuses.push(area)
                 }
                 leafLive(id, area)
             } else {
@@ -315,7 +316,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
                 setHandlers(nodes, id, ui.nop, props.on_change, ui.nopBool)
                 B.entryOnChange(entry, ud, id)
                 if props.autofocus {
-                    B.widgetFocus(entry)
+                    focuses.push(entry)
                 }
                 leafLive(id, entry)
             }
@@ -328,7 +329,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
             setHandlers(nodes, id, ui.nop, ui.nopText, props.on_change)
             B.checkOnToggle(check, ud, id)
             if props.autofocus {
-                B.widgetFocus(check)
+                focuses.push(check)
             }
             leafLive(id, check)
         }
@@ -366,6 +367,7 @@ fn reconcileChildren[B: Backend](
     container: *mut u8,
     oldKids: Array[Live],
     nodes: &mut NodeTable,
+    focuses: &mut Array[*mut u8],
 ) -> Array[Live] {
     let plan = ui.planChildren(oldChildren, newChildren)
 
@@ -402,12 +404,12 @@ fn reconcileChildren[B: Backend](
                 match taken {
                     Some(Some(oldKid)) -> {
                         let oldEl = &oldChildren[oldIndex]
-                        let kid = updateNode[B](ud, oldEl, childEl, oldKid, nodes)
+                        let kid = updateNode[B](ud, oldEl, childEl, oldKid, nodes, focuses)
                         B.boxReorder(container, kid.native, pos)
                         newKids.push(kid)
                     }
                     _ -> {
-                        let kid = createNode[B](ud, childEl, nodes)
+                        let kid = createNode[B](ud, childEl, nodes, focuses)
                         B.boxInsert(container, kid.native, pos)
                         if kid.grow {
                             B.widgetSetGrow(kid.native, true)
@@ -417,7 +419,7 @@ fn reconcileChildren[B: Backend](
                 }
             }
             None -> {
-                let kid = createNode[B](ud, childEl, nodes)
+                let kid = createNode[B](ud, childEl, nodes, focuses)
                 B.boxInsert(container, kid.native, pos)
                 if kid.grow {
                     B.widgetSetGrow(kid.native, true)
@@ -440,11 +442,12 @@ fn reconcileInto[B: Backend](
     newChildren: &Array[ui.Element],
     current: Live,
     nodes: &mut NodeTable,
+    focuses: &mut Array[*mut u8],
 ) -> Live {
     let mut live = current
     let container = live.container
     let oldKids = move live.kids
-    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
+    live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes, focuses)
     live
 }
 
@@ -454,6 +457,7 @@ fn updateNode[B: Backend](
     newEl: &ui.Element,
     oldLive: Live,
     nodes: &mut NodeTable,
+    focuses: &mut Array[*mut u8],
 ) -> Live {
     let mut live = oldLive
     match &newEl.node {
@@ -461,7 +465,7 @@ fn updateNode[B: Backend](
             match &oldEl.node {
                 ui.Node.Window(_, oldChildren) -> {
                     B.windowSetTitle(live.native, &props.title)
-                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
             }
@@ -472,7 +476,7 @@ fn updateNode[B: Backend](
                     B.boxSetSpacing(live.native, B.spacePx(props.spacing))
                     B.boxSetAlign(live.native, props.align)
                     B.boxSetMargin(live.native, B.spacePx(props.margin))
-                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
             }
@@ -483,7 +487,7 @@ fn updateNode[B: Backend](
                     B.boxSetSpacing(live.native, B.spacePx(props.spacing))
                     B.boxSetAlign(live.native, props.align)
                     B.boxSetMargin(live.native, B.spacePx(props.margin))
-                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
             }
@@ -493,7 +497,7 @@ fn updateNode[B: Backend](
                 ui.Node.Scrolled(_, oldChildren) -> {
                     B.scrolledSetVertical(live.native, props.vertical)
                     B.boxSetVertical(live.container, props.vertical)
-                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
             }
@@ -506,7 +510,7 @@ fn updateNode[B: Backend](
                     } else {
                         B.boxSetVertical(live.native, props.vertical)
                     }
-                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
             }
@@ -515,7 +519,7 @@ fn updateNode[B: Backend](
             match &oldEl.node {
                 ui.Node.List(_, oldChildren) -> {
                     B.boxSetSpacing(live.native, B.spacePx(props.spacing))
-                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
             }
@@ -523,7 +527,7 @@ fn updateNode[B: Backend](
         ui.Node.Fragment(newChildren) -> {
             match &oldEl.node {
                 ui.Node.Fragment(oldChildren) -> {
-                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes)
+                    live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
             }
@@ -706,28 +710,29 @@ pub fn commitRender[B: Backend](st: &mut State, ud: *mut u8, newEl: ui.Element) 
     let oldElOpt = st.prev.take()
     let oldLiveOpt = st.live.take()
     let mut fresh = false
+    let mut focuses = Array.empty[*mut u8]()
     let live = match oldLiveOpt {
         Some(oldLive) -> {
             match &oldElOpt {
                 Some(oldEl) -> {
                     if ui.sameKind(oldEl, &newEl) {
-                        updateNode[B](ud, oldEl, &newEl, oldLive, &mut st.nodes)
+                        updateNode[B](ud, oldEl, &newEl, oldLive, &mut st.nodes, &mut focuses)
                     } else {
                         destroyLive[B](oldLive, &mut st.nodes)
                         fresh = true
-                        createNode[B](ud, &newEl, &mut st.nodes)
+                        createNode[B](ud, &newEl, &mut st.nodes, &mut focuses)
                     }
                 }
                 None -> {
                     destroyLive[B](oldLive, &mut st.nodes)
                     fresh = true
-                    createNode[B](ud, &newEl, &mut st.nodes)
+                    createNode[B](ud, &newEl, &mut st.nodes, &mut focuses)
                 }
             }
         }
         None -> {
             fresh = true
-            createNode[B](ud, &newEl, &mut st.nodes)
+            createNode[B](ud, &newEl, &mut st.nodes, &mut focuses)
         }
     }
     B.syncEnd()
@@ -736,6 +741,12 @@ pub fn commitRender[B: Backend](st: &mut State, ud: *mut u8, newEl: ui.Element) 
         match live.kind {
             WindowLive -> B.windowPresent(live.native)
             _ -> {}
+        }
+    }
+    for i in 0..focuses.len() {
+        let target = focuses.get(i).unwrapOr(nullMut())
+        if !ffi.isNull(ffi.toConst(target)) {
+            B.widgetFocus(target)
         }
     }
     st.prev = Some(newEl)

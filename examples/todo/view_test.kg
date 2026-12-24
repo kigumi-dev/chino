@@ -1,0 +1,411 @@
+import ffi from std/ffi
+import test from std/test
+import ui from github.com/kigumi-dev/chino
+import reconcile from github.com/kigumi-dev/chino/reconcile
+
+fn nullMut() -> *mut u8 {
+    unsafe {
+        ffi.toMut(ffi.null[u8]())
+    }
+}
+
+@impl(reconcile.Backend)
+pub type Fake = {}
+
+pub fn Fake.spacePx(space: ui.Space) -> i32 {
+    let _ = space
+    0
+}
+
+pub fn Fake.syncBegin() {}
+
+pub fn Fake.syncEnd() {}
+
+pub fn Fake.supports(feature: reconcile.Feature) -> Bool {
+    let _ = feature
+    true
+}
+
+pub fn Fake.windowNew() -> *mut u8 {
+    nullMut()
+}
+
+pub fn Fake.windowSetTitle(win: *mut u8, title: &String) {
+    let _ = win
+    let _ = title
+}
+
+pub fn Fake.windowSetContent(win: *mut u8, child: *mut u8) {
+    let _ = win
+    let _ = child
+}
+
+pub fn Fake.windowPresent(win: *mut u8) {
+    let _ = win
+}
+
+pub fn Fake.windowFree(win: *mut u8) {
+    let _ = win
+}
+
+pub fn Fake.boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
+    let _ = vertical
+    let _ = spacing
+    nullMut()
+}
+
+pub fn Fake.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
+    let _ = box
+    let _ = child
+    let _ = pos
+}
+
+pub fn Fake.boxRemove(box: *mut u8, child: *mut u8) {
+    let _ = box
+    let _ = child
+}
+
+pub fn Fake.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
+    let _ = box
+    let _ = child
+    let _ = pos
+}
+
+pub fn Fake.boxSetSpacing(box: *mut u8, spacing: i32) {
+    let _ = box
+    let _ = spacing
+}
+
+pub fn Fake.boxSetVertical(box: *mut u8, vertical: Bool) {
+    let _ = box
+    let _ = vertical
+}
+
+pub fn Fake.boxSetAlign(box: *mut u8, align: ui.Align) {
+    let _ = box
+    let _ = align
+}
+
+pub fn Fake.boxSetMargin(box: *mut u8, margin: i32) {
+    let _ = box
+    let _ = margin
+}
+
+pub fn Fake.scrolledNew(vertical: Bool) -> *mut u8 {
+    let _ = vertical
+    nullMut()
+}
+
+pub fn Fake.scrolledSetChild(scroll: *mut u8, child: *mut u8) {
+    let _ = scroll
+    let _ = child
+}
+
+pub fn Fake.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
+    let _ = scroll
+    let _ = vertical
+}
+
+pub fn Fake.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
+    let _ = vertical
+    let _ = fraction
+    nullMut()
+}
+
+pub fn Fake.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
+    let _ = pane
+    let _ = vertical
+    let _ = fraction
+    let _ = updatePosition
+}
+
+pub fn Fake.labelNew() -> *mut u8 {
+    nullMut()
+}
+
+pub fn Fake.labelSetText(label: *mut u8, text: &String) {
+    let _ = label
+    let _ = text
+}
+
+pub fn Fake.labelSetSelectable(label: *mut u8, selectable: Bool) {
+    let _ = label
+    let _ = selectable
+}
+
+pub fn Fake.buttonNew() -> *mut u8 {
+    nullMut()
+}
+
+pub fn Fake.buttonSetLabel(btn: *mut u8, text: &String) {
+    let _ = btn
+    let _ = text
+}
+
+pub fn Fake.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
+    let _ = btn
+    let _ = style
+}
+
+pub fn Fake.buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
+    let _ = btn
+    let _ = ud
+    let _ = node
+}
+
+pub fn Fake.widgetSetEnabled(w: *mut u8, enabled: Bool) {
+    let _ = w
+    let _ = enabled
+}
+
+pub fn Fake.widgetFocus(w: *mut u8) {
+    let _ = w
+}
+
+pub fn Fake.widgetSetGrow(w: *mut u8, grow: Bool) {
+    let _ = w
+    let _ = grow
+}
+
+pub fn Fake.widgetFree(w: *mut u8) {
+    let _ = w
+}
+
+pub fn Fake.entryNew() -> *mut u8 {
+    nullMut()
+}
+
+pub fn Fake.entrySetText(entry: *mut u8, text: &String) {
+    let _ = entry
+    let _ = text
+}
+
+pub fn Fake.entryText(entry: *mut u8) -> String? {
+    let _ = entry
+    None
+}
+
+pub fn Fake.entrySetPlaceholder(entry: *mut u8, text: &String) {
+    let _ = entry
+    let _ = text
+}
+
+pub fn Fake.entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
+    let _ = entry
+    let _ = ud
+    let _ = node
+}
+
+pub fn Fake.entryOnSubmit(entry: *mut u8, ud: *mut u8, node: Int) {
+    let _ = entry
+    let _ = ud
+    let _ = node
+}
+
+pub fn Fake.textAreaNew() -> *mut u8 {
+    nullMut()
+}
+
+pub fn Fake.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
+    let _ = area
+    let _ = props
+}
+
+pub fn Fake.textAreaText(area: *mut u8) -> String? {
+    let _ = area
+    None
+}
+
+pub fn Fake.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
+    let _ = area
+    let _ = ud
+    let _ = node
+}
+
+pub fn Fake.checkNew(checked: Bool) -> *mut u8 {
+    let _ = checked
+    nullMut()
+}
+
+pub fn Fake.checkSetLabel(check: *mut u8, text: &String) {
+    let _ = check
+    let _ = text
+}
+
+pub fn Fake.checkActive(check: *mut u8) -> Bool {
+    let _ = check
+    false
+}
+
+pub fn Fake.checkSetActive(check: *mut u8, checked: Bool) {
+    let _ = check
+    let _ = checked
+}
+
+pub fn Fake.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
+    let _ = check
+    let _ = ud
+    let _ = node
+}
+
+pub fn Fake.statusNew() -> *mut u8 {
+    nullMut()
+}
+
+pub fn Fake.statusSetTitle(page: *mut u8, text: &String) {
+    let _ = page
+    let _ = text
+}
+
+pub fn Fake.statusSetDescription(page: *mut u8, text: &String) {
+    let _ = page
+    let _ = text
+}
+
+pub fn Fake.progressNew() -> *mut u8 {
+    nullMut()
+}
+
+pub fn Fake.progressSetFraction(bar: *mut u8, fraction: f64) {
+    let _ = bar
+    let _ = fraction
+}
+
+pub fn Fake.separatorNew() -> *mut u8 {
+    nullMut()
+}
+
+fn collectText(el: &ui.Element, out: &mut String) {
+    match &el.node {
+        ui.Node.Window(_, kids) -> {
+            for kid in kids {
+                collectText(kid, out)
+            }
+        }
+        ui.Node.Column(_, kids) -> {
+            for kid in kids {
+                collectText(kid, out)
+            }
+        }
+        ui.Node.Row(_, kids) -> {
+            for kid in kids {
+                collectText(kid, out)
+            }
+        }
+        ui.Node.Scrolled(_, kids) -> {
+            for kid in kids {
+                collectText(kid, out)
+            }
+        }
+        ui.Node.Split(_, kids) -> {
+            for kid in kids {
+                collectText(kid, out)
+            }
+        }
+        ui.Node.List(_, kids) -> {
+            for kid in kids {
+                collectText(kid, out)
+            }
+        }
+        ui.Node.Fragment(kids) -> {
+            for kid in kids {
+                collectText(kid, out)
+            }
+        }
+        ui.Node.Label(props) -> {
+            *out = out.concat(props.text.clone()).concat("\n")
+        }
+        ui.Node.Button(props) -> {
+            *out = out.concat(props.label.clone()).concat("\n")
+        }
+        ui.Node.TextField(props) -> {
+            *out = out.concat("input:").concat(props.value.clone()).concat("\n")
+        }
+        _ -> {}
+    }
+}
+
+fn treeText(el: &ui.Element) -> String {
+    let mut out = "".clone()
+    collectText(el, &mut out)
+    out
+}
+
+fn findSubmit(kids: &Array[ui.Element], value: String) -> Bool {
+    for kid in kids {
+        if submitFirst(kid, value.clone()) {
+            return true
+        }
+    }
+    false
+}
+
+fn submitFirst(el: &ui.Element, value: String) -> Bool {
+    match &el.node {
+        ui.Node.TextField(props) -> {
+            (props.on_submit)(value)
+            true
+        }
+        ui.Node.Window(_, kids) -> findSubmit(kids, value)
+        ui.Node.Column(_, kids) -> findSubmit(kids, value)
+        ui.Node.Row(_, kids) -> findSubmit(kids, value)
+        ui.Node.Scrolled(_, kids) -> findSubmit(kids, value)
+        ui.Node.Split(_, kids) -> findSubmit(kids, value)
+        ui.Node.List(_, kids) -> findSubmit(kids, value)
+        ui.Node.Fragment(kids) -> findSubmit(kids, value)
+        _ -> false
+    }
+}
+
+fn findButton(kids: &Array[ui.Element], want: &String) -> Bool {
+    for kid in kids {
+        if clickButton(kid, want) {
+            return true
+        }
+    }
+    false
+}
+
+fn clickButton(el: &ui.Element, want: &String) -> Bool {
+    match &el.node {
+        ui.Node.Button(props) -> {
+            if props.label.equals(want) {
+                (props.on_click)()
+                true
+            } else {
+                false
+            }
+        }
+        ui.Node.Window(_, kids) -> findButton(kids, want)
+        ui.Node.Column(_, kids) -> findButton(kids, want)
+        ui.Node.Row(_, kids) -> findButton(kids, want)
+        ui.Node.Scrolled(_, kids) -> findButton(kids, want)
+        ui.Node.Split(_, kids) -> findButton(kids, want)
+        ui.Node.List(_, kids) -> findButton(kids, want)
+        ui.Node.Fragment(kids) -> findButton(kids, want)
+        _ -> false
+    }
+}
+
+test "fake backend drives todo add select remove and final tree" {
+    let rt = ui.Runtime.new(() => {}, None)
+    let view = setupWith(rt, false)
+    let mut state = reconcile.createState()
+    let first = view()
+    test.expectEq(submitFirst(&first, "First task".clone()), true)?
+    let second = view()
+    test.expectEq(submitFirst(&second, "Second task".clone()), true)?
+    let before_select = view()
+    reconcile.commitRender[Fake](&mut state, nullMut(), ui.normalizeRoot(before_select))
+    let select = view()
+    test.expectEq(clickButton(&select, "○ First task".clone()), true)?
+    let after_select = view()
+    test.expectEq(clickButton(&after_select, "Remove Second task".clone()), true)?
+    let final_tree = view()
+    reconcile.commitRender[Fake](&mut state, nullMut(), ui.normalizeRoot(final_tree))
+    let text = treeText(&view())
+    test.expectEq(text.contains("● First task"), true)?
+    test.expectEq(text.contains("Selected: First task"), true)?
+    test.expectEq(text.contains("Second task"), false)?
+    reconcile.destroyState[Fake](&mut state)
+}

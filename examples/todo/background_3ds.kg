@@ -1,0 +1,6 @@
+import ui from github.com/kigumi-dev/chino
+
+/// The 3DS target has no worker threads, so no background post is started.
+pub fn startBackground(inbox: ui.Inbox[String]) {
+    let _ = inbox
+}

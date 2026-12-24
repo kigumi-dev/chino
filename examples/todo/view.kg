@@ -1,0 +1,139 @@
+import ui from github.com/kigumi-dev/chino
+
+/// One todo item shown in the keyed list.
+pub type Todo = {
+    pub id Int
+    pub title String
+}
+
+fn addTodo(todos: ui.Signal[Array[Todo]], next_id: ui.Signal[Int], selected: ui.Signal[Int], draft: ui.Signal[String], title: String) {
+    if title.isEmpty() {
+        draft.set("".clone())
+        return
+    }
+    let id = next_id.get()
+    next_id.set(id + 1)
+    let title_copy = title.clone()
+    todos.update((items: &mut Array[Todo]) => {
+        items.push(Todo {
+            id: id
+            title: title_copy
+        })
+    })
+    selected.set(id)
+    draft.set("".clone())
+}
+
+fn removeTodo(todos: ui.Signal[Array[Todo]], selected: ui.Signal[Int], id: Int) {
+    todos.update((items: &mut Array[Todo]) => {
+        let mut i: usize = 0
+        for i < items.len() {
+            let current = items.with(i, (item: &Todo) => item.id).unwrapOr(-1)
+            if current == id {
+                let _ = items.takeAt(i)
+            } else {
+                i = i + 1
+            }
+        }
+    })
+    if selected.get() == id {
+        selected.set(-1)
+    }
+}
+
+/// Creates the todo app; background controls whether a task seeds the inbox.
+pub fn setupWith(rt: ui.Runtime, background: Bool) -> fn() -> ui.Element {
+    let todos = rt.signal(Array.empty[Todo]())
+    let next_id = rt.signal(1)
+    let selected = rt.signal(-1)
+    let draft = rt.signal("".clone())
+    let inbox = rt.inbox(8, (title: String) => {
+        addTodo(todos, next_id, selected, draft, title)
+    }).expect("todo inbox")
+    if background {
+        startBackground(inbox)
+    }
+
+    () => {
+        let rows = todos.with((items: &Array[Todo]) => {
+            let mut rows = Array.empty[ui.Element]()
+            for i in 0..items.len() {
+                let todo = items.with(i, (item: &Todo) => Todo {
+                    id: item.id
+                    title: item.title.clone()
+                }).unwrapOr(Todo {
+                    id: 0
+                    title: "".clone()
+                })
+                let id = todo.id
+                let mark = if selected.get() == id {
+                    "● "
+                } else {
+                    "○ "
+                }
+                rows.push(ui.keyed(ui.Key.KeyInt(id), ui.row(ui.BoxProps.default(), ui.button(ui.ButtonProps {
+                    ..ui.ButtonProps.default()
+                    label: mark + todo.title
+                    on_click: () => {
+                        selected.set(id)
+                    }
+                }), ui.button(ui.ButtonProps {
+                    ..ui.ButtonProps.default()
+                    label: "Remove " + todo.title
+                    on_click: () => {
+                        removeTodo(todos, selected, id)
+                    }
+                }))))
+            }
+            rows
+        })
+        let selected_id = selected.get()
+        let detail = if selected_id < 0 {
+            "Select a task".clone()
+        } else {
+            todos.with((items: &Array[Todo]) => {
+                let mut title = "Select a task".clone()
+                for i in 0..items.len() {
+                    let item = items.with(i, (todo: &Todo) => Todo {
+                        id: todo.id
+                        title: todo.title.clone()
+                    }).unwrapOr(Todo {
+                        id: 0
+                        title: "".clone()
+                    })
+                    if item.id == selected_id {
+                        title = "Selected: " + item.title
+                    }
+                }
+                title
+            })
+        }
+        ui.window(ui.WindowProps { title: "chino todo" }, ui.column(ui.BoxProps {
+            ..ui.BoxProps.default()
+            spacing: ui.Space.Small
+            margin: ui.Space.Medium
+        }, ui.textField(ui.TextFieldProps {
+            ..ui.TextFieldProps.default()
+            value: draft.cloned()
+            placeholder: "Add a task"
+            autofocus: true
+            on_change: (value: String) => {
+                draft.set(value)
+            }
+            on_submit: (value: String) => {
+                addTodo(todos, next_id, selected, draft, value)
+            }
+        }), ui.grow(ui.split(ui.SplitProps {
+            ..ui.SplitProps.default()
+            vertical: false
+            fraction: 0.55
+        }, ui.scrolled(ui.ScrolledProps.default(), ui.list(ui.ListProps.default(), ...rows)), ui.column(ui.BoxProps {
+            ..ui.BoxProps.default()
+            margin: ui.Space.Medium
+        }, ui.text("Detail"), ui.text(detail))))))
+    }
+}
+
+pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
+    setupWith(rt, true)
+}

@@ -1,0 +1,12 @@
+import task from std/task
+import ui from github.com/kigumi-dev/chino
+
+async fn seedInbox(inbox: ui.Inbox[String]) {
+    await task.yieldNow()
+    let _ = inbox.post("Seeded by background task".clone())
+}
+
+/// Starts a background task that posts one item into the inbox.
+pub fn startBackground(inbox: ui.Inbox[String]) {
+    let _ = task.spawn(seedInbox(inbox))
+}

@@ -463,8 +463,10 @@ fn updateNode[B: Backend](
     match &newEl.node {
         ui.Node.Window(props, newChildren) -> {
             match &oldEl.node {
-                ui.Node.Window(_, oldChildren) -> {
-                    B.windowSetTitle(live.native, &props.title)
+                ui.Node.Window(oldProps, oldChildren) -> {
+                    if !props.title.equals(&oldProps.title) {
+                        B.windowSetTitle(live.native, &props.title)
+                    }
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
@@ -472,10 +474,16 @@ fn updateNode[B: Backend](
         }
         ui.Node.Column(props, newChildren) -> {
             match &oldEl.node {
-                ui.Node.Column(_, oldChildren) -> {
-                    B.boxSetSpacing(live.native, B.spacePx(props.spacing))
-                    B.boxSetAlign(live.native, props.align)
-                    B.boxSetMargin(live.native, B.spacePx(props.margin))
+                ui.Node.Column(oldProps, oldChildren) -> {
+                    if props.spacing != oldProps.spacing {
+                        B.boxSetSpacing(live.native, B.spacePx(props.spacing))
+                    }
+                    if props.align != oldProps.align {
+                        B.boxSetAlign(live.native, props.align)
+                    }
+                    if props.margin != oldProps.margin {
+                        B.boxSetMargin(live.native, B.spacePx(props.margin))
+                    }
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
@@ -483,10 +491,16 @@ fn updateNode[B: Backend](
         }
         ui.Node.Row(props, newChildren) -> {
             match &oldEl.node {
-                ui.Node.Row(_, oldChildren) -> {
-                    B.boxSetSpacing(live.native, B.spacePx(props.spacing))
-                    B.boxSetAlign(live.native, props.align)
-                    B.boxSetMargin(live.native, B.spacePx(props.margin))
+                ui.Node.Row(oldProps, oldChildren) -> {
+                    if props.spacing != oldProps.spacing {
+                        B.boxSetSpacing(live.native, B.spacePx(props.spacing))
+                    }
+                    if props.align != oldProps.align {
+                        B.boxSetAlign(live.native, props.align)
+                    }
+                    if props.margin != oldProps.margin {
+                        B.boxSetMargin(live.native, B.spacePx(props.margin))
+                    }
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
@@ -494,9 +508,11 @@ fn updateNode[B: Backend](
         }
         ui.Node.Scrolled(props, newChildren) -> {
             match &oldEl.node {
-                ui.Node.Scrolled(_, oldChildren) -> {
-                    B.scrolledSetVertical(live.native, props.vertical)
-                    B.boxSetVertical(live.container, props.vertical)
+                ui.Node.Scrolled(oldProps, oldChildren) -> {
+                    if props.vertical != oldProps.vertical {
+                        B.scrolledSetVertical(live.native, props.vertical)
+                        B.boxSetVertical(live.container, props.vertical)
+                    }
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
@@ -505,10 +521,12 @@ fn updateNode[B: Backend](
         ui.Node.Split(props, newChildren) -> {
             match &oldEl.node {
                 ui.Node.Split(oldProps, oldChildren) -> {
-                    if B.supports(Feature.SplitPane) {
-                        B.splitSet(live.native, props.vertical, splitFraction(props.fraction), oldProps.fraction != props.fraction)
-                    } else {
-                        B.boxSetVertical(live.native, props.vertical)
+                    if props.vertical != oldProps.vertical || props.fraction != oldProps.fraction {
+                        if B.supports(Feature.SplitPane) {
+                            B.splitSet(live.native, props.vertical, splitFraction(props.fraction), oldProps.fraction != props.fraction)
+                        } else if props.vertical != oldProps.vertical {
+                            B.boxSetVertical(live.native, props.vertical)
+                        }
                     }
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
@@ -517,8 +535,10 @@ fn updateNode[B: Backend](
         }
         ui.Node.List(props, newChildren) -> {
             match &oldEl.node {
-                ui.Node.List(_, oldChildren) -> {
-                    B.boxSetSpacing(live.native, B.spacePx(props.spacing))
+                ui.Node.List(oldProps, oldChildren) -> {
+                    if props.spacing != oldProps.spacing {
+                        B.boxSetSpacing(live.native, B.spacePx(props.spacing))
+                    }
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()

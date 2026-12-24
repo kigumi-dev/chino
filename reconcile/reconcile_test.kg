@@ -1222,6 +1222,44 @@ test "grow calls only for growing children and on prop change" {
     test.expectEq(fakeGrowCalls() - shrunk, 1)?
 }
 
+fn containerView(title: String, spacing: ui.Space, align: ui.Align, margin: ui.Space, vertical: Bool, listSpacing: ui.Space) -> ui.Element {
+    rootElement(ui.window(ui.WindowProps { title: title },
+        ui.column(ui.BoxProps {
+            spacing: spacing
+            align: align
+            margin: margin
+        },
+            ui.scrolled(ui.ScrolledProps { vertical: vertical }, ui.label(ui.LabelProps.default())),
+            ui.list(ui.ListProps { spacing: listSpacing }, ui.label(ui.LabelProps.default())),
+        ),
+    ))
+}
+
+test "container props only update when changed" {
+    let mut st = createState()
+    commitRender[Fake](&mut st, nullMut(), containerView("title", ui.Space.Small, ui.Align.Start, ui.Space.NoSpace, true, ui.Space.Small))
+    let titleBefore = fakeWindowTitleCalls()
+    let spacingBefore = fakeBoxSpacingCalls()
+    let alignBefore = fakeBoxAlignCalls()
+    let marginBefore = fakeBoxMarginCalls()
+    let scrolledBefore = fakeScrolledVerticalCalls()
+    let verticalBefore = boxSetVerticalCalls()
+    commitRender[Fake](&mut st, nullMut(), containerView("title", ui.Space.Small, ui.Align.Start, ui.Space.NoSpace, true, ui.Space.Small))
+    test.expectEq(fakeWindowTitleCalls() - titleBefore, 0)?
+    test.expectEq(fakeBoxSpacingCalls() - spacingBefore, 0)?
+    test.expectEq(fakeBoxAlignCalls() - alignBefore, 0)?
+    test.expectEq(fakeBoxMarginCalls() - marginBefore, 0)?
+    test.expectEq(fakeScrolledVerticalCalls() - scrolledBefore, 0)?
+    test.expectEq(boxSetVerticalCalls() - verticalBefore, 0)?
+    commitRender[Fake](&mut st, nullMut(), containerView("changed", ui.Space.Medium, ui.Align.Center, ui.Space.Large, false, ui.Space.Large))
+    test.expectEq(fakeWindowTitleCalls() - titleBefore, 1)?
+    test.expectEq(fakeBoxSpacingCalls() - spacingBefore, 2)?
+    test.expectEq(fakeBoxAlignCalls() - alignBefore, 1)?
+    test.expectEq(fakeBoxMarginCalls() - marginBefore, 1)?
+    test.expectEq(fakeScrolledVerticalCalls() - scrolledBefore, 1)?
+    test.expectEq(boxSetVerticalCalls() - verticalBefore, 1)?
+}
+
 fn leafSetterCalls() -> Int {
     unsafe {
         labelTextCount + labelSelectableCount + buttonLabelCount + buttonStyleCount + widgetEnabledCount + placeholderCount + textAreaSetCount + checkLabelCount + statusTitleCount + statusDescriptionCount + progressCount

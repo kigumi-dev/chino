@@ -68,6 +68,19 @@ static gboolean finish_case(gpointer ud) {
     g_assert_false(gtk_paned_get_resize_start_child(GTK_PANED(test_pane)));
     g_assert_true(gtk_paned_get_resize_end_child(GTK_PANED(test_pane)));
 
+    int split_min = 0;
+    g_object_get(G_OBJECT(test_pane), "min-position", &split_min, NULL);
+    g_assert_cmpint(split_max - split_min, >, 2);
+    int dragged = split_min + (split_max - split_min) / 3;
+    gtk_paned_set_position(GTK_PANED(test_pane), dragged);
+    g_object_notify(G_OBJECT(test_pane), "max-position");
+    g_assert_cmpint(abs(gtk_paned_get_position(GTK_PANED(test_pane)) - dragged), <=, 1);
+    g_assert_true(split_user_position(333, 0, 666, 666, FALSE));
+    g_assert_false(split_user_position(120, 0, 120, 666, FALSE));
+    g_assert_false(split_user_position(60, 0, 120, 120, TRUE));
+    g_assert_false(split_user_position(333, 0, 666, 120, FALSE));
+    g_assert_false(split_user_position(333, 0, 666, 666, TRUE));
+
     void *test_scroll = kg_gtk_scrolled_new();
     kg_gtk_scrolled_set_vertical(test_scroll, 1);
     g_assert_true(gtk_widget_get_vexpand(GTK_WIDGET(test_scroll)));

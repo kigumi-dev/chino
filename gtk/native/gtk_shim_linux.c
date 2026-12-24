@@ -455,14 +455,41 @@ static int split_max_position(GtkPaned *pane) {
     return max;
 }
 
+static int split_min_position(GtkPaned *pane) {
+    int min = 0;
+    g_object_get(G_OBJECT(pane), "min-position", &min, NULL);
+    return min;
+}
+
+static gboolean split_user_position(int position, int min, int max, int last_max, gboolean applying) {
+    return !applying && max > 0 && last_max == max && position > min && position < max;
+}
+
+static void split_set_position_guarded(GtkPaned *pane, int position) {
+    GObject *object = G_OBJECT(pane);
+    gboolean nested = g_object_get_data(object, "chino-split-applying") != NULL;
+    g_object_set_data(object, "chino-split-applying", GINT_TO_POINTER(1));
+    gtk_paned_set_position(pane, position);
+    if (!nested) {
+        g_object_set_data(object, "chino-split-applying", NULL);
+    }
+}
+
 static void on_split_position(GObject *object, GParamSpec *pspec, gpointer user_data) {
     (void)pspec;
     (void)user_data;
     GtkPaned *pane = GTK_PANED(object);
     double *fraction = g_object_get_data(object, "chino-split-fraction");
+    if (!fraction) {
+        return;
+    }
+    const int position = gtk_paned_get_position(pane);
     const int max = split_max_position(pane);
-    if (fraction && max > 0) {
-        *fraction = (double)gtk_paned_get_position(pane) / (double)max;
+    const int min = split_min_position(pane);
+    const int last_max = GPOINTER_TO_INT(g_object_get_data(object, "chino-split-max"));
+    const gboolean applying = g_object_get_data(object, "chino-split-applying") != NULL;
+    if (split_user_position(position, min, max, last_max, applying)) {
+        *fraction = (double)position / (double)max;
     }
 }
 
@@ -472,10 +499,11 @@ static void on_split_max_position(GObject *object, GParamSpec *pspec, gpointer u
     GtkPaned *pane = GTK_PANED(object);
     double *fraction = g_object_get_data(object, "chino-split-fraction");
     const int max = split_max_position(pane);
+    g_object_set_data(object, "chino-split-max", GINT_TO_POINTER(max));
     if (fraction && max > 0) {
         const int position = (int)(*fraction * (double)max);
         if (gtk_paned_get_position(pane) != position) {
-            gtk_paned_set_position(pane, position);
+            split_set_position_guarded(pane, position);
         }
     }
 }
@@ -502,18 +530,27 @@ void kg_gtk_split_set(void *pane, int32_t vertical, double fraction, int32_t upd
     if (!pane) {
         return;
     }
-    gtk_orientable_set_orientation(GTK_ORIENTABLE(pane), vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL);
+    GObject *object = G_OBJECT(pane);
     if (update_position) {
-        double *stored = g_object_get_data(G_OBJECT(pane), "chino-split-fraction");
+        double *stored = g_object_get_data(object, "chino-split-fraction");
         if (!stored) {
             stored = g_new(double, 1);
-            g_object_set_data_full(G_OBJECT(pane), "chino-split-fraction", stored, g_free);
+            g_object_set_data_full(object, "chino-split-fraction", stored, g_free);
         }
         *stored = fraction;
+    }
+    gboolean nested = g_object_get_data(object, "chino-split-applying") != NULL;
+    g_object_set_data(object, "chino-split-applying", GINT_TO_POINTER(1));
+    gtk_orientable_set_orientation(GTK_ORIENTABLE(pane), vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL);
+    if (update_position) {
         const int max = split_max_position(GTK_PANED(pane));
         if (max > 0) {
-            gtk_paned_set_position(GTK_PANED(pane), (int)(fraction * (double)max));
+            g_object_set_data(object, "chino-split-max", GINT_TO_POINTER(max));
+            split_set_position_guarded(GTK_PANED(pane), (int)(fraction * (double)max));
         }
+    }
+    if (!nested) {
+        g_object_set_data(object, "chino-split-applying", NULL);
     }
 }
 

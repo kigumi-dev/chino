@@ -82,6 +82,7 @@ fn nullMut() -> *mut u8 {
     }
 }
 
+/// Converts a layout spacing to native pixels without touching native state.
 pub fn Gtk.spacePx(space: ui.Space) -> i32 {
     match space {
         ui.Space.NoSpace -> 0
@@ -138,24 +139,28 @@ fn cCurrentState() -> *mut u8 {
     }
 }
 
+/// Begins a UI-thread batch of native mutations.
 pub fn Gtk.syncBegin() {
     unsafe {
         kg_gtk_sync_begin()
     }
 }
 
+/// Ends a UI-thread batch of native mutations.
 pub fn Gtk.syncEnd() {
     unsafe {
         kg_gtk_sync_end()
     }
 }
 
+/// Creates a new native window handle owned by the caller.
 pub fn Gtk.windowNew() -> *mut u8 {
     unsafe {
         kg_gtk_window_new()
     }
 }
 
+/// Sets the window title while the handle is alive.
 pub fn Gtk.windowSetTitle(win: *mut u8, title: &String) {
     reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
@@ -164,24 +169,28 @@ pub fn Gtk.windowSetTitle(win: *mut u8, title: &String) {
     })
 }
 
+/// Attaches child as the window content without taking ownership; null detaches it.
 pub fn Gtk.windowSetContent(win: *mut u8, child: *mut u8) {
     unsafe {
         kg_gtk_window_set_content(win, child)
     }
 }
 
+/// Presents the window on the UI thread.
 pub fn Gtk.windowPresent(win: *mut u8) {
     unsafe {
         kg_gtk_window_present(win)
     }
 }
 
+/// Releases a detached window handle without freeing its content widget.
 pub fn Gtk.windowFree(win: *mut u8) {
     unsafe {
         kg_gtk_window_free(win)
     }
 }
 
+/// Creates a new owned box container handle.
 pub fn Gtk.boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
     unsafe {
         kg_gtk_box_new(if vertical {
@@ -198,30 +207,35 @@ fn boxAppend(box: *mut u8, child: *mut u8) {
     }
 }
 
+/// Inserts child into box at pos without taking ownership.
 pub fn Gtk.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
     unsafe {
         kg_gtk_box_insert(box, child, pos)
     }
 }
 
+/// Detaches child from box without freeing it.
 pub fn Gtk.boxRemove(box: *mut u8, child: *mut u8) {
     unsafe {
         kg_gtk_box_remove(box, child)
     }
 }
 
+/// Moves child to pos inside box without changing ownership.
 pub fn Gtk.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
     unsafe {
         kg_gtk_box_reorder(box, child, pos)
     }
 }
 
+/// Sets the box child spacing in pixels.
 pub fn Gtk.boxSetSpacing(box: *mut u8, spacing: i32) {
     unsafe {
         kg_gtk_box_set_spacing(box, spacing)
     }
 }
 
+/// Sets the box layout direction.
 pub fn Gtk.boxSetVertical(box: *mut u8, vertical: Bool) {
     unsafe {
         kg_gtk_box_set_vertical(box, if vertical {
@@ -232,18 +246,21 @@ pub fn Gtk.boxSetVertical(box: *mut u8, vertical: Bool) {
     }
 }
 
+/// Hint; backends may ignore this property.
 pub fn Gtk.boxSetAlign(box: *mut u8, align: ui.Align) {
     unsafe {
         kg_gtk_box_set_align(box, alignCode(align))
     }
 }
 
+/// Hint; backends may ignore this property.
 pub fn Gtk.boxSetMargin(box: *mut u8, margin: i32) {
     unsafe {
         kg_gtk_box_set_margin(box, margin)
     }
 }
 
+/// Creates a new owned scroll container handle.
 pub fn Gtk.scrolledNew(vertical: Bool) -> *mut u8 {
     let _ = vertical
     unsafe {
@@ -251,12 +268,14 @@ pub fn Gtk.scrolledNew(vertical: Bool) -> *mut u8 {
     }
 }
 
+/// Attaches child as scroll content without taking ownership; null detaches it.
 pub fn Gtk.scrolledSetChild(scroll: *mut u8, child: *mut u8) {
     unsafe {
         kg_gtk_scrolled_set_child(scroll, child)
     }
 }
 
+/// Hint; backends may ignore this property.
 pub fn Gtk.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     unsafe {
         kg_gtk_scrolled_set_vertical(scroll, if vertical {
@@ -267,6 +286,7 @@ pub fn Gtk.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     }
 }
 
+/// Creates a new owned split-pane handle with the first pane fraction.
 pub fn Gtk.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
     unsafe {
         kg_gtk_split_new(if vertical {
@@ -277,6 +297,7 @@ pub fn Gtk.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
     }
 }
 
+/// Updates pane orientation and first-pane fraction; updatePosition controls whether fraction is written.
 pub fn Gtk.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
     unsafe {
         kg_gtk_split_set(pane, if vertical {
@@ -291,12 +312,14 @@ pub fn Gtk.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition
     }
 }
 
+/// Creates a new owned label handle.
 pub fn Gtk.labelNew() -> *mut u8 {
     unsafe {
         kg_gtk_label_new(ffi.null[u8]())
     }
 }
 
+/// Sets the label text while the handle is alive.
 pub fn Gtk.labelSetText(label: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -305,6 +328,7 @@ pub fn Gtk.labelSetText(label: *mut u8, text: &String) {
     })
 }
 
+/// Hint; backends may ignore this property.
 pub fn Gtk.labelSetSelectable(label: *mut u8, selectable: Bool) {
     unsafe {
         kg_gtk_label_set_selectable(label, if selectable {
@@ -315,12 +339,14 @@ pub fn Gtk.labelSetSelectable(label: *mut u8, selectable: Bool) {
     }
 }
 
+/// Creates a new owned button handle.
 pub fn Gtk.buttonNew() -> *mut u8 {
     unsafe {
         kg_gtk_button_new(ffi.null[u8]())
     }
 }
 
+/// Sets the button label while the handle is alive.
 pub fn Gtk.buttonSetLabel(btn: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -329,18 +355,21 @@ pub fn Gtk.buttonSetLabel(btn: *mut u8, text: &String) {
     })
 }
 
+/// Sets the button style.
 pub fn Gtk.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
     unsafe {
         kg_gtk_button_set_style(btn, buttonStyleCode(style))
     }
 }
 
+/// Registers the UI-thread click callback for node; the handle stays owned by the caller.
 pub fn Gtk.buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_gtk_button_on_click(btn, ud, node)
     }
 }
 
+/// Enables or disables a widget owned by the caller.
 pub fn Gtk.widgetSetEnabled(w: *mut u8, enabled: Bool) {
     unsafe {
         kg_gtk_widget_set_enabled(w, if enabled {
@@ -351,18 +380,21 @@ pub fn Gtk.widgetSetEnabled(w: *mut u8, enabled: Bool) {
     }
 }
 
+/// Frees a detached widget and any children it still owns.
 pub fn Gtk.widgetFree(w: *mut u8) {
     unsafe {
         kg_gtk_widget_free(w)
     }
 }
 
+/// Hint; asks the backend to focus an attached widget. Backends may ignore focus.
 pub fn Gtk.widgetFocus(w: *mut u8) {
     unsafe {
         kg_gtk_widget_focus(w)
     }
 }
 
+/// Hint; asks the backend to let an attached widget grow along its parent's main axis.
 pub fn Gtk.widgetSetGrow(w: *mut u8, grow: Bool) {
     unsafe {
         kg_gtk_widget_set_grow(w, if grow {
@@ -373,12 +405,14 @@ pub fn Gtk.widgetSetGrow(w: *mut u8, grow: Bool) {
     }
 }
 
+/// Creates a new owned single-line entry handle.
 pub fn Gtk.entryNew() -> *mut u8 {
     unsafe {
         kg_gtk_entry_new(ffi.null[u8](), ffi.null[u8]())
     }
 }
 
+/// Sets the entry text while the handle is alive.
 pub fn Gtk.entrySetText(entry: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -387,12 +421,14 @@ pub fn Gtk.entrySetText(entry: *mut u8, text: &String) {
     })
 }
 
+/// Returns a copy of the entry text, or None when unavailable; the native buffer is valid only until the next call to this method.
 pub fn Gtk.entryText(entry: *mut u8) -> String? {
     unsafe {
         ffi.stringChecked(kg_gtk_entry_text(entry))
     }
 }
 
+/// Sets the placeholder text while the handle is alive.
 pub fn Gtk.entrySetPlaceholder(entry: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -401,24 +437,28 @@ pub fn Gtk.entrySetPlaceholder(entry: *mut u8, text: &String) {
     })
 }
 
+/// Registers the UI-thread text-change callback for node.
 pub fn Gtk.entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_gtk_entry_on_change(entry, ud, node)
     }
 }
 
+/// Registers the UI-thread submit callback for node.
 pub fn Gtk.entryOnSubmit(entry: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_gtk_entry_on_submit(entry, ud, node)
     }
 }
 
+/// Creates a new owned multiline text-area handle.
 pub fn Gtk.textAreaNew() -> *mut u8 {
     unsafe {
         kg_gtk_text_area_new()
     }
 }
 
+/// Hint; backends may ignore `monospace`.
 pub fn Gtk.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
     let editable = props.editable
     let monospace = props.monospace
@@ -437,18 +477,21 @@ pub fn Gtk.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
     })
 }
 
+/// Returns a copy of the text-area text, or None when unavailable; the native buffer is valid only until the next call to this method.
 pub fn Gtk.textAreaText(area: *mut u8) -> String? {
     unsafe {
         ffi.stringChecked(kg_gtk_text_area_text(area))
     }
 }
 
+/// Registers the UI-thread text-change callback for node.
 pub fn Gtk.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_gtk_text_area_on_change(area, ud, node)
     }
 }
 
+/// Creates a new owned checkbox handle.
 pub fn Gtk.checkNew(active: Bool) -> *mut u8 {
     unsafe {
         kg_gtk_check_new(ffi.null[u8](), if active {
@@ -459,6 +502,7 @@ pub fn Gtk.checkNew(active: Bool) -> *mut u8 {
     }
 }
 
+/// Sets the checkbox checked state.
 pub fn Gtk.checkSetActive(check: *mut u8, active: Bool) {
     unsafe {
         kg_gtk_check_set_active(check, if active {
@@ -469,12 +513,14 @@ pub fn Gtk.checkSetActive(check: *mut u8, active: Bool) {
     }
 }
 
+/// Reads whether the checkbox is currently checked.
 pub fn Gtk.checkActive(check: *mut u8) -> Bool {
     unsafe {
         kg_gtk_check_active(check) != 0
     }
 }
 
+/// Sets the checkbox label while the handle is alive.
 pub fn Gtk.checkSetLabel(check: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -483,18 +529,21 @@ pub fn Gtk.checkSetLabel(check: *mut u8, text: &String) {
     })
 }
 
+/// Registers the UI-thread toggle callback for node.
 pub fn Gtk.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_gtk_check_on_toggle(check, ud, node)
     }
 }
 
+/// Creates a new owned status-page handle.
 pub fn Gtk.statusNew() -> *mut u8 {
     unsafe {
         kg_gtk_status_new()
     }
 }
 
+/// Sets the status-page title while the handle is alive.
 pub fn Gtk.statusSetTitle(page: *mut u8, title: &String) {
     reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
@@ -503,6 +552,7 @@ pub fn Gtk.statusSetTitle(page: *mut u8, title: &String) {
     })
 }
 
+/// Sets the status-page description while the handle is alive.
 pub fn Gtk.statusSetDescription(page: *mut u8, description: &String) {
     reconcile.withCStr(description, (p: *const u8) => {
         unsafe {
@@ -511,18 +561,21 @@ pub fn Gtk.statusSetDescription(page: *mut u8, description: &String) {
     })
 }
 
+/// Creates a new owned progress-bar handle.
 pub fn Gtk.progressNew() -> *mut u8 {
     unsafe {
         kg_gtk_progress_new()
     }
 }
 
+/// Sets the progress fraction.
 pub fn Gtk.progressSetFraction(bar: *mut u8, fraction: f64) {
     unsafe {
         kg_gtk_progress_set_fraction(bar, fraction)
     }
 }
 
+/// Creates a new owned separator handle.
 pub fn Gtk.separatorNew() -> *mut u8 {
     unsafe {
         kg_gtk_separator_new()

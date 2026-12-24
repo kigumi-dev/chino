@@ -143,6 +143,16 @@ fn cloneKey(key: &Key) -> Key {
     match key {
         KeyInt(n) -> KeyInt(n)
         KeyStr(s) -> KeyStr(s.clone())
+        KeyPath(keys) -> {
+            let mut out = Array.empty[Key]()
+            let mut i: usize = 0
+            for i < keys.len() {
+                let cloned = keys.with(i, (k: &Key) => cloneKey(k)).unwrapOr(KeyInt(0))
+                out.push(cloned)
+                i = i + 1
+            }
+            KeyPath(out)
+        }
     }
 }
 

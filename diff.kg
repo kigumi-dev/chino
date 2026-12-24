@@ -1,3 +1,5 @@
+import {Map} from std/map
+
 pub type ChildMatch = Reuse(old: Int) | Fresh
 
 pub type ChildPlan = {
@@ -33,13 +35,53 @@ fn keyEq(a: &Key, b: &Key) -> Bool {
     match a {
         KeyInt(ai) -> match b {
             KeyInt(bi) -> ai == bi
-            KeyStr(_) -> false
+            _ -> false
         }
         KeyStr(as) -> match b {
             KeyStr(bs) -> as == bs
-            KeyInt(_) -> false
+            _ -> false
+        }
+        KeyPath(aks) -> match b {
+            KeyPath(bks) -> {
+                if aks.len() != bks.len() {
+                    false
+                } else {
+                    let mut same = true
+                    let mut i: usize = 0
+                    for i < aks.len() {
+                        let eq = aks.with(i, (ak: &Key) => bks.with(i, (bk: &Key) => keyEq(ak, bk)).unwrapOr(false)).unwrapOr(false)
+                        if !eq {
+                            same = false
+                        }
+                        i = i + 1
+                    }
+                    same
+                }
+            }
+            _ -> false
         }
     }
+}
+
+fn keyToken(key: &Key) -> String {
+    match key {
+        KeyInt(n) -> "i${n};"
+        KeyStr(s) -> "s${s.len()}:${s};"
+        KeyPath(keys) -> {
+            let mut out = "p${keys.len()}:"
+            let mut i: usize = 0
+            for i < keys.len() {
+                let token = keys.with(i, (k: &Key) => keyToken(k)).unwrapOr("")
+                out = out + token
+                i = i + 1
+            }
+            out + ";"
+        }
+    }
+}
+
+fn keyedToken(key: &Key, node: &Node) -> String {
+    "k${nodeTag(node)}:${keyToken(key)}"
 }
 
 pub fn planChildren(old: &Array[Element], new: &Array[Element]) -> ChildPlan {
@@ -48,23 +90,55 @@ pub fn planChildren(old: &Array[Element], new: &Array[Element]) -> ChildPlan {
         used.push(false)
     }
 
+    let mut nextOld = Array.empty[Int]()
+    for _ in 0..old.len() {
+        nextOld.push(-1)
+    }
+
+    let mut keyIndex = Map.empty[String, Int]()
+    let mut j = old.len()
+    for j > 0 {
+        j = j - 1
+        match &old[j].key {
+            Some(k) -> {
+                let token = keyedToken(k, &old[j].node)
+                match keyIndex.get(&token) {
+                    Some(head) -> {
+                        nextOld.withMut(j, (slot: &mut Int) => {
+                            *slot = head
+                        })
+                    }
+                    None -> {}
+                }
+                keyIndex.set(token, j.toInt().expect("index"))
+            }
+            None -> {}
+        }
+    }
+
     let mut matches = Array.empty[ChildMatch]()
     for i in 0..new.len() {
         let mut matched: Int = -1
         match &new[i].key {
             Some(k) -> {
-                for j in 0..old.len() {
-                    if !used[j] && sameKind(&old[j], &new[i]) {
-                        match &old[j].key {
-                            Some(ok) -> {
-                                if keyEq(ok, k) {
-                                    matched = j.toInt().expect("index")
-                                    break
-                                }
+                let token = keyedToken(k, &new[i].node)
+                match keyIndex.get(&token) {
+                    Some(first) -> {
+                        let mut head = first
+                        for head >= 0 {
+                            let oldIndex = head.toUsize().expect("index")
+                            let next = nextOld.with(oldIndex, (slot: &Int) => *slot).unwrapOr(-1)
+                            if !used[oldIndex] {
+                                used[oldIndex] = true
+                                matched = head
+                                head = next
+                                break
                             }
-                            None -> {}
+                            head = next
                         }
+                        keyIndex.set(token, head)
                     }
+                    None -> {}
                 }
             }
             None -> {

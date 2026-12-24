@@ -188,3 +188,23 @@ test "key structural equality" {
     test.expectEq(Key.KeyStr("a".clone()) == Key.KeyStr("a".clone()), true)?
     test.expectEq(Key.KeyStr("a".clone()) == Key.KeyInt(1), false)?
 }
+
+test "planChildren handles 2000 keyed items" {
+    let mut old = Array.empty[Element]()
+    let mut i: Int = 0
+    for i < 2000 {
+        old.push(keyedLab(i, "a"))
+        i = i + 1
+    }
+    let mut new = Array.empty[Element]()
+    let mut j: Int = 2000
+    for j > 0 {
+        j = j - 1
+        new.push(keyedLab(j, "b"))
+    }
+    let plan = planChildren(&old, &new)
+    test.expectEq(plan.matches.len(), 2000)?
+    test.expectEq(plan.removed.len(), 0)?
+    expectReuse(&plan.matches[0], 1999)?
+    expectReuse(&plan.matches[1999], 0)?
+}

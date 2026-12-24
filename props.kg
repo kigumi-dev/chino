@@ -1,4 +1,4 @@
-pub type Key = KeyInt(Int) | KeyStr(String)
+pub type Key = KeyInt(Int) | KeyStr(String) | KeyPath(Array[Key])
 
 pub type Space =
     | NoSpace

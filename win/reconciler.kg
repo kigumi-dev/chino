@@ -2,13 +2,6 @@ import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
-fn withUtf8(text: &String, f: fn(*const u8) -> Void) {
-    match ffi.CString.new(text) {
-        Ok(cs) -> f(cs.ptr())
-        Err(_) -> f(ffi.null[u8]())
-    }
-}
-
 fn styleCode(style: ui.ButtonStyle) -> i32 {
     match style {
         ui.ButtonStyle.Default -> 0
@@ -29,7 +22,7 @@ fn windowNew() -> *mut u8 {
 }
 
 fn windowSetTitle(win: *mut u8, title: &String) {
-    withUtf8(title, (p: *const u8) => {
+    reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
             kg_win_window_set_title(win, p)
         }
@@ -132,7 +125,7 @@ fn labelNew() -> *mut u8 {
 }
 
 fn labelSetText(label: *mut u8, text: &String) {
-    withUtf8(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_win_label_set_text(label, p)
         }
@@ -156,7 +149,7 @@ fn buttonNew() -> *mut u8 {
 }
 
 fn buttonSetLabel(btn: *mut u8, label: &String) {
-    withUtf8(label, (p: *const u8) => {
+    reconcile.withCStr(label, (p: *const u8) => {
         unsafe {
             kg_win_button_set_label(btn, p)
         }
@@ -198,7 +191,7 @@ fn entryNew() -> *mut u8 {
 }
 
 fn entrySetText(entry: *mut u8, text: &String) {
-    withUtf8(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_win_entry_set_text(entry, p)
         }
@@ -212,7 +205,7 @@ fn entryText(entry: *mut u8) -> String? {
 }
 
 fn entrySetPlaceholder(entry: *mut u8, text: &String) {
-    withUtf8(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_win_entry_set_placeholder(entry, p)
         }
@@ -252,7 +245,7 @@ fn checkActive(check: *mut u8) -> Bool {
 }
 
 fn checkSetLabel(check: *mut u8, label: &String) {
-    withUtf8(label, (p: *const u8) => {
+    reconcile.withCStr(label, (p: *const u8) => {
         unsafe {
             kg_win_check_set_label(check, p)
         }
@@ -272,7 +265,7 @@ fn statusNew() -> *mut u8 {
 }
 
 fn statusSetTitle(page: *mut u8, title: &String) {
-    withUtf8(title, (p: *const u8) => {
+    reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
             kg_win_status_set_title(page, p)
         }
@@ -280,7 +273,7 @@ fn statusSetTitle(page: *mut u8, title: &String) {
 }
 
 fn statusSetDescription(page: *mut u8, description: &String) {
-    withUtf8(description, (p: *const u8) => {
+    reconcile.withCStr(description, (p: *const u8) => {
         unsafe {
             kg_win_status_set_description(page, p)
         }

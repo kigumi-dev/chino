@@ -8,14 +8,6 @@ pub fn Gtk.supports(feature: reconcile.Feature) -> Bool {
     true
 }
 
-fn nopText(text: String) {
-    let _ = text
-}
-
-fn nopBool(v: Bool) {
-    let _ = v
-}
-
 pub fn createState() -> reconcile.State {
     reconcile.createState()
 }

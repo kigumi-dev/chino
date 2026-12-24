@@ -1,12 +1,6 @@
 import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
-
-fn withCStr(text: &String, f: fn(*const u8) -> Void) {
-    match ffi.CString.new(text) {
-        Ok(cs) -> f(cs.ptr())
-        Err(_) -> f(ffi.null[u8]())
-    }
-}
+import reconcile from github.com/kigumi-dev/chino/reconcile
 
 extern(C) {
     fn kg_adw_run(ud: *mut u8, application_id: *const u8, width: i32, height: i32) -> i32
@@ -118,8 +112,7 @@ fn alignCode(align: ui.Align) -> i32 {
 /* Thin safe wrappers around the C shim                                       */
 /* ------------------------------------------------------------------------- */
 fn cRun(ud: *mut u8, applicationId: &String, width: i32, height: i32) -> i32 {
-    applicationId.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    reconcile.withCStr(applicationId, (p: *const u8) => {
         unsafe {
             kg_adw_run(ud, p, width, height)
         }
@@ -163,7 +156,7 @@ pub fn Adw.windowNew() -> *mut u8 {
 }
 
 pub fn Adw.windowSetTitle(win: *mut u8, title: &String) {
-    withCStr(title, (p: *const u8) => {
+    reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
             kg_adw_window_set_title(win, p)
         }
@@ -316,7 +309,7 @@ pub fn Adw.labelNew() -> *mut u8 {
 }
 
 pub fn Adw.labelSetText(label: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_adw_label_set_text(label, p)
         }
@@ -340,7 +333,7 @@ pub fn Adw.buttonNew() -> *mut u8 {
 }
 
 pub fn Adw.buttonSetLabel(btn: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_adw_button_set_label(btn, p)
         }
@@ -398,7 +391,7 @@ pub fn Adw.entryNew() -> *mut u8 {
 }
 
 pub fn Adw.entrySetText(entry: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_adw_entry_set_text(entry, p)
         }
@@ -412,7 +405,7 @@ pub fn Adw.entryText(entry: *mut u8) -> String? {
 }
 
 pub fn Adw.entrySetPlaceholder(entry: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_adw_entry_set_placeholder(entry, p)
         }
@@ -438,13 +431,15 @@ pub fn Adw.textAreaNew() -> *mut u8 {
 }
 
 pub fn Adw.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
-    withCStr(&props.value, (p: *const u8) => {
+    let editable = props.editable
+    let monospace = props.monospace
+    reconcile.withCStr(&props.value, (p: *const u8) => {
         unsafe {
-            kg_adw_text_area_set(area, p, if props.editable {
+            kg_adw_text_area_set(area, p, if editable {
                 1
             } else {
                 0
-            }, if props.monospace {
+            }, if monospace {
                 1
             } else {
                 0
@@ -486,7 +481,7 @@ pub fn Adw.checkActive(check: *mut u8) -> Bool {
 }
 
 pub fn Adw.checkSetLabel(check: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_adw_check_set_label(check, p)
         }
@@ -506,7 +501,7 @@ pub fn Adw.statusNew() -> *mut u8 {
 }
 
 pub fn Adw.statusSetTitle(page: *mut u8, title: &String) {
-    withCStr(title, (p: *const u8) => {
+    reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
             kg_adw_status_set_title(page, p)
         }
@@ -514,7 +509,7 @@ pub fn Adw.statusSetTitle(page: *mut u8, title: &String) {
 }
 
 pub fn Adw.statusSetDescription(page: *mut u8, description: &String) {
-    withCStr(description, (p: *const u8) => {
+    reconcile.withCStr(description, (p: *const u8) => {
         unsafe {
             kg_adw_status_set_description(page, p)
         }

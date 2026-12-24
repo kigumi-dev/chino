@@ -2,13 +2,6 @@ import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
-fn withCStr(text: &String, f: fn(*const u8) -> Void) {
-    match ffi.CString.new(text) {
-        Ok(cs) -> f(cs.ptr())
-        Err(_) -> f(ffi.null[u8]())
-    }
-}
-
 extern(C) {
     fn kg_tk_run(ud: *mut u8, title: *const u8) -> i32
     fn kg_tk_space_px(level: i32) -> i32
@@ -136,7 +129,7 @@ pub fn Embedded.windowNew() -> *mut u8 {
 }
 
 pub fn Embedded.windowSetTitle(win: *mut u8, title: &String) {
-    withCStr(title, (p: *const u8) => {
+    reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
             kg_tk_window_set_title(win, p)
         }
@@ -252,7 +245,7 @@ pub fn Embedded.labelNew() -> *mut u8 {
 }
 
 pub fn Embedded.labelSetText(label: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_tk_label_set_text(label, p)
         }
@@ -272,7 +265,7 @@ pub fn Embedded.buttonNew() -> *mut u8 {
 }
 
 pub fn Embedded.buttonSetLabel(btn: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_tk_button_set_label(btn, p)
         }
@@ -327,7 +320,7 @@ pub fn Embedded.entryNew() -> *mut u8 {
 }
 
 pub fn Embedded.entrySetText(entry: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_tk_entry_set_text(entry, p)
         }
@@ -348,7 +341,7 @@ pub fn Embedded.entryText(entry: *mut u8) -> String? {
 }
 
 pub fn Embedded.entrySetPlaceholder(entry: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_tk_entry_set_placeholder(entry, p)
         }
@@ -377,7 +370,7 @@ pub fn Embedded.textAreaNew() -> *mut u8 {
 pub fn Embedded.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
     let editable = flag(props.editable)
     let monospace = flag(props.monospace)
-    withCStr(&props.value, (p: *const u8) => {
+    reconcile.withCStr(&props.value, (p: *const u8) => {
         unsafe {
             kg_tk_text_area_set(area, p, editable, monospace)
         }
@@ -397,7 +390,7 @@ pub fn Embedded.checkNew(checked: Bool) -> *mut u8 {
 }
 
 pub fn Embedded.checkSetLabel(check: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_tk_check_set_label(check, p)
         }
@@ -429,7 +422,7 @@ pub fn Embedded.statusNew() -> *mut u8 {
 }
 
 pub fn Embedded.statusSetTitle(page: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_tk_status_set_title(page, p)
         }
@@ -437,7 +430,7 @@ pub fn Embedded.statusSetTitle(page: *mut u8, text: &String) {
 }
 
 pub fn Embedded.statusSetDescription(page: *mut u8, text: &String) {
-    withCStr(text, (p: *const u8) => {
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_tk_status_set_description(page, p)
         }

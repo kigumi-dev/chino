@@ -1,5 +1,6 @@
 import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
+import reconcile from github.com/kigumi-dev/chino/reconcile
 
 extern(C) {
     fn kg_mac_run(ud: *mut u8) -> i32
@@ -127,8 +128,7 @@ pub fn Mac.windowNew() -> *mut u8 {
 }
 
 pub fn Mac.windowSetTitle(win: *mut u8, title: &String) {
-    title.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
             kg_mac_window_set_title(win, p)
         }
@@ -233,8 +233,7 @@ pub fn Mac.labelNew() -> *mut u8 {
 }
 
 pub fn Mac.labelSetText(label: *mut u8, text: &String) {
-    text.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_mac_label_set_text(label, p)
         }
@@ -258,8 +257,7 @@ pub fn Mac.buttonNew() -> *mut u8 {
 }
 
 pub fn Mac.buttonSetLabel(btn: *mut u8, text: &String) {
-    text.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_mac_button_set_label(btn, p)
         }
@@ -313,8 +311,7 @@ pub fn Mac.entryNew() -> *mut u8 {
 }
 
 pub fn Mac.entrySetText(entry: *mut u8, text: &String) {
-    text.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_mac_entry_set_text(entry, p)
         }
@@ -328,8 +325,7 @@ pub fn Mac.entryText(entry: *mut u8) -> String? {
 }
 
 pub fn Mac.entrySetPlaceholder(entry: *mut u8, text: &String) {
-    text.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_mac_entry_set_placeholder(entry, p)
         }
@@ -375,8 +371,7 @@ pub fn Mac.checkActive(check: *mut u8) -> Bool {
 }
 
 pub fn Mac.checkSetLabel(check: *mut u8, text: &String) {
-    text.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
             kg_mac_check_set_label(check, p)
         }
@@ -396,8 +391,7 @@ pub fn Mac.statusNew() -> *mut u8 {
 }
 
 pub fn Mac.statusSetTitle(page: *mut u8, title: &String) {
-    title.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
             kg_mac_status_set_title(page, p)
         }
@@ -405,8 +399,7 @@ pub fn Mac.statusSetTitle(page: *mut u8, title: &String) {
 }
 
 pub fn Mac.statusSetDescription(page: *mut u8, description: &String) {
-    description.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    reconcile.withCStr(description, (p: *const u8) => {
         unsafe {
             kg_mac_status_set_description(page, p)
         }

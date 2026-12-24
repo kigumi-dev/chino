@@ -55,6 +55,16 @@ test "signal handles are Copy and callable from plain fn closure" {
     test.expectEq(countOf(&count), 2)?
 }
 
+test "signal cloned returns an independent copy" {
+    let count: sync.Mutex[sync.Mutex[Int]] = sync.Mutex.new(sync.Mutex.new(0))
+    let rt = countingRuntime(count)
+    let sig = rt.signal("hello".clone())
+    let copy = sig.cloned()
+    sig.set("changed".clone())
+    test.expectEq(copy, "hello")?
+    test.expectEq(sig.cloned(), "changed")?
+}
+
 test "signal string set/update moves value" {
     let count: sync.Mutex[sync.Mutex[Int]] = sync.Mutex.new(sync.Mutex.new(0))
     let rt = countingRuntime(count)

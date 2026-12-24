@@ -19,9 +19,19 @@ pub fn Signal[T].with[R](self, f: fn(&T) -> R) -> R {
     self.cell.with(f)
 }
 
+/// A value that builds an independent copy of itself.
+pub interface Clone {
+    fn clone(self) -> Self
+}
+
 /// Panics if called while the same signal is borrowed.
 pub fn Signal[T: Copy].get(self) -> T {
     self.cell.get()
+}
+
+/// Returns a cloned copy of the current value.
+pub fn Signal[T: Clone].cloned(self) -> T {
+    self.cell.with((value: &T) => value.clone())
 }
 
 /// Replaces the value and invalidates the whole view; panics if called while the same signal is borrowed.

@@ -85,12 +85,35 @@ pub fn button(props: ButtonProps) -> Element {
     }
 }
 
+pub fn button(label: String, on_click: escaping fn() -> Void) -> Element {
+    button(ButtonProps {
+        ..ButtonProps.default()
+        label: label
+        on_click: on_click
+    })
+}
+
+pub fn text(value: String) -> Element {
+    label(LabelProps {
+        ..LabelProps.default()
+        text: value
+    })
+}
+
 pub fn textField(props: TextFieldProps) -> Element {
     Element {
         key: None
         grow: false
         node: Node.TextField(props)
     }
+}
+
+pub fn input(value: String, on_change: escaping fn(String) -> Void) -> Element {
+    textField(TextFieldProps {
+        ..TextFieldProps.default()
+        value: value
+        on_change: on_change
+    })
 }
 
 pub fn textArea(props: TextAreaProps) -> Element {

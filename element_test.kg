@@ -1,3 +1,4 @@
+import sync from std/sync
 import test from std/test
 
 fn expectKeyNone(el: &Element) -> Void! {
@@ -173,6 +174,42 @@ test "constructors set nodes and key None" {
         _ -> {
             fail test.failure("expected Separator")
         }
+    }
+}
+
+test "text, button and input helpers populate props" {
+    match &text("hello".clone()).node {
+        Label(p) -> test.expectEq(p.text.clone(), "hello")?
+        _ -> fail test.failure("expected Label")
+    }
+    let clicks = sync.Mutex.new(0)
+    let btn = button("go".clone(), () => {
+        clicks.withLock((n: &mut Int) => {
+            *n = *n + 1
+        })
+    })
+    match &btn.node {
+        Button(p) -> {
+            test.expectEq(p.label.clone(), "go")?
+            (p.on_click)()
+            test.expectEq(clicks.withLock((n: &mut Int) => *n), 1)?
+        }
+        _ -> fail test.failure("expected Button")
+    }
+    let name = sync.Mutex.new("old".clone())
+    let field = input("new".clone(), (s: String) => {
+        name.withLock((value: &mut String) => {
+            *value = s
+        })
+    })
+    match &field.node {
+        TextField(p) -> {
+            test.expectEq(p.value.clone(), "new")?
+            (p.on_change)("changed".clone())
+            let got = name.withLock((value: &mut String) => value.clone())
+            test.expectEq(got, "changed")?
+        }
+        _ -> fail test.failure("expected TextField")
     }
 }
 

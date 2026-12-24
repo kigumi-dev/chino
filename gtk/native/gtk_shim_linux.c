@@ -461,8 +461,8 @@ static int split_min_position(GtkPaned *pane) {
     return min;
 }
 
-static gboolean split_user_position(int position, int min, int max, int last_max, gboolean applying) {
-    return !applying && max > 0 && last_max == max && position > min && position < max;
+static gboolean split_user_position(gboolean dragging, gboolean applying, int position, int min, int max, int last_max) {
+    return dragging && !applying && max > 0 && last_max == max && position >= min && position <= max;
 }
 
 static void split_set_position_guarded(GtkPaned *pane, int position) {
@@ -473,6 +473,26 @@ static void split_set_position_guarded(GtkPaned *pane, int position) {
     if (!nested) {
         g_object_set_data(object, "chino-split-applying", NULL);
     }
+}
+
+static void on_split_drag_begin(GtkGestureDrag *gesture, double start_x, double start_y, gpointer pane) {
+    (void)gesture;
+    (void)start_x;
+    (void)start_y;
+    g_object_set_data(G_OBJECT(pane), "chino-split-dragging", GINT_TO_POINTER(1));
+}
+
+static void on_split_drag_end(GtkGestureDrag *gesture, double offset_x, double offset_y, gpointer pane) {
+    (void)gesture;
+    (void)offset_x;
+    (void)offset_y;
+    g_object_set_data(G_OBJECT(pane), "chino-split-dragging", NULL);
+}
+
+static void on_split_drag_cancel(GtkGesture *gesture, GdkEventSequence *sequence, gpointer pane) {
+    (void)gesture;
+    (void)sequence;
+    g_object_set_data(G_OBJECT(pane), "chino-split-dragging", NULL);
 }
 
 static void on_split_position(GObject *object, GParamSpec *pspec, gpointer user_data) {
@@ -488,7 +508,8 @@ static void on_split_position(GObject *object, GParamSpec *pspec, gpointer user_
     const int min = split_min_position(pane);
     const int last_max = GPOINTER_TO_INT(g_object_get_data(object, "chino-split-max"));
     const gboolean applying = g_object_get_data(object, "chino-split-applying") != NULL;
-    if (split_user_position(position, min, max, last_max, applying)) {
+    const gboolean dragging = g_object_get_data(object, "chino-split-dragging") != NULL;
+    if (split_user_position(dragging, applying, position, min, max, last_max)) {
         *fraction = (double)position / (double)max;
     }
 }
@@ -515,6 +536,11 @@ void *kg_gtk_split_new(int32_t vertical, double fraction) {
     g_object_set_data_full(G_OBJECT(pane), "chino-split-fraction", stored, g_free);
     g_signal_connect(pane, "notify::max-position", G_CALLBACK(on_split_max_position), NULL);
     g_signal_connect(pane, "notify::position", G_CALLBACK(on_split_position), NULL);
+    GtkGesture *drag = gtk_gesture_drag_new();
+    g_signal_connect(drag, "drag-begin", G_CALLBACK(on_split_drag_begin), pane);
+    g_signal_connect(drag, "drag-end", G_CALLBACK(on_split_drag_end), pane);
+    g_signal_connect(drag, "cancel", G_CALLBACK(on_split_drag_cancel), pane);
+    gtk_widget_add_controller(pane, GTK_EVENT_CONTROLLER(drag));
     /* Keep the divider fixed when the split's allocation changes. */
     gtk_paned_set_resize_start_child(GTK_PANED(pane), FALSE);
     gtk_paned_set_resize_end_child(GTK_PANED(pane), TRUE);

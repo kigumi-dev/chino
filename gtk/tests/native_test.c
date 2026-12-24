@@ -72,14 +72,28 @@ static gboolean finish_case(gpointer ud) {
     g_object_get(G_OBJECT(test_pane), "min-position", &split_min, NULL);
     g_assert_cmpint(split_max - split_min, >, 2);
     int dragged = split_min + (split_max - split_min) / 3;
+    on_split_drag_begin(NULL, 0.0, 0.0, test_pane);
     gtk_paned_set_position(GTK_PANED(test_pane), dragged);
+    on_split_drag_end(NULL, 0.0, 0.0, test_pane);
     g_object_notify(G_OBJECT(test_pane), "max-position");
     g_assert_cmpint(abs(gtk_paned_get_position(GTK_PANED(test_pane)) - dragged), <=, 1);
-    g_assert_true(split_user_position(333, 0, 666, 666, FALSE));
-    g_assert_false(split_user_position(120, 0, 120, 666, FALSE));
-    g_assert_false(split_user_position(60, 0, 120, 120, TRUE));
-    g_assert_false(split_user_position(333, 0, 666, 120, FALSE));
-    g_assert_false(split_user_position(333, 0, 666, 666, TRUE));
+
+    double *stored = g_object_get_data(G_OBJECT(test_pane), "chino-split-fraction");
+    g_assert_nonnull(stored);
+    on_split_drag_begin(NULL, 0.0, 0.0, test_pane);
+    gtk_paned_set_position(GTK_PANED(test_pane), split_min);
+    g_assert_cmpfloat(*stored, ==, (double)split_min / (double)split_max);
+    gtk_paned_set_position(GTK_PANED(test_pane), split_max);
+    g_assert_cmpfloat(*stored, ==, 1.0);
+    on_split_drag_end(NULL, 0.0, 0.0, test_pane);
+    gtk_paned_set_position(GTK_PANED(test_pane), split_min + 1);
+    g_assert_cmpfloat(*stored, ==, 1.0);
+
+    g_assert_true(split_user_position(TRUE, FALSE, 0, 0, 666, 666));
+    g_assert_true(split_user_position(TRUE, FALSE, 666, 0, 666, 666));
+    g_assert_false(split_user_position(FALSE, FALSE, 333, 0, 666, 666));
+    g_assert_false(split_user_position(TRUE, TRUE, 333, 0, 666, 666));
+    g_assert_false(split_user_position(TRUE, FALSE, 120, 0, 120, 666));
 
     void *test_scroll = kg_gtk_scrolled_new();
     kg_gtk_scrolled_set_vertical(test_scroll, 1);

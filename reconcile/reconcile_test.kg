@@ -1,3 +1,4 @@
+import alloc from std/alloc
 import ffi from std/ffi
 import {Map} from std/map
 import task from std/task
@@ -30,6 +31,7 @@ static mut statusDescriptionCount: Int = 0
 static mut progressCount: Int = 0
 static mut focusCount: Int = 0
 static mut entrySubmitCount: Int = 0
+static mut floodViewRuns: Int = 0
 
 type FakeKind =
     | FWindow
@@ -1529,4 +1531,55 @@ test "inbox post after shutdown is refused" {
     rt.shutdown()
     test.expectEq(inbox.post(2), false)?
     test.expectEq(postOnWorker(inbox, Array.of(3)), 0)?
+}
+
+test "flooding inbox drains at capacity and keeps rendering" {
+    unsafe {
+        dirtyCount = 0
+        floodViewRuns = 0
+    }
+    let rt = inboxRuntime()
+    let handled = rt.signal(0)
+    let slot: alloc.Local[ui.Inbox[Int]?] = alloc.Local.new(None)
+    let inbox = rt.inbox(2, (v: Int) => {
+        handled.update((n: &mut Int) => {
+            *n = *n + 1
+        })
+        slot.with((cell: &ui.Inbox[Int]?) => {
+            match cell {
+                Some(ib) -> {
+                    let _ = ib.post(v)
+                }
+                None -> {}
+            }
+        })
+    })
+    test.expectEq(inbox.post(1), true)?
+    test.expectEq(inbox.post(2), true)?
+    let _ = slot.replace(Some(inbox))
+    let mut state = createState()
+    state.activated = true
+    state.view_fn = rt.drained(() => {
+        unsafe {
+            floodViewRuns += 1
+        }
+        ui.window(ui.WindowProps.default(), ui.label(ui.LabelProps.default()))
+    })
+    renderOnce(&mut state)
+    test.expectEq(handled.get(), 2)?
+    test.expectEq(unsafe {
+        floodViewRuns
+    }, 1)?
+    test.expectEq(unsafe {
+        dirtyCount
+    }, 1)?
+    renderOnce(&mut state)
+    test.expectEq(handled.get(), 4)?
+    test.expectEq(unsafe {
+        floodViewRuns
+    }, 2)?
+    test.expectEq(unsafe {
+        dirtyCount
+    }, 2)?
+    destroyState[Fake](&mut state)
 }

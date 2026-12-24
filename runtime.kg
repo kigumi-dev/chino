@@ -6,17 +6,18 @@ import task from std/task
 pub type Runtime = {
     pub markDirty fn() -> Void
     wake task.Waker?
-    drains alloc.Local[Array[fn() -> Void]]
+    drains alloc.Local[Array[fn() -> Bool]]
     draining alloc.Local[Bool]
 }
 
 /// `wake` is how another thread asks the backend to render; None means posts wait for the next render, as on archive targets with no worker threads, where posts come only from the UI thread.
 /// A backend gets `wake` from the Waker of a `currentThreadExecutor().driver(hook)` that exists only for that Waker and is never polled.
+/// A recovered panic inside an inbox handler leaves `draining` set; recreate the Runtime after recovering from such a panic.
 pub fn Runtime.new(markDirty: escaping fn() -> Void, wake: task.Waker?) -> Runtime {
     Runtime {
         markDirty: markDirty
         wake: wake
-        drains: alloc.Local.new(Array.empty())
+        drains: alloc.Local.new(Array.empty[fn() -> Bool]())
         draining: alloc.Local.new(false)
     }
 }
@@ -39,15 +40,21 @@ pub type Inbox[T] = {
 pub fn Runtime.inbox[T: Send](self, capacity: usize, handler: escaping fn(T) -> Void) -> Inbox[T] {
     let (tx, rx) = sync.channel[T](capacity)
     let cell = alloc.Local.new(rx)
+    let limit = capacity
     let drain = () => {
-        for {
+        let mut count: usize = 0
+        for count < limit {
             match cell.withMut((r: &mut sync.Receiver[T]) => r.tryRecv()) {
-                Some(v) -> handler(v)
+                Some(v) -> {
+                    handler(v)
+                    count = count + 1
+                }
                 None -> break
             }
         }
+        limit > 0 && count == limit
     }
-    self.drains.withMut((a: &mut Array[fn() -> Void]) => a.push(drain))
+    self.drains.withMut((a: &mut Array[fn() -> Bool]) => a.push(drain))
     Inbox {
         tx: tx
         wake: self.wake
@@ -78,14 +85,20 @@ pub fn Runtime.drained(self, view: escaping fn() -> Element) -> fn() -> Element 
 
 fn Runtime.drain(self) {
     let _ = self.draining.replace(true)
-    let all = self.drains.with((a: &Array[fn() -> Void]) => a.clone())
+    let all = self.drains.with((a: &Array[fn() -> Bool]) => a.clone())
+    let mut more = false
     for d in all {
-        d()
+        if d() {
+            more = true
+        }
     }
     let _ = self.draining.replace(false)
+    if more {
+        self.invalidate()
+    }
 }
 
 /// Closes every Inbox: later posts return false. Backends call it after the event loop ends.
 pub fn Runtime.shutdown(self) {
-    self.drains.withMut((a: &mut Array[fn() -> Void]) => a.clear())
+    self.drains.withMut((a: &mut Array[fn() -> Bool]) => a.clear())
 }

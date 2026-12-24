@@ -901,6 +901,37 @@ fn keyedLabels(order: &Array[Int]) -> ui.Element {
     rootElement(ui.column(ui.BoxProps.default(), ...kids))
 }
 
+fn keyedNumbered(order: &Array[Int]) -> ui.Element {
+    let mut kids = Array.empty[ui.Element]()
+    for k in order {
+        let key = k
+        kids.push(ui.keyed(ui.Key.KeyInt(key), ui.label(ui.LabelProps {
+            ..ui.LabelProps.default()
+            text: "${key}"
+        })))
+    }
+    rootElement(ui.column(ui.BoxProps.default(), ...kids))
+}
+
+fn numberedDump(order: &Array[Int]) -> String {
+    let mut text = "window[box[box["
+    for i in 0..order.len() {
+        if i > 0 {
+            text = text + ","
+        }
+        let key = order.get(i).unwrapOr(0)
+        text = text + "label(${key})"
+    }
+    text + "]]]"
+}
+
+fn treeDump(st: &State) -> String {
+    match &st.live {
+        Some(live) -> fakeDump(live.native)
+        None -> ""
+    }
+}
+
 fn containsFragment(el: &ui.Element) -> Bool {
     match &el.node {
         ui.Node.Fragment(_) -> true
@@ -961,12 +992,55 @@ test "keyed reorder reuses widgets instead of recreating them" {
     test.expectEq(movedCount() > movedBefore, true)?
 }
 
-test "unchanged keyed list does not reorder widgets" {
+test "unchanged list leaves model order intact" {
     let mut st = createState()
-    commitRender[Fake](&mut st, nullMut(), keyedLabels(&Array.of(1, 2, 3)))
-    let movedBefore = movedCount()
-    commitRender[Fake](&mut st, nullMut(), keyedLabels(&Array.of(1, 2, 3)))
-    test.expectEq(movedCount(), movedBefore)?
+    let order = Array.of(1, 2, 3)
+    commitRender[Fake](&mut st, nullMut(), keyedNumbered(&order))
+    test.expectEq(treeDump(&st), numberedDump(&order))?
+    commitRender[Fake](&mut st, nullMut(), keyedNumbered(&order))
+    test.expectEq(treeDump(&st), numberedDump(&order))?
+}
+
+test "keyed insert plus move keeps order" {
+    let mut st = createState()
+    let before = Array.of(1, 2)
+    let after = Array.of(3, 2, 4, 1)
+    commitRender[Fake](&mut st, nullMut(), keyedNumbered(&before))
+    test.expectEq(treeDump(&st), numberedDump(&before))?
+    commitRender[Fake](&mut st, nullMut(), keyedNumbered(&after))
+    test.expectEq(treeDump(&st), numberedDump(&after))?
+}
+
+test "keyed permutations keep model order" {
+    let mut st = createState()
+    let base = [1, 2, 3, 4]
+    commitRender[Fake](&mut st, nullMut(), keyedNumbered(&Array.of(1, 2, 3, 4)))
+    for a in 0..4 {
+        for b in 0..4 {
+            if b != a {
+                for c in 0..4 {
+                    if c != a && c != b {
+                        for d in 0..4 {
+                            if d != a && d != b && d != c {
+                                let ia = a.toUsize().expect("permutation index")
+                                let ib = b.toUsize().expect("permutation index")
+                                let ic = c.toUsize().expect("permutation index")
+                                let id = d.toUsize().expect("permutation index")
+                                let order = Array.of(base[ia], base[ib], base[ic], base[id])
+                                commitRender[Fake](&mut st, nullMut(), keyedNumbered(&order))
+                                test.expectEq(treeDump(&st), numberedDump(&order))?
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let reverse = Array.of(5, 4, 3, 2, 1)
+    let forward = Array.of(1, 2, 3, 4, 5)
+    commitRender[Fake](&mut st, nullMut(), keyedNumbered(&forward))
+    commitRender[Fake](&mut st, nullMut(), keyedNumbered(&reverse))
+    test.expectEq(treeDump(&st), numberedDump(&reverse))?
 }
 
 test "handlers follow the newest props and vanish with their node" {

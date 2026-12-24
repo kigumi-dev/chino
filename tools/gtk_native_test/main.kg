@@ -26,10 +26,10 @@ fn main() -> Void! {
     let flags = String.fromBytes(captured.stdout)?
     let mut compileArgs = Array.empty[String]()
     compileArgs.push("-O1")
-    appendFlags(&mut compileArgs, flags)
     compileArgs.push(source)
     compileArgs.push("-o")
     compileArgs.push(binary)
+    appendFlags(&mut compileArgs, flags)
     let compileStatus = host.processes().run("gcc", compileArgs)?
     if compileStatus != 0 {
         fail error.text("gtk native test compilation failed with status ${compileStatus}")

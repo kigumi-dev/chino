@@ -2,4 +2,7 @@
 mod.local.kg
 kigumi.a
 *.kgabi.json
+/mod.lock.kg
 examples/*/mod.lock.kg
+/gtk-native-test-tool
+/gtk_native_test

@@ -449,12 +449,18 @@ void kg_gtk_scrolled_set_vertical(void *scroll, int32_t vertical) {
 /* Split                                                                      */
 /* ------------------------------------------------------------------------- */
 
+static int split_max_position(GtkPaned *pane) {
+    int max = 0;
+    g_object_get(G_OBJECT(pane), "max-position", &max, NULL);
+    return max;
+}
+
 static void on_split_position(GObject *object, GParamSpec *pspec, gpointer user_data) {
     (void)pspec;
     (void)user_data;
     GtkPaned *pane = GTK_PANED(object);
     double *fraction = g_object_get_data(object, "chino-split-fraction");
-    const int max = gtk_paned_get_max_position(pane);
+    const int max = split_max_position(pane);
     if (fraction && max > 0) {
         *fraction = (double)gtk_paned_get_position(pane) / (double)max;
     }
@@ -465,7 +471,7 @@ static void on_split_max_position(GObject *object, GParamSpec *pspec, gpointer u
     (void)user_data;
     GtkPaned *pane = GTK_PANED(object);
     double *fraction = g_object_get_data(object, "chino-split-fraction");
-    const int max = gtk_paned_get_max_position(pane);
+    const int max = split_max_position(pane);
     if (fraction && max > 0) {
         const int position = (int)(*fraction * (double)max);
         if (gtk_paned_get_position(pane) != position) {
@@ -504,7 +510,7 @@ void kg_gtk_split_set(void *pane, int32_t vertical, double fraction, int32_t upd
             g_object_set_data_full(G_OBJECT(pane), "chino-split-fraction", stored, g_free);
         }
         *stored = fraction;
-        const int max = gtk_paned_get_max_position(GTK_PANED(pane));
+        const int max = split_max_position(GTK_PANED(pane));
         if (max > 0) {
             gtk_paned_set_position(GTK_PANED(pane), (int)(fraction * (double)max));
         }

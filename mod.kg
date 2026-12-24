@@ -1,6 +1,9 @@
 Module { name: "github.com/kigumi-dev/chino" }
 
-Toolchain { kigumi: Kigumi { version: ">=0.1" } }
+Toolchain {
+    kigumi: Kigumi { version: ">=0.1" }
+    zig: Zig { version: "0.17.0" }
+}
 
 Source {
     c: "adw/native"

@@ -1,47 +1,62 @@
+/// Identifies an element within its sibling list.
 pub type Key = KeyInt(Int) | KeyStr(String) | KeyPath(Array[Key])
 
+/// Named spacing step converted to backend pixels.
 pub type Space =
     | NoSpace
     | Small
     | Medium
     | Large
 
+/// Semantic button appearance.
 pub type ButtonStyle =
     | Default
     | Suggested
     | Destructive
     | Flat
 
+/// Cross-axis alignment for box children.
 pub type Align =
     | Start
     | Center
     | End
     | Fill
 
+/// Does nothing.
 pub fn nop() {}
 
+/// Ignores a text callback argument.
 pub fn nopText(text: String) {
     let _ = text
 }
 
+/// Ignores a Bool callback argument.
 pub fn nopBool(v: Bool) {
     let _ = v
 }
 
+/// Window presentation properties.
 pub type WindowProps = {
+    /// Native window title text.
     pub title String
 }
 
+/// Returns default window properties.
 pub fn WindowProps.default() -> WindowProps {
     WindowProps { title: "chino" }
 }
 
+/// Column and row layout properties.
 pub type BoxProps = {
+    /// Gap between children, in space steps.
     pub spacing Space
+    /// Outer margin, in space steps.
     pub margin Space
+    /// Cross-axis child alignment.
     pub align Align
 }
 
+/// Returns default box properties.
 pub fn BoxProps.default() -> BoxProps {
     BoxProps {
         spacing: Space.Medium
@@ -50,19 +65,26 @@ pub fn BoxProps.default() -> BoxProps {
     }
 }
 
+/// Scroll container properties.
 pub type ScrolledProps = {
+    /// Whether scrolling is vertical.
     pub vertical Bool
 }
 
+/// Returns default scroll properties.
 pub fn ScrolledProps.default() -> ScrolledProps {
     ScrolledProps { vertical: true }
 }
 
+/// Two-pane split layout properties.
 pub type SplitProps = {
+    /// Whether the panes split vertically.
     pub vertical Bool
+    /// First-pane fraction in 0.05 through 0.95.
     pub fraction f64
 }
 
+/// Returns default split properties.
 pub fn SplitProps.default() -> SplitProps {
     SplitProps {
         vertical: false
@@ -70,19 +92,26 @@ pub fn SplitProps.default() -> SplitProps {
     }
 }
 
+/// List container properties.
 pub type ListProps = {
+    /// Gap between list items, in space steps.
     pub spacing Space
 }
 
+/// Returns default list properties.
 pub fn ListProps.default() -> ListProps {
     ListProps { spacing: Space.Small }
 }
 
+/// Read-only text properties.
 pub type LabelProps = {
+    /// Displayed text.
     pub text String
+    /// Whether the label text can be selected.
     pub selectable Bool
 }
 
+/// Returns default label properties.
 pub fn LabelProps.default() -> LabelProps {
     LabelProps {
         text: ""
@@ -90,14 +119,21 @@ pub fn LabelProps.default() -> LabelProps {
     }
 }
 
+/// Button label, style and click callback.
 pub type ButtonProps = {
+    /// Button label text.
     pub label String
+    /// Callback invoked when the button is clicked.
     pub on_click fn() -> Void
+    /// Visual button style.
     pub style ButtonStyle
+    /// Whether the button accepts input.
     pub enabled Bool
+    /// Whether the button asks for focus when mounted.
     pub autofocus Bool
 }
 
+/// Returns default button properties.
 pub fn ButtonProps.default() -> ButtonProps {
     ButtonProps {
         label: ""
@@ -108,15 +144,23 @@ pub fn ButtonProps.default() -> ButtonProps {
     }
 }
 
+/// Single-line input value and edit callbacks.
 pub type TextFieldProps = {
+    /// Current single-line text value.
     pub value String
+    /// Placeholder shown while the field is empty.
     pub placeholder String
+    /// Callback invoked when the field text changes.
     pub on_change fn(String) -> Void
+    /// Callback invoked when the field is submitted.
     pub on_submit fn(String) -> Void
+    /// Whether the field accepts input.
     pub enabled Bool
+    /// Whether the field asks for focus when mounted.
     pub autofocus Bool
 }
 
+/// Returns default text-field properties.
 pub fn TextFieldProps.default() -> TextFieldProps {
     TextFieldProps {
         value: ""
@@ -128,14 +172,21 @@ pub fn TextFieldProps.default() -> TextFieldProps {
     }
 }
 
+/// Multiline text input properties.
 pub type TextAreaProps = {
+    /// Current multiline text value.
     pub value String
+    /// Callback invoked when the text changes.
     pub on_change fn(String) -> Void
+    /// Whether the text area accepts input.
     pub editable Bool
+    /// Whether to use a monospace font.
     pub monospace Bool
+    /// Whether the text area asks for focus when mounted.
     pub autofocus Bool
 }
 
+/// Returns default text-area properties.
 pub fn TextAreaProps.default() -> TextAreaProps {
     TextAreaProps {
         value: ""
@@ -146,14 +197,21 @@ pub fn TextAreaProps.default() -> TextAreaProps {
     }
 }
 
+/// Checkbox label, state and toggle callback.
 pub type CheckboxProps = {
+    /// Checkbox label text.
     pub label String
+    /// Whether the checkbox is checked.
     pub checked Bool
+    /// Callback invoked when the checked state changes.
     pub on_change fn(Bool) -> Void
+    /// Whether the checkbox accepts input.
     pub enabled Bool
+    /// Whether the checkbox asks for focus when mounted.
     pub autofocus Bool
 }
 
+/// Returns default checkbox properties.
 pub fn CheckboxProps.default() -> CheckboxProps {
     CheckboxProps {
         label: ""
@@ -164,11 +222,15 @@ pub fn CheckboxProps.default() -> CheckboxProps {
     }
 }
 
+/// Status page title and description.
 pub type StatusPageProps = {
+    /// Status page heading text.
     pub title String
+    /// Status page body text.
     pub description String
 }
 
+/// Returns default status-page properties.
 pub fn StatusPageProps.default() -> StatusPageProps {
     StatusPageProps {
         title: ""
@@ -176,16 +238,21 @@ pub fn StatusPageProps.default() -> StatusPageProps {
     }
 }
 
+/// Progress bar fill fraction in 0.0 through 1.0.
 pub type ProgressProps = {
+    /// Progress fill fraction in 0.0 through 1.0.
     pub fraction f64
 }
 
+/// Returns default progress properties.
 pub fn ProgressProps.default() -> ProgressProps {
     ProgressProps { fraction: 0.0 }
 }
 
+/// Properties for a separator element.
 pub type SeparatorProps = {}
 
+/// Returns default separator properties.
 pub fn SeparatorProps.default() -> SeparatorProps {
     SeparatorProps {
     }

@@ -7,6 +7,7 @@ pub type Signal[T] = {
     cell alloc.Local[T]
 }
 
+/// Creates a UI-thread signal with the given initial value.
 pub fn Runtime.signal[T](self, initial: T) -> Signal[T] {
     Signal {
         rt: self
@@ -21,6 +22,7 @@ pub fn Signal[T].with[R](self, f: fn(&T) -> R) -> R {
 
 /// A value that builds an independent copy of itself.
 pub interface Clone {
+    /// Returns an independent copy of the value.
     fn clone(self) -> Self
 }
 

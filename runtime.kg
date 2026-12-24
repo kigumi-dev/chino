@@ -7,6 +7,7 @@ type WakeCallback = alias extern(C) fn(*mut u8) -> Void
 
 /// UI-thread handle shared by every Signal and Inbox of one app; copies refer to the same app.
 pub type Runtime = {
+    /// Requests a backend render of the whole view.
     pub markDirty fn() -> Void
     wake task.Waker?
     wake_fn usize

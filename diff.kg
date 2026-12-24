@@ -1,9 +1,13 @@
 import {Map} from std/map
 
+/// Whether a new child reuses an old index or is fresh.
 pub type ChildMatch = Reuse(old: Int) | Fresh
 
+/// Result of matching new children against old children.
 pub type ChildPlan = {
+    /// Match decision for each new child, in order.
     pub matches Array[ChildMatch]
+    /// Old child indices that are no longer present.
     pub removed Array[Int]
 }
 
@@ -27,6 +31,7 @@ fn nodeTag(node: &Node) -> Int {
     }
 }
 
+/// Returns whether two elements share the same node variant.
 pub fn sameKind(a: &Element, b: &Element) -> Bool {
     nodeTag(&a.node) == nodeTag(&b.node)
 }
@@ -84,6 +89,7 @@ fn keyedToken(key: &Key, node: &Node) -> String {
     "k${nodeTag(node)}:${keyToken(key)}"
 }
 
+/// Matches new children to old children by key or index.
 pub fn planChildren(old: &Array[Element], new: &Array[Element]) -> ChildPlan {
     let mut used = Array.empty[Bool]()
     for _ in 0..old.len() {

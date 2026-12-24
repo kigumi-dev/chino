@@ -1,0 +1,69 @@
+import sync from std/sync
+import test from std/test
+
+test "runtime invalidate calls markDirty" {
+    let count = sync.Mutex.new(0)
+    let rt = Runtime.new(() => {
+        count.withLock((n: &mut Int) => {
+            *n = *n + 1
+        })
+    }, None)
+    rt.invalidate()
+    rt.invalidate()
+    test.expectEq(count.withLock((n: &mut Int) => *n), 2)?
+}
+
+test "inbox post reports full and closed errors" {
+    let rt = Runtime.new(() => {}, None)
+    let inbox = rt.inbox(1, (value: Int) => {
+        let _ = value
+    })
+    match inbox.post(1) {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("expected the first post to succeed")
+    }
+    match inbox.post(2) {
+        Err(PostError.Full) -> {}
+        _ -> fail test.failure("expected PostError.Full")
+    }
+    let closed = rt.inbox(1, (value: Int) => {
+        let _ = value
+    })
+    rt.shutdown()
+    match closed.post(3) {
+        Err(PostError.Closed) -> {}
+        _ -> fail test.failure("expected PostError.Closed")
+    }
+}
+
+test "runtime drains inboxes in registration order before the view" {
+    let log = sync.Mutex.new("".clone())
+    let rt = Runtime.new(() => {}, None)
+    let first = rt.inbox(1, (value: String) => {
+        log.withLock((text: &mut String) => {
+            *text = text.concat(value)
+        })
+    })
+    let second = rt.inbox(1, (value: String) => {
+        log.withLock((text: &mut String) => {
+            *text = text.concat(value)
+        })
+    })
+    match first.post("a".clone()) {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("expected first inbox post")
+    }
+    match second.post("b".clone()) {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("expected second inbox post")
+    }
+    let view = rt.drained(() => {
+        log.withLock((text: &mut String) => {
+            *text = text.concat("v")
+        })
+        empty()
+    })
+    let _ = view()
+    let got = log.withLock((text: &mut String) => text.clone())
+    test.expectEq(got, "abv")?
+}

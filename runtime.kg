@@ -16,6 +16,7 @@ pub type Runtime = {
     draining alloc.Local[Bool]
 }
 
+/// Creates a Runtime with a render callback and an optional wake target for inbox posts.
 /// `wake` is how another thread asks the backend to render; None means posts wait for the next render, as on archive targets with no worker threads, where posts come only from the UI thread.
 /// A backend gets `wake` from the Waker of a `currentThreadExecutor().driver(hook)` that exists only for that Waker and is never polled.
 /// A recovered panic inside an inbox handler leaves `draining` set; recreate the Runtime after recovering from such a panic.

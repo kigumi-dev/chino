@@ -134,6 +134,7 @@ pub fn setupWith(rt: ui.Runtime, background: Bool) -> fn() -> ui.Element {
     }
 }
 
+/// Builds the todo view with background inbox seeding enabled.
 pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
     setupWith(rt, true)
 }

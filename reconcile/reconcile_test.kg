@@ -264,16 +264,6 @@ fn fakeFreed(root: *mut u8) -> Bool {
     })
 }
 
-fn fakeNodeGrow(handle: *mut u8) -> Bool {
-    let id = handleId(handle)
-    withFakeModel((m: &mut FakeModel) => {
-        match m.nodes.with(&id, (node: &FakeNode) => node.grow) {
-            Some(grow) -> grow
-            None -> false
-        }
-    })
-}
-
 fn fakeLastTextArea() -> *mut u8 {
     let id = withFakeModel((m: &mut FakeModel) => m.lastTextArea)
     if id == 0 {
@@ -306,16 +296,11 @@ fn fakeNew(kind: FakeKind) -> *mut u8 {
     let id = withFakeModel((m: &mut FakeModel) => {
         let next = m.nextHandle
         m.nextHandle = next + 1
-        let grow = match &kind {
-            FScrolled -> true
-            FSplit -> true
-            _ -> false
-        }
         m.nodes.set(next, FakeNode {
             kind: kind
             parent: 0
             children: Array.empty[Int]()
-            grow: grow
+            grow: false
             focused: false
             freed: false
             text: ""
@@ -389,6 +374,14 @@ fn fakeResetEvents() {
 
 fn fakeGrowCalls() -> Int {
     withFakeModel((m: &mut FakeModel) => m.growCalls)
+}
+
+fn fakeGrowTrueCalls() -> Int {
+    withFakeModel((m: &mut FakeModel) => m.growTrueCalls)
+}
+
+fn fakeGrowFalseCalls() -> Int {
+    withFakeModel((m: &mut FakeModel) => m.growFalseCalls)
 }
 
 fn fakeWindowTitleCalls() -> Int {
@@ -740,16 +733,7 @@ pub fn Fake.widgetSetGrow(w: *mut u8, grow: Bool) {
             match m.nodes.take(&id) {
                 Some(node) -> {
                     let mut node = node
-                    let defaultGrow = match &node.kind {
-                        FScrolled -> true
-                        FSplit -> true
-                        _ -> false
-                    }
-                    node.grow = if grow {
-                        true
-                    } else {
-                        defaultGrow
-                    }
+                    node.grow = grow
                     m.nodes.set(id, node)
                 }
                 None -> {}
@@ -1336,38 +1320,19 @@ fn growResetView(grow: Bool) -> ui.Element {
     rootElement(ui.window(ui.WindowProps.default(), ui.column(ui.BoxProps.default(), first, second)))
 }
 
-fn columnChildNative(st: &State, index: Int) -> *mut u8 {
-    match &st.live {
-        Some(window) -> {
-            if window.kids.len() > 0 {
-                let column = &window.kids[0]
-                if index >= 0 {
-                    match index.toUsize() {
-                        Some(pos) -> {
-                            if pos < column.kids.len() {
-                                return column.kids[pos].native
-                            }
-                        }
-                        None -> {}
-                    }
-                }
-            }
-            nullMut()
-        }
-        None -> nullMut()
-    }
-}
-
-test "removing grow restores scrolled and split defaults" {
+test "grow updates send true then false calls for scrolled and split" {
     let mut st = createState()
+    let calls = fakeGrowCalls()
+    let true_calls = fakeGrowTrueCalls()
+    let false_calls = fakeGrowFalseCalls()
     commitRender[Fake](&mut st, nullMut(), growResetView(true))
-    let scrolled = columnChildNative(&st, 0)
-    let split = columnChildNative(&st, 1)
-    test.expectEq(fakeNodeGrow(scrolled), true)?
-    test.expectEq(fakeNodeGrow(split), true)?
+    test.expectEq(fakeGrowCalls() - calls, 2)?
+    test.expectEq(fakeGrowTrueCalls() - true_calls, 2)?
+    test.expectEq(fakeGrowFalseCalls() - false_calls, 0)?
     commitRender[Fake](&mut st, nullMut(), growResetView(false))
-    test.expectEq(fakeNodeGrow(columnChildNative(&st, 0)), true)?
-    test.expectEq(fakeNodeGrow(columnChildNative(&st, 1)), true)?
+    test.expectEq(fakeGrowCalls() - calls, 4)?
+    test.expectEq(fakeGrowTrueCalls() - true_calls, 2)?
+    test.expectEq(fakeGrowFalseCalls() - false_calls, 2)?
 }
 
 test "grow calls only for growing children and on prop change" {

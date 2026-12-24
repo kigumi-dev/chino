@@ -22,6 +22,7 @@ enum EventKind : int32_t
     EVENT_CLICK  = 0,
     EVENT_TEXT   = 1,
     EVENT_TOGGLE = 2,
+    EVENT_SUBMIT = 3,
 };
 
 std::atomic<bool> g_dirty{ false };
@@ -147,14 +148,18 @@ class ChinoInput : public brls::InputCell
     {
         this->init(
             "", "", [this](std::string text) {
-                if (bound)
-                    emit(node, EVENT_TEXT, 0, text.c_str());
+                if (!bound)
+                    return;
+                emit(node, EVENT_TEXT, 0, text.c_str());
+                if (submitBound)
+                    emit(node, EVENT_SUBMIT, 0, text.c_str());
             },
             "Not set", "", 1024);
     }
 
-    bool bound   = false;
-    int64_t node = -1;
+    bool bound        = false;
+    bool submitBound  = false;
+    int64_t node      = -1;
 };
 
 class ChinoTextArea : public brls::Box
@@ -590,6 +595,17 @@ void kg_tk_entry_on_change(void* entry, void* ud, int64_t node)
     {
         e->node  = node;
         e->bound = true;
+    }
+}
+
+void kg_tk_entry_on_submit(void* entry, void* ud, int64_t node)
+{
+    (void)ud;
+    if (auto* e = dynamic_cast<ChinoInput*>(V(entry)))
+    {
+        e->node        = node;
+        e->bound       = true;
+        e->submitBound = true;
     }
 }
 

@@ -39,6 +39,7 @@ extern(C) {
     fn kg_win_entry_text(entry: *mut u8) -> *const u8
     fn kg_win_entry_set_placeholder(entry: *mut u8, utf8: *const u8)
     fn kg_win_entry_on_change(entry: *mut u8, ud: *mut u8, node: i64)
+    fn kg_win_entry_on_submit(entry: *mut u8, ud: *mut u8, node: i64)
 
     fn kg_win_check_new(utf8: *const u8, active: i32) -> *mut u8
     fn kg_win_check_set_active(check: *mut u8, active: i32)
@@ -57,5 +58,6 @@ extern(C) {
 
     fn kg_win_widget_set_visible(w: *mut u8, visible: i32)
     fn kg_win_widget_set_enabled(w: *mut u8, enabled: i32)
+    fn kg_win_widget_focus(w: *mut u8)
     fn kg_win_widget_free(w: *mut u8)
 }

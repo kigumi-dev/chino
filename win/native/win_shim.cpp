@@ -31,9 +31,11 @@
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Markup.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.XamlTypeInfo.h>
+#include <winrt/Windows.System.h>
 
 #include <atomic>
 #include <cstdint>
@@ -43,6 +45,7 @@ namespace wf = winrt::Windows::Foundation;
 namespace wu = winrt::Windows::UI;
 namespace wux = winrt::Microsoft::UI::Xaml;
 namespace wuxc = winrt::Microsoft::UI::Xaml::Controls;
+namespace wuxi = winrt::Microsoft::UI::Xaml::Input;
 namespace wuxm = winrt::Microsoft::UI::Xaml::Media;
 namespace wuxmarkup = winrt::Microsoft::UI::Xaml::Markup;
 namespace wuxinfo = winrt::Microsoft::UI::Xaml::XamlTypeInfo;
@@ -608,6 +611,27 @@ extern "C" void kg_win_entry_on_change(void* entry, void* ud, int64_t node) {
         });
 }
 
+extern "C" void kg_win_entry_on_submit(void* entry, void* ud, int64_t node) {
+    if (!entry) {
+        return;
+    }
+    W(entry)->element.as<wuxc::TextBox>().KeyDown(
+        [ud, node](wf::IInspectable const& sender, wuxi::KeyRoutedEventArgs const& args) {
+            if (args.Key() != winrt::Windows::System::VirtualKey::Enter) {
+                return;
+            }
+            if (g_syncing || g_closed.load()) {
+                return;
+            }
+            auto tb = sender.try_as<wuxc::TextBox>();
+            if (!tb) {
+                return;
+            }
+            std::string utf8 = ToUtf8(tb.Text());
+            kg_chino_win_event(ud, node, 3, 0, utf8.c_str());
+        });
+}
+
 // ---------------------------------------------------------------------------
 // Checkbox.
 // ---------------------------------------------------------------------------
@@ -800,6 +824,19 @@ extern "C" void kg_win_widget_set_enabled(void* w, int32_t enabled) {
         if (control.IsEnabled() != want) {
             control.IsEnabled(want);
         }
+    }
+}
+
+extern "C" void kg_win_widget_focus(void* w) {
+    if (!w) {
+        return;
+    }
+    auto el = W(w)->element;
+    if (!el) {
+        return;
+    }
+    if (auto control = el.try_as<wuxc::Control>()) {
+        control.Focus(wux::FocusState::Programmatic);
     }
 }
 

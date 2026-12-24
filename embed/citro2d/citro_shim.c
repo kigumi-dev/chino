@@ -14,7 +14,7 @@ void kg_chino_tk_event(void* ud, int64_t node, int32_t kind, int64_t iparam, con
 int32_t kg_chino_tk_can_close(void* ud);
 void kg_chino_tk_teardown(void* ud);
 
-enum { EVENT_CLICK = 0, EVENT_TEXT = 1, EVENT_TOGGLE = 2 };
+enum { EVENT_CLICK = 0, EVENT_TEXT = 1, EVENT_TOGGLE = 2, EVENT_SUBMIT = 3 };
 
 enum { TOP_W = 400, BOTTOM_W = 320, SCREEN_H = 240, HEADER_H = 30, FOOTER_H = 24, ROW_H = 30 };
 
@@ -810,6 +810,8 @@ static void runKeyboard(Widget* w)
     {
         setText(&w->text, buf);
         emit(w, EVENT_TEXT, 0, buf);
+        if (w->kind == W_ENTRY)
+            emit(w, EVENT_SUBMIT, 0, buf);
     }
 }
 
@@ -1377,6 +1379,7 @@ void kg_tk_entry_set_placeholder(void* entry, const char* utf8)
 }
 
 void kg_tk_entry_on_change(void* entry, void* ud, int64_t node) { kg_tk_button_on_click(entry, ud, node); }
+void kg_tk_entry_on_submit(void* entry, void* ud, int64_t node) { kg_tk_button_on_click(entry, ud, node); }
 
 void* kg_tk_text_area_new(void) { return newWidget(W_TEXTAREA); }
 

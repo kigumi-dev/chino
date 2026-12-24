@@ -91,6 +91,7 @@ pub type ButtonProps = {
     pub on_click fn() -> Void
     pub style ButtonStyle
     pub enabled Bool
+    pub autofocus Bool
 }
 
 pub fn ButtonProps.default() -> ButtonProps {
@@ -99,6 +100,7 @@ pub fn ButtonProps.default() -> ButtonProps {
         on_click: nop
         style: ButtonStyle.Default
         enabled: true
+        autofocus: false
     }
 }
 
@@ -106,7 +108,9 @@ pub type TextFieldProps = {
     pub value String
     pub placeholder String
     pub on_change fn(String) -> Void
+    pub on_submit fn(String) -> Void
     pub enabled Bool
+    pub autofocus Bool
 }
 
 pub fn TextFieldProps.default() -> TextFieldProps {
@@ -114,7 +118,9 @@ pub fn TextFieldProps.default() -> TextFieldProps {
         value: ""
         placeholder: ""
         on_change: nopText
+        on_submit: nopText
         enabled: true
+        autofocus: false
     }
 }
 
@@ -123,6 +129,7 @@ pub type TextAreaProps = {
     pub on_change fn(String) -> Void
     pub editable Bool
     pub monospace Bool
+    pub autofocus Bool
 }
 
 pub fn TextAreaProps.default() -> TextAreaProps {
@@ -131,6 +138,7 @@ pub fn TextAreaProps.default() -> TextAreaProps {
         on_change: nopText
         editable: true
         monospace: false
+        autofocus: false
     }
 }
 
@@ -139,6 +147,7 @@ pub type CheckboxProps = {
     pub checked Bool
     pub on_change fn(Bool) -> Void
     pub enabled Bool
+    pub autofocus Bool
 }
 
 pub fn CheckboxProps.default() -> CheckboxProps {
@@ -147,6 +156,7 @@ pub fn CheckboxProps.default() -> CheckboxProps {
         checked: false
         on_change: nopBool
         enabled: true
+        autofocus: false
     }
 }
 

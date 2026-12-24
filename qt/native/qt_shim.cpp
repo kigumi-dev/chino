@@ -738,6 +738,14 @@ extern "C" void kg_qt_widget_free(void* w) {
     delete h;
 }
 
+extern "C" void kg_qt_widget_focus(void* w) {
+    auto* h = H(w);
+    if (!h || !h->widget) {
+        return;
+    }
+    h->widget->setFocus(Qt::OtherFocusReason);
+}
+
 // ---------------------------------------------------------------------------
 // TextField (QLineEdit).
 // ---------------------------------------------------------------------------
@@ -799,6 +807,21 @@ extern "C" void kg_qt_entry_on_change(void* entry, void* ud, int64_t node) {
         }
         const QByteArray utf8 = text.toUtf8();
         kg_chino_qt_event(ud, node, 1, 0, utf8.constData());
+    });
+}
+
+extern "C" void kg_qt_entry_on_submit(void* entry, void* ud, int64_t node) {
+    auto* h = H(entry);
+    if (!h || !h->widget) {
+        return;
+    }
+    auto* edit = static_cast<QLineEdit*>(h->widget);
+    QObject::connect(edit, &QLineEdit::returnPressed, [ud, node, edit]() {
+        if (g_syncing || g_closed.load()) {
+            return;
+        }
+        const QByteArray utf8 = edit->text().toUtf8();
+        kg_chino_qt_event(ud, node, 3, 0, utf8.constData());
     });
 }
 

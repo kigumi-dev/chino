@@ -559,6 +559,13 @@ void kg_gtk_widget_set_enabled(void *w, int32_t enabled) {
     gtk_widget_set_sensitive(GTK_WIDGET(w), enabled != 0);
 }
 
+void kg_gtk_widget_focus(void *w) {
+    if (!w) {
+        return;
+    }
+    gtk_widget_grab_focus(GTK_WIDGET(w));
+}
+
 void kg_gtk_widget_free(void *w) {
     if (!w) {
         return;
@@ -641,6 +648,22 @@ void kg_gtk_entry_on_change(void *entry, void *ud, int64_t node) {
         return;
     }
     connect_event(entry, "changed", G_CALLBACK(on_entry_changed), ud, node);
+}
+
+static void on_entry_submit(GtkEntry *entry, gpointer user_data) {
+    EventData *ev = user_data;
+    if (syncing() || g_closed || ev->ud != g_ud) {
+        return;
+    }
+    const char *text = gtk_editable_get_text(GTK_EDITABLE(entry));
+    kg_chino_gtk_event(ev->ud, ev->node, 3, 0, text);
+}
+
+void kg_gtk_entry_on_submit(void *entry, void *ud, int64_t node) {
+    if (!entry) {
+        return;
+    }
+    connect_event(entry, "activate", G_CALLBACK(on_entry_submit), ud, node);
 }
 
 /* ------------------------------------------------------------------------- */

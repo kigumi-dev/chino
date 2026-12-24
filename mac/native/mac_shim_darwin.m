@@ -150,6 +150,21 @@ static const char *KgCopyEntryText(NSString *value) {
     const char *utf8 = value ? [value UTF8String] : "";
     kg_chino_mac_event(self.ud, self.node, 1, 0, utf8 ? utf8 : "");
 }
+
+- (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)commandSelector {
+    (void)textView;
+    if (commandSelector != @selector(insertNewline:)) {
+        return NO;
+    }
+    if (g_syncing || g_closed) {
+        return YES;
+    }
+    NSTextField *field = (NSTextField *)control;
+    NSString *value = field.stringValue;
+    const char *utf8 = value ? [value UTF8String] : "";
+    kg_chino_mac_event(self.ud, self.node, 3, 0, utf8 ? utf8 : "");
+    return YES;
+}
 @end
 
 static void kg_mac_stop_loop(void) {
@@ -920,6 +935,25 @@ void kg_mac_entry_on_change(void *entry, void *ud, int64_t node) {
         return;
     }
     KgAttachTextDelegate((NSTextField *)h->widget, ud, node);
+}
+
+void kg_mac_entry_on_submit(void *entry, void *ud, int64_t node) {
+    KgHandle *h = H(entry);
+    if (!h || !h->widget) {
+        return;
+    }
+    KgAttachTextDelegate((NSTextField *)h->widget, ud, node);
+}
+
+void kg_mac_widget_focus(void *w) {
+    KgHandle *h = H(w);
+    if (!h || !h->widget) {
+        return;
+    }
+    NSWindow *window = h->window ? h->window : [h->widget window];
+    if (window) {
+        [window makeFirstResponder:h->widget];
+    }
 }
 
 // ---------------------------------------------------------------------------

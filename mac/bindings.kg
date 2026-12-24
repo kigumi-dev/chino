@@ -70,6 +70,7 @@ fn nullMut() -> *mut u8 {
     }
 }
 
+/// Converts a layout spacing to native pixels without touching native state.
 pub fn Mac.spacePx(space: ui.Space) -> i32 {
     match space {
         ui.Space.NoSpace -> 0
@@ -103,12 +104,14 @@ fn cSchedule(ud: *mut u8) {
     }
 }
 
+/// Begins a UI-thread batch of native mutations.
 pub fn Mac.syncBegin() {
     unsafe {
         kg_mac_sync_begin()
     }
 }
 
+/// Ends a UI-thread batch of native mutations.
 pub fn Mac.syncEnd() {
     unsafe {
         kg_mac_sync_end()
@@ -121,12 +124,14 @@ fn cCleanup() {
     }
 }
 
+/// Creates a new native window handle owned by the caller.
 pub fn Mac.windowNew() -> *mut u8 {
     unsafe {
         kg_mac_window_new()
     }
 }
 
+/// Sets the window title while the handle is alive.
 pub fn Mac.windowSetTitle(win: *mut u8, title: &String) {
     reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
@@ -135,24 +140,28 @@ pub fn Mac.windowSetTitle(win: *mut u8, title: &String) {
     })
 }
 
+/// Attaches child as the window content without taking ownership; null detaches it.
 pub fn Mac.windowSetContent(win: *mut u8, child: *mut u8) {
     unsafe {
         kg_mac_window_set_content(win, child)
     }
 }
 
+/// Presents the window on the UI thread.
 pub fn Mac.windowPresent(win: *mut u8) {
     unsafe {
         kg_mac_window_present(win)
     }
 }
 
+/// Releases a detached window handle without freeing its content widget.
 pub fn Mac.windowFree(win: *mut u8) {
     unsafe {
         kg_mac_window_free(win)
     }
 }
 
+/// Creates a new owned box container handle.
 pub fn Mac.boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
     unsafe {
         kg_mac_box_new(if vertical {
@@ -169,30 +178,35 @@ fn boxAppend(box: *mut u8, child: *mut u8) {
     }
 }
 
+/// Inserts child into box at pos without taking ownership.
 pub fn Mac.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
     unsafe {
         kg_mac_box_insert(box, child, pos)
     }
 }
 
+/// Detaches child from box without freeing it.
 pub fn Mac.boxRemove(box: *mut u8, child: *mut u8) {
     unsafe {
         kg_mac_box_remove(box, child)
     }
 }
 
+/// Moves child to pos inside box without changing ownership.
 pub fn Mac.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
     unsafe {
         kg_mac_box_reorder(box, child, pos)
     }
 }
 
+/// Sets the box child spacing in pixels.
 pub fn Mac.boxSetSpacing(box: *mut u8, spacing: i32) {
     unsafe {
         kg_mac_box_set_spacing(box, spacing)
     }
 }
 
+/// Sets the box layout direction.
 pub fn Mac.boxSetVertical(box: *mut u8, vertical: Bool) {
     unsafe {
         kg_mac_box_set_vertical(box, if vertical {
@@ -203,6 +217,7 @@ pub fn Mac.boxSetVertical(box: *mut u8, vertical: Bool) {
     }
 }
 
+/// Creates a new owned scroll container handle.
 pub fn Mac.scrolledNew(vertical: Bool) -> *mut u8 {
     let _ = vertical
     unsafe {
@@ -210,12 +225,14 @@ pub fn Mac.scrolledNew(vertical: Bool) -> *mut u8 {
     }
 }
 
+/// Attaches child as scroll content without taking ownership; null detaches it.
 pub fn Mac.scrolledSetChild(scroll: *mut u8, child: *mut u8) {
     unsafe {
         kg_mac_scrolled_set_child(scroll, child)
     }
 }
 
+/// Hint; backends may ignore this property.
 pub fn Mac.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     unsafe {
         kg_mac_scrolled_set_vertical(scroll, if vertical {
@@ -226,12 +243,14 @@ pub fn Mac.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     }
 }
 
+/// Creates a new owned label handle.
 pub fn Mac.labelNew() -> *mut u8 {
     unsafe {
         kg_mac_label_new(ffi.null[u8]())
     }
 }
 
+/// Sets the label text while the handle is alive.
 pub fn Mac.labelSetText(label: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -240,6 +259,7 @@ pub fn Mac.labelSetText(label: *mut u8, text: &String) {
     })
 }
 
+/// Hint; backends may ignore this property.
 pub fn Mac.labelSetSelectable(label: *mut u8, selectable: Bool) {
     unsafe {
         kg_mac_label_set_selectable(label, if selectable {
@@ -250,12 +270,14 @@ pub fn Mac.labelSetSelectable(label: *mut u8, selectable: Bool) {
     }
 }
 
+/// Creates a new owned button handle.
 pub fn Mac.buttonNew() -> *mut u8 {
     unsafe {
         kg_mac_button_new(ffi.null[u8]())
     }
 }
 
+/// Sets the button label while the handle is alive.
 pub fn Mac.buttonSetLabel(btn: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -264,18 +286,21 @@ pub fn Mac.buttonSetLabel(btn: *mut u8, text: &String) {
     })
 }
 
+/// Sets the button style.
 pub fn Mac.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
     unsafe {
         kg_mac_button_set_style(btn, buttonStyleCode(style))
     }
 }
 
+/// Registers the UI-thread click callback for node; the handle stays owned by the caller.
 pub fn Mac.buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_mac_button_on_click(btn, ud, node)
     }
 }
 
+/// Enables or disables a widget owned by the caller.
 pub fn Mac.widgetSetEnabled(w: *mut u8, enabled: Bool) {
     unsafe {
         kg_mac_widget_set_enabled(w, if enabled {
@@ -286,12 +311,14 @@ pub fn Mac.widgetSetEnabled(w: *mut u8, enabled: Bool) {
     }
 }
 
+/// Frees a detached widget and any children it still owns.
 pub fn Mac.widgetFree(w: *mut u8) {
     unsafe {
         kg_mac_widget_free(w)
     }
 }
 
+/// Hint; asks the backend to focus an attached widget. Backends may ignore focus.
 pub fn Mac.widgetFocus(w: *mut u8) {
     unsafe {
         kg_mac_widget_focus(w)
@@ -304,12 +331,14 @@ pub fn Mac.widgetSetGrow(w: *mut u8, grow: Bool) {
     let _ = grow
 }
 
+/// Creates a new owned single-line entry handle.
 pub fn Mac.entryNew() -> *mut u8 {
     unsafe {
         kg_mac_entry_new(ffi.null[u8](), ffi.null[u8]())
     }
 }
 
+/// Sets the entry text while the handle is alive.
 pub fn Mac.entrySetText(entry: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -318,12 +347,14 @@ pub fn Mac.entrySetText(entry: *mut u8, text: &String) {
     })
 }
 
+/// Returns a copy of the entry text, or None when unavailable; the native buffer is valid only until the next call to this method.
 pub fn Mac.entryText(entry: *mut u8) -> String? {
     unsafe {
         ffi.stringChecked(kg_mac_entry_text(entry))
     }
 }
 
+/// Sets the placeholder text while the handle is alive.
 pub fn Mac.entrySetPlaceholder(entry: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -332,18 +363,21 @@ pub fn Mac.entrySetPlaceholder(entry: *mut u8, text: &String) {
     })
 }
 
+/// Registers the UI-thread text-change callback for node.
 pub fn Mac.entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_mac_entry_on_change(entry, ud, node)
     }
 }
 
+/// Registers the UI-thread submit callback for node.
 pub fn Mac.entryOnSubmit(entry: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_mac_entry_on_submit(entry, ud, node)
     }
 }
 
+/// Creates a new owned checkbox handle.
 pub fn Mac.checkNew(active: Bool) -> *mut u8 {
     unsafe {
         kg_mac_check_new(ffi.null[u8](), if active {
@@ -354,6 +388,7 @@ pub fn Mac.checkNew(active: Bool) -> *mut u8 {
     }
 }
 
+/// Sets the checkbox checked state.
 pub fn Mac.checkSetActive(check: *mut u8, active: Bool) {
     unsafe {
         kg_mac_check_set_active(check, if active {
@@ -364,12 +399,14 @@ pub fn Mac.checkSetActive(check: *mut u8, active: Bool) {
     }
 }
 
+/// Reads whether the checkbox is currently checked.
 pub fn Mac.checkActive(check: *mut u8) -> Bool {
     unsafe {
         kg_mac_check_active(check) != 0
     }
 }
 
+/// Sets the checkbox label while the handle is alive.
 pub fn Mac.checkSetLabel(check: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -378,18 +415,21 @@ pub fn Mac.checkSetLabel(check: *mut u8, text: &String) {
     })
 }
 
+/// Registers the UI-thread toggle callback for node.
 pub fn Mac.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_mac_check_on_toggle(check, ud, node)
     }
 }
 
+/// Creates a new owned status-page handle.
 pub fn Mac.statusNew() -> *mut u8 {
     unsafe {
         kg_mac_status_new()
     }
 }
 
+/// Sets the status-page title while the handle is alive.
 pub fn Mac.statusSetTitle(page: *mut u8, title: &String) {
     reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
@@ -398,6 +438,7 @@ pub fn Mac.statusSetTitle(page: *mut u8, title: &String) {
     })
 }
 
+/// Sets the status-page description while the handle is alive.
 pub fn Mac.statusSetDescription(page: *mut u8, description: &String) {
     reconcile.withCStr(description, (p: *const u8) => {
         unsafe {
@@ -406,18 +447,21 @@ pub fn Mac.statusSetDescription(page: *mut u8, description: &String) {
     })
 }
 
+/// Creates a new owned progress-bar handle.
 pub fn Mac.progressNew() -> *mut u8 {
     unsafe {
         kg_mac_progress_new()
     }
 }
 
+/// Sets the progress fraction.
 pub fn Mac.progressSetFraction(bar: *mut u8, fraction: f64) {
     unsafe {
         kg_mac_progress_set_fraction(bar, fraction)
     }
 }
 
+/// Creates a new owned separator handle.
 pub fn Mac.separatorNew() -> *mut u8 {
     unsafe {
         kg_mac_separator_new()

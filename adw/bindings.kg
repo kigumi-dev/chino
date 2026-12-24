@@ -1,6 +1,13 @@
 import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
 
+fn withCStr(text: &String, f: fn(*const u8) -> Void) {
+    match ffi.CString.new(text) {
+        Ok(cs) -> f(cs.ptr())
+        Err(_) -> f(ffi.null[u8]())
+    }
+}
+
 extern(C) {
     fn kg_adw_run(ud: *mut u8, application_id: *const u8, width: i32, height: i32) -> i32
     fn kg_adw_schedule(ud: *mut u8)
@@ -153,8 +160,7 @@ pub fn Adw.windowNew() -> *mut u8 {
 }
 
 pub fn Adw.windowSetTitle(win: *mut u8, title: &String) {
-    title.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    withCStr(title, (p: *const u8) => {
         unsafe {
             kg_adw_window_set_title(win, p)
         }
@@ -307,8 +313,7 @@ pub fn Adw.labelNew() -> *mut u8 {
 }
 
 pub fn Adw.labelSetText(label: *mut u8, text: &String) {
-    text.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    withCStr(text, (p: *const u8) => {
         unsafe {
             kg_adw_label_set_text(label, p)
         }
@@ -332,8 +337,7 @@ pub fn Adw.buttonNew() -> *mut u8 {
 }
 
 pub fn Adw.buttonSetLabel(btn: *mut u8, text: &String) {
-    text.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    withCStr(text, (p: *const u8) => {
         unsafe {
             kg_adw_button_set_label(btn, p)
         }
@@ -375,8 +379,7 @@ pub fn Adw.entryNew() -> *mut u8 {
 }
 
 pub fn Adw.entrySetText(entry: *mut u8, text: &String) {
-    text.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    withCStr(text, (p: *const u8) => {
         unsafe {
             kg_adw_entry_set_text(entry, p)
         }
@@ -390,8 +393,7 @@ pub fn Adw.entryText(entry: *mut u8) -> String? {
 }
 
 pub fn Adw.entrySetPlaceholder(entry: *mut u8, text: &String) {
-    text.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    withCStr(text, (p: *const u8) => {
         unsafe {
             kg_adw_entry_set_placeholder(entry, p)
         }
@@ -411,8 +413,7 @@ pub fn Adw.textAreaNew() -> *mut u8 {
 }
 
 pub fn Adw.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
-    props.value.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    withCStr(&props.value, (p: *const u8) => {
         unsafe {
             kg_adw_text_area_set(area, p, if props.editable {
                 1
@@ -460,8 +461,7 @@ pub fn Adw.checkActive(check: *mut u8) -> Bool {
 }
 
 pub fn Adw.checkSetLabel(check: *mut u8, text: &String) {
-    text.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    withCStr(text, (p: *const u8) => {
         unsafe {
             kg_adw_check_set_label(check, p)
         }
@@ -481,8 +481,7 @@ pub fn Adw.statusNew() -> *mut u8 {
 }
 
 pub fn Adw.statusSetTitle(page: *mut u8, title: &String) {
-    title.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    withCStr(title, (p: *const u8) => {
         unsafe {
             kg_adw_status_set_title(page, p)
         }
@@ -490,8 +489,7 @@ pub fn Adw.statusSetTitle(page: *mut u8, title: &String) {
 }
 
 pub fn Adw.statusSetDescription(page: *mut u8, description: &String) {
-    description.withUtf8((p: *const u8, n: usize) => {
-        let _ = n
+    withCStr(description, (p: *const u8) => {
         unsafe {
             kg_adw_status_set_description(page, p)
         }

@@ -454,6 +454,11 @@ fn reconcileChildren[B: Backend](
     newKids
 }
 
+fn kindMismatch() -> Void {
+    let missing: Bool? = None
+    let _ = missing.expect("updateNode: kind mismatch")
+}
+
 fn updateNode[B: Backend](
     ud: *mut u8,
     oldEl: &ui.Element,
@@ -471,7 +476,7 @@ fn updateNode[B: Backend](
                     let oldKids = move live.kids
                     live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
         }
         ui.Node.Column(props, newChildren) -> {
@@ -484,7 +489,7 @@ fn updateNode[B: Backend](
                     let oldKids = move live.kids
                     live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
         }
         ui.Node.Row(props, newChildren) -> {
@@ -497,7 +502,7 @@ fn updateNode[B: Backend](
                     let oldKids = move live.kids
                     live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
         }
         ui.Node.Scrolled(props, newChildren) -> {
@@ -509,7 +514,7 @@ fn updateNode[B: Backend](
                     let oldKids = move live.kids
                     live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
         }
         ui.Node.Split(props, newChildren) -> {
@@ -524,7 +529,7 @@ fn updateNode[B: Backend](
                     let oldKids = move live.kids
                     live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
         }
         ui.Node.List(props, newChildren) -> {
@@ -535,7 +540,7 @@ fn updateNode[B: Backend](
                     let oldKids = move live.kids
                     live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
         }
         ui.Node.Fragment(newChildren) -> {
@@ -545,7 +550,7 @@ fn updateNode[B: Backend](
                     let oldKids = move live.kids
                     live.kids = reconcileChildren[B](ud, oldChildren, newChildren, container, oldKids, nodes)
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
         }
         ui.Node.Label(props) -> {
@@ -558,7 +563,7 @@ fn updateNode[B: Backend](
                         B.labelSetSelectable(live.native, props.selectable)
                     }
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
         }
         ui.Node.Button(props) -> {
@@ -574,7 +579,7 @@ fn updateNode[B: Backend](
                         B.widgetSetEnabled(live.native, props.enabled)
                     }
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
             setHandlers(nodes, live.id, props.on_click, nopText, nopBool)
         }
@@ -598,7 +603,7 @@ fn updateNode[B: Backend](
                         B.widgetSetEnabled(live.native, props.enabled)
                     }
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
             setHandlers(nodes, live.id, nop, props.on_change, nopBool)
         }
@@ -623,7 +628,7 @@ fn updateNode[B: Backend](
                         }
                     }
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
             setHandlers(nodes, live.id, nop, props.on_change, nopBool)
         }
@@ -640,7 +645,7 @@ fn updateNode[B: Backend](
                         B.widgetSetEnabled(live.native, props.enabled)
                     }
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
             setHandlers(nodes, live.id, nop, nopText, props.on_change)
         }
@@ -654,7 +659,7 @@ fn updateNode[B: Backend](
                         B.statusSetDescription(live.native, &props.description)
                     }
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
         }
         ui.Node.Progress(props) -> {
@@ -664,7 +669,7 @@ fn updateNode[B: Backend](
                         B.progressSetFraction(live.native, props.fraction)
                     }
                 }
-                _ -> {}
+                _ -> kindMismatch()
             }
         }
         ui.Node.Separator -> {}

@@ -83,6 +83,7 @@ fn nullMut() -> *mut u8 {
     }
 }
 
+/// Converts a layout spacing to native pixels without touching native state.
 pub fn Qt.spacePx(space: ui.Space) -> i32 {
     match space {
         ui.Space.NoSpace -> 0
@@ -139,12 +140,14 @@ fn cSchedule(ud: *mut u8) {
     }
 }
 
+/// Begins a UI-thread batch of native mutations.
 pub fn Qt.syncBegin() {
     unsafe {
         kg_qt_sync_begin()
     }
 }
 
+/// Ends a UI-thread batch of native mutations.
 pub fn Qt.syncEnd() {
     unsafe {
         kg_qt_sync_end()
@@ -157,12 +160,14 @@ fn cCleanup() {
     }
 }
 
+/// Creates a new native window handle owned by the caller.
 pub fn Qt.windowNew() -> *mut u8 {
     unsafe {
         kg_qt_window_new()
     }
 }
 
+/// Sets the window title while the handle is alive.
 pub fn Qt.windowSetTitle(win: *mut u8, title: &String) {
     reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
@@ -171,24 +176,28 @@ pub fn Qt.windowSetTitle(win: *mut u8, title: &String) {
     })
 }
 
+/// Attaches child as the window content without taking ownership; null detaches it.
 pub fn Qt.windowSetContent(win: *mut u8, child: *mut u8) {
     unsafe {
         kg_qt_window_set_content(win, child)
     }
 }
 
+/// Presents the window on the UI thread.
 pub fn Qt.windowPresent(win: *mut u8) {
     unsafe {
         kg_qt_window_present(win)
     }
 }
 
+/// Releases a detached window handle without freeing its content widget.
 pub fn Qt.windowFree(win: *mut u8) {
     unsafe {
         kg_qt_window_free(win)
     }
 }
 
+/// Creates a new owned box container handle.
 pub fn Qt.boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
     unsafe {
         kg_qt_box_new(if vertical {
@@ -205,30 +214,35 @@ fn boxAppend(box: *mut u8, child: *mut u8) {
     }
 }
 
+/// Inserts child into box at pos without taking ownership.
 pub fn Qt.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
     unsafe {
         kg_qt_box_insert(box, child, pos)
     }
 }
 
+/// Detaches child from box without freeing it.
 pub fn Qt.boxRemove(box: *mut u8, child: *mut u8) {
     unsafe {
         kg_qt_box_remove(box, child)
     }
 }
 
+/// Moves child to pos inside box without changing ownership.
 pub fn Qt.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
     unsafe {
         kg_qt_box_reorder(box, child, pos)
     }
 }
 
+/// Sets the box child spacing in pixels.
 pub fn Qt.boxSetSpacing(box: *mut u8, spacing: i32) {
     unsafe {
         kg_qt_box_set_spacing(box, spacing)
     }
 }
 
+/// Sets the box layout direction.
 pub fn Qt.boxSetVertical(box: *mut u8, vertical: Bool) {
     unsafe {
         kg_qt_box_set_vertical(box, if vertical {
@@ -239,18 +253,21 @@ pub fn Qt.boxSetVertical(box: *mut u8, vertical: Bool) {
     }
 }
 
+/// Hint; backends may ignore this property.
 pub fn Qt.boxSetAlign(box: *mut u8, align: ui.Align) {
     unsafe {
         kg_qt_box_set_align(box, alignCode(align))
     }
 }
 
+/// Hint; backends may ignore this property.
 pub fn Qt.boxSetMargin(box: *mut u8, margin: i32) {
     unsafe {
         kg_qt_box_set_margin(box, margin)
     }
 }
 
+/// Creates a new owned scroll container handle.
 pub fn Qt.scrolledNew(vertical: Bool) -> *mut u8 {
     let _ = vertical
     unsafe {
@@ -258,12 +275,14 @@ pub fn Qt.scrolledNew(vertical: Bool) -> *mut u8 {
     }
 }
 
+/// Attaches child as scroll content without taking ownership; null detaches it.
 pub fn Qt.scrolledSetChild(scroll: *mut u8, child: *mut u8) {
     unsafe {
         kg_qt_scrolled_set_child(scroll, child)
     }
 }
 
+/// Hint; backends may ignore this property.
 pub fn Qt.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     unsafe {
         kg_qt_scrolled_set_vertical(scroll, if vertical {
@@ -274,6 +293,7 @@ pub fn Qt.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     }
 }
 
+/// Creates a new owned split-pane handle with the first pane fraction.
 pub fn Qt.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
     unsafe {
         kg_qt_split_new(if vertical {
@@ -284,6 +304,7 @@ pub fn Qt.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
     }
 }
 
+/// Updates pane orientation and first-pane fraction; updatePosition controls whether fraction is written.
 pub fn Qt.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
     unsafe {
         kg_qt_split_set(pane, if vertical {
@@ -298,12 +319,14 @@ pub fn Qt.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition:
     }
 }
 
+/// Creates a new owned label handle.
 pub fn Qt.labelNew() -> *mut u8 {
     unsafe {
         kg_qt_label_new(ffi.null[u8]())
     }
 }
 
+/// Sets the label text while the handle is alive.
 pub fn Qt.labelSetText(label: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -312,6 +335,7 @@ pub fn Qt.labelSetText(label: *mut u8, text: &String) {
     })
 }
 
+/// Hint; backends may ignore this property.
 pub fn Qt.labelSetSelectable(label: *mut u8, selectable: Bool) {
     unsafe {
         kg_qt_label_set_selectable(label, if selectable {
@@ -322,12 +346,14 @@ pub fn Qt.labelSetSelectable(label: *mut u8, selectable: Bool) {
     }
 }
 
+/// Creates a new owned button handle.
 pub fn Qt.buttonNew() -> *mut u8 {
     unsafe {
         kg_qt_button_new(ffi.null[u8]())
     }
 }
 
+/// Sets the button label while the handle is alive.
 pub fn Qt.buttonSetLabel(btn: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -336,18 +362,21 @@ pub fn Qt.buttonSetLabel(btn: *mut u8, text: &String) {
     })
 }
 
+/// Sets the button style.
 pub fn Qt.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
     unsafe {
         kg_qt_button_set_style(btn, buttonStyleCode(style))
     }
 }
 
+/// Registers the UI-thread click callback for node; the handle stays owned by the caller.
 pub fn Qt.buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_qt_button_on_click(btn, ud, node)
     }
 }
 
+/// Enables or disables a widget owned by the caller.
 pub fn Qt.widgetSetEnabled(w: *mut u8, enabled: Bool) {
     unsafe {
         kg_qt_widget_set_enabled(w, if enabled {
@@ -358,18 +387,21 @@ pub fn Qt.widgetSetEnabled(w: *mut u8, enabled: Bool) {
     }
 }
 
+/// Frees a detached widget and any children it still owns.
 pub fn Qt.widgetFree(w: *mut u8) {
     unsafe {
         kg_qt_widget_free(w)
     }
 }
 
+/// Hint; asks the backend to focus an attached widget. Backends may ignore focus.
 pub fn Qt.widgetFocus(w: *mut u8) {
     unsafe {
         kg_qt_widget_focus(w)
     }
 }
 
+/// Hint; asks the backend to let an attached widget grow along its parent's main axis.
 pub fn Qt.widgetSetGrow(w: *mut u8, grow: Bool) {
     unsafe {
         kg_qt_widget_set_grow(w, if grow {
@@ -380,12 +412,14 @@ pub fn Qt.widgetSetGrow(w: *mut u8, grow: Bool) {
     }
 }
 
+/// Creates a new owned single-line entry handle.
 pub fn Qt.entryNew() -> *mut u8 {
     unsafe {
         kg_qt_entry_new(ffi.null[u8](), ffi.null[u8]())
     }
 }
 
+/// Sets the entry text while the handle is alive.
 pub fn Qt.entrySetText(entry: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -394,12 +428,14 @@ pub fn Qt.entrySetText(entry: *mut u8, text: &String) {
     })
 }
 
+/// Returns a copy of the entry text, or None when unavailable; the native buffer is valid only until the next call to this method.
 pub fn Qt.entryText(entry: *mut u8) -> String? {
     unsafe {
         ffi.stringChecked(kg_qt_entry_text(entry))
     }
 }
 
+/// Sets the placeholder text while the handle is alive.
 pub fn Qt.entrySetPlaceholder(entry: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -408,24 +444,28 @@ pub fn Qt.entrySetPlaceholder(entry: *mut u8, text: &String) {
     })
 }
 
+/// Registers the UI-thread text-change callback for node.
 pub fn Qt.entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_qt_entry_on_change(entry, ud, node)
     }
 }
 
+/// Registers the UI-thread submit callback for node.
 pub fn Qt.entryOnSubmit(entry: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_qt_entry_on_submit(entry, ud, node)
     }
 }
 
+/// Creates a new owned multiline text-area handle.
 pub fn Qt.textAreaNew() -> *mut u8 {
     unsafe {
         kg_qt_text_area_new()
     }
 }
 
+/// Hint; backends may ignore `monospace`.
 pub fn Qt.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
     let editable = props.editable
     let monospace = props.monospace
@@ -444,18 +484,21 @@ pub fn Qt.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
     })
 }
 
+/// Returns a copy of the text-area text, or None when unavailable; the native buffer is valid only until the next call to this method.
 pub fn Qt.textAreaText(area: *mut u8) -> String? {
     unsafe {
         ffi.stringChecked(kg_qt_text_area_text(area))
     }
 }
 
+/// Registers the UI-thread text-change callback for node.
 pub fn Qt.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_qt_text_area_on_change(area, ud, node)
     }
 }
 
+/// Creates a new owned checkbox handle.
 pub fn Qt.checkNew(active: Bool) -> *mut u8 {
     unsafe {
         kg_qt_check_new(ffi.null[u8](), if active {
@@ -466,6 +509,7 @@ pub fn Qt.checkNew(active: Bool) -> *mut u8 {
     }
 }
 
+/// Sets the checkbox checked state.
 pub fn Qt.checkSetActive(check: *mut u8, active: Bool) {
     unsafe {
         kg_qt_check_set_active(check, if active {
@@ -476,12 +520,14 @@ pub fn Qt.checkSetActive(check: *mut u8, active: Bool) {
     }
 }
 
+/// Reads whether the checkbox is currently checked.
 pub fn Qt.checkActive(check: *mut u8) -> Bool {
     unsafe {
         kg_qt_check_active(check) != 0
     }
 }
 
+/// Sets the checkbox label while the handle is alive.
 pub fn Qt.checkSetLabel(check: *mut u8, text: &String) {
     reconcile.withCStr(text, (p: *const u8) => {
         unsafe {
@@ -490,18 +536,21 @@ pub fn Qt.checkSetLabel(check: *mut u8, text: &String) {
     })
 }
 
+/// Registers the UI-thread toggle callback for node.
 pub fn Qt.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_qt_check_on_toggle(check, ud, node)
     }
 }
 
+/// Creates a new owned status-page handle.
 pub fn Qt.statusNew() -> *mut u8 {
     unsafe {
         kg_qt_status_new()
     }
 }
 
+/// Sets the status-page title while the handle is alive.
 pub fn Qt.statusSetTitle(page: *mut u8, title: &String) {
     reconcile.withCStr(title, (p: *const u8) => {
         unsafe {
@@ -510,6 +559,7 @@ pub fn Qt.statusSetTitle(page: *mut u8, title: &String) {
     })
 }
 
+/// Sets the status-page description while the handle is alive.
 pub fn Qt.statusSetDescription(page: *mut u8, description: &String) {
     reconcile.withCStr(description, (p: *const u8) => {
         unsafe {
@@ -518,18 +568,21 @@ pub fn Qt.statusSetDescription(page: *mut u8, description: &String) {
     })
 }
 
+/// Creates a new owned progress-bar handle.
 pub fn Qt.progressNew() -> *mut u8 {
     unsafe {
         kg_qt_progress_new()
     }
 }
 
+/// Sets the progress fraction.
 pub fn Qt.progressSetFraction(bar: *mut u8, fraction: f64) {
     unsafe {
         kg_qt_progress_set_fraction(bar, fraction)
     }
 }
 
+/// Creates a new owned separator handle.
 pub fn Qt.separatorNew() -> *mut u8 {
     unsafe {
         kg_qt_separator_new()

@@ -1187,6 +1187,41 @@ test "text area falls back to an entry when the backend lacks multiline text" {
     setMultilineSupported(true)
 }
 
+test "default containers do not call widgetSetGrow" {
+    let mut st = createState()
+    let before = fakeGrowCalls()
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.window(ui.WindowProps.default(),
+        ui.column(ui.BoxProps.default(),
+            ui.scrolled(ui.ScrolledProps.default(), ui.label(ui.LabelProps.default())),
+            ui.split(ui.SplitProps.default(), ui.label(ui.LabelProps.default()), ui.label(ui.LabelProps.default())),
+        ),
+    )))
+    test.expectEq(fakeGrowCalls() - before, 0)?
+}
+
+test "grow calls only for growing children and on prop change" {
+    let mut st = createState()
+    let before = fakeGrowCalls()
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
+        ui.grow(ui.label(ui.LabelProps.default())),
+    )))
+    test.expectEq(fakeGrowCalls() - before, 1)?
+    let grown = fakeGrowCalls()
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
+        ui.grow(ui.label(ui.LabelProps.default())),
+    )))
+    test.expectEq(fakeGrowCalls(), grown)?
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
+        ui.label(ui.LabelProps.default()),
+    )))
+    test.expectEq(fakeGrowCalls() - grown, 1)?
+    let shrunk = fakeGrowCalls()
+    commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(),
+        ui.grow(ui.label(ui.LabelProps.default())),
+    )))
+    test.expectEq(fakeGrowCalls() - shrunk, 1)?
+}
+
 fn leafSetterCalls() -> Int {
     unsafe {
         labelTextCount + labelSelectableCount + buttonLabelCount + buttonStyleCount + widgetEnabledCount + placeholderCount + textAreaSetCount + checkLabelCount + statusTitleCount + statusDescriptionCount + progressCount

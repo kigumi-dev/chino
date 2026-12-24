@@ -150,7 +150,9 @@ fn mountAll[B: Backend](container: *mut u8, kids: Array[Live]) -> Array[Live] {
         let pos = i.toI32().expect("native child index")
         let _ = kids.with(i, (kid: &Live) => {
             B.boxInsert(container, kid.native, pos)
-            B.widgetSetGrow(kid.native, kid.grow)
+            if kid.grow {
+                B.widgetSetGrow(kid.native, true)
+            }
         })
     }
     kids
@@ -407,7 +409,9 @@ fn reconcileChildren[B: Backend](
                     _ -> {
                         let kid = createNode[B](ud, childEl, nodes)
                         B.boxInsert(container, kid.native, pos)
-                        B.widgetSetGrow(kid.native, kid.grow)
+                        if kid.grow {
+                            B.widgetSetGrow(kid.native, true)
+                        }
                         newKids.push(kid)
                     }
                 }
@@ -415,7 +419,9 @@ fn reconcileChildren[B: Backend](
             None -> {
                 let kid = createNode[B](ud, childEl, nodes)
                 B.boxInsert(container, kid.native, pos)
-                B.widgetSetGrow(kid.native, kid.grow)
+                if kid.grow {
+                    B.widgetSetGrow(kid.native, true)
+                }
                 newKids.push(kid)
             }
         }

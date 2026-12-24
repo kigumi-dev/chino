@@ -495,11 +495,22 @@ static void on_split_drag_cancel(GtkGesture *gesture, GdkEventSequence *sequence
     g_object_set_data(G_OBJECT(pane), "chino-split-dragging", NULL);
 }
 
+static void on_split_focus_leave(GtkEventControllerFocus *controller, gpointer pane) {
+    (void)controller;
+    g_object_set_data(G_OBJECT(pane), "chino-split-key", NULL);
+}
+
 static gboolean on_split_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode, GdkModifierType state, gpointer pane) {
     (void)controller;
     (void)keycode;
     (void)state;
-    if (keyval == GDK_KEY_Left || keyval == GDK_KEY_Right || keyval == GDK_KEY_Up || keyval == GDK_KEY_Down || keyval == GDK_KEY_Home || keyval == GDK_KEY_End) {
+    if (keyval != GDK_KEY_Left && keyval != GDK_KEY_Right && keyval != GDK_KEY_Up && keyval != GDK_KEY_Down) {
+        return FALSE;
+    }
+    GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(pane));
+    GtkWidget *focus = root ? gtk_root_get_focus(root) : NULL;
+    GtkWidget *handle = g_object_get_data(G_OBJECT(pane), "chino-split-handle");
+    if (focus && focus == handle) {
         g_object_set_data(G_OBJECT(pane), "chino-split-key", GINT_TO_POINTER(1));
     }
     return FALSE;
@@ -556,11 +567,20 @@ void *kg_gtk_split_new(int32_t vertical, double fraction) {
     g_signal_connect(pane, "notify::position", G_CALLBACK(on_split_position), NULL);
     GtkWidget *handle = gtk_widget_get_first_child(pane);
     GtkWidget *target = handle ? handle : pane;
+    g_object_set_data(G_OBJECT(pane), "chino-split-handle", handle);
+    if (handle) {
+        gtk_widget_set_focusable(handle, TRUE);
+    }
     GtkGesture *drag = gtk_gesture_drag_new();
     g_signal_connect(drag, "drag-begin", G_CALLBACK(on_split_drag_begin), pane);
     g_signal_connect(drag, "drag-end", G_CALLBACK(on_split_drag_end), pane);
     g_signal_connect(drag, "cancel", G_CALLBACK(on_split_drag_cancel), pane);
     gtk_widget_add_controller(target, GTK_EVENT_CONTROLLER(drag));
+    if (handle) {
+        GtkEventController *focus = gtk_event_controller_focus_new();
+        g_signal_connect(focus, "leave", G_CALLBACK(on_split_focus_leave), pane);
+        gtk_widget_add_controller(handle, focus);
+    }
     GtkEventController *keys = gtk_event_controller_key_new();
     gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
     g_signal_connect(keys, "key-pressed", G_CALLBACK(on_split_key_pressed), pane);

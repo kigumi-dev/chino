@@ -57,12 +57,12 @@ pub type Inbox[T] = {
     wake_ud usize
 }
 
-/// Makes an Inbox holding up to `capacity` values; `handler` runs on the UI thread and may set Signals.
-pub fn Runtime.inbox[T: Send](self, capacity: usize, handler: escaping fn(T) -> Void) -> Inbox[T] {
-    let (tx, rx) = sync.channel[T](capacity)
+/// Makes an Inbox holding up to `capacity` values; capacity must be positive. `handler` runs on the UI thread and may set Signals.
+pub fn Runtime.inbox[T: Send](self, capacity: Int, handler: escaping fn(T) -> Void) -> Inbox[T] {
+    let limit = capacity.toUsize().expect("inbox capacity must be non-negative")
+    let (tx, rx) = sync.channel[T](limit)
     let cell = alloc.Local.new(rx)
     let deferred = alloc.Local.new(Array.empty[T]())
-    let limit = capacity
     let drain = () => {
         let mut count: usize = 0
         for count < limit {

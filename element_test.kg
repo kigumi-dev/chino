@@ -239,10 +239,7 @@ test "props defaults" {
 }
 
 test "normalizeElement flattens fragment children without wrapping" {
-    let tree = normalizeElement(column(BoxProps.default(),
-        fragment(label(LabelProps.default()), fragment(separator(), empty())),
-        label(LabelProps.default()),
-    ))
+    let tree = normalizeElement(column(BoxProps.default(), fragment(label(LabelProps.default()), fragment(separator(), empty())), label(LabelProps.default())))
     match &tree.node {
         Column(_, kids) -> test.expectEq(kids.len(), 3)?
         _ -> fail test.failure("expected Column")

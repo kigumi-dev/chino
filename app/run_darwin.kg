@@ -1,5 +1,5 @@
-import mac from github.com/kigumi-dev/chino/mac
 import ui from github.com/kigumi-dev/chino
+import mac from github.com/kigumi-dev/chino/mac
 
 /// Runs setup on the default macOS backend (unverified).
 pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {

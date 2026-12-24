@@ -1760,33 +1760,30 @@ test "dispatch text, submit and toggle reach the newest handlers" {
     let toggle_seen = Mutex.new(0)
     let pin = pinState()
     let ud = pin.ptr()
-    setView(ud, () => ui.column(ui.BoxProps.default(),
-        ui.textField(ui.TextFieldProps {
-            ..ui.TextFieldProps.default()
-            on_change: (text: String) => {
-                text_seen.withLock((seen: &mut String) => {
-                    *seen = text
-                })
-            }
-            on_submit: (text: String) => {
-                submit_seen.withLock((seen: &mut String) => {
-                    *seen = text
-                })
-            }
-        }),
-        ui.checkbox(ui.CheckboxProps {
-            ..ui.CheckboxProps.default()
-            on_change: (checked: Bool) => {
-                toggle_seen.withLock((seen: &mut Int) => {
-                    *seen = if checked {
-                        1
-                    } else {
-                        0
-                    }
-                })
-            }
-        }),
-    ))
+    setView(ud, () => ui.column(ui.BoxProps.default(), ui.textField(ui.TextFieldProps {
+        ..ui.TextFieldProps.default()
+        on_change: (text: String) => {
+            text_seen.withLock((seen: &mut String) => {
+                *seen = text
+            })
+        }
+        on_submit: (text: String) => {
+            submit_seen.withLock((seen: &mut String) => {
+                *seen = text
+            })
+        }
+    }), ui.checkbox(ui.CheckboxProps {
+        ..ui.CheckboxProps.default()
+        on_change: (checked: Bool) => {
+            toggle_seen.withLock((seen: &mut Int) => {
+                *seen = if checked {
+                    1
+                } else {
+                    0
+                }
+            })
+        }
+    })))
     test.expectEq(activate[Fake](ud), true)?
     let checkbox_node = nextNodeId(ud) - 1
     let field_node = nextNodeId(ud) - 2

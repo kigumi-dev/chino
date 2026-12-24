@@ -1,5 +1,5 @@
-import adw from github.com/kigumi-dev/chino/adw
 import ui from github.com/kigumi-dev/chino
+import adw from github.com/kigumi-dev/chino/adw
 
 /// Runs setup on the default Linux backend (libadwaita).
 pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {

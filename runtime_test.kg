@@ -36,6 +36,29 @@ test "inbox post reports full and closed errors" {
     }
 }
 
+test "inbox enforces capacity minus one, capacity and capacity plus one" {
+    let rt = Runtime.new(() => {}, None)
+    let inbox = rt.inbox(3, (value: Int) => {
+        let _ = value
+    })
+    match inbox.post(1) {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("capacity-1 post should succeed")
+    }
+    match inbox.post(2) {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("capacity post should succeed")
+    }
+    match inbox.post(3) {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("capacity post should succeed")
+    }
+    match inbox.post(4) {
+        Err(PostError.Full) -> {}
+        _ -> fail test.failure("capacity+1 post should be Full")
+    }
+}
+
 test "runtime drains inboxes in registration order before the view" {
     let log = sync.Mutex.new("".clone())
     let rt = Runtime.new(() => {}, None)

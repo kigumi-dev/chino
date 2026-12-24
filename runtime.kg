@@ -55,6 +55,8 @@ pub type Inbox[T] = {
     wake task.Waker?
     wake_fn usize
     wake_ud usize
+    capacity Int
+    queued sync.Mutex[Int]
 }
 
 /// Makes an Inbox holding up to `capacity` values; capacity must be positive. `handler` runs on the UI thread and may set Signals.
@@ -62,15 +64,22 @@ pub fn Runtime.inbox[T: Send](self, capacity: Int, handler: escaping fn(T) -> Vo
     let limit = capacity.toUsize().expect("inbox capacity must be non-negative")
     let (tx, rx) = sync.channel[T](limit)
     let cell = alloc.Local.new(rx)
-    let deferred = alloc.Local.new(Array.empty[T]())
+    let queued = sync.Mutex.new(0)
     let drain = () => {
         let mut count: usize = 0
         for count < limit {
-            let pending = deferred.withMut((a: &mut Array[T]) => a.takeAt(0))
-            let next: T? = match pending {
-                Some(v) -> Some(v)
-                None -> cell.withMut((r: &mut sync.Receiver[T]) => r.tryRecv())
-            }
+            let next = queued.withLock((queued_count: &mut Int) => {
+                let got = cell.withMut((r: &mut sync.Receiver[T]) => r.tryRecv())
+                match got {
+                    Some(v) -> {
+                        if *queued_count > 0 {
+                            *queued_count = *queued_count - 1
+                        }
+                        Some(v)
+                    }
+                    None -> None
+                }
+            })
             match next {
                 Some(v) -> {
                     handler(v)
@@ -80,13 +89,7 @@ pub fn Runtime.inbox[T: Send](self, capacity: Int, handler: escaping fn(T) -> Vo
             }
         }
         if limit > 0 && count == limit {
-            match cell.withMut((r: &mut sync.Receiver[T]) => r.tryRecv()) {
-                Some(v) -> {
-                    deferred.withMut(move (a: &mut Array[T]) => a.push(v))
-                    true
-                }
-                None -> false
-            }
+            queued.withLock((queued_count: &mut Int) => *queued_count > 0)
         } else {
             false
         }
@@ -97,6 +100,8 @@ pub fn Runtime.inbox[T: Send](self, capacity: Int, handler: escaping fn(T) -> Vo
         wake: self.wake
         wake_fn: self.wake_fn
         wake_ud: self.wake_ud
+        capacity: capacity
+        queued: queued
     }
 }
 
@@ -107,7 +112,21 @@ pub type PostError =
 
 /// Queues `value` and wakes the UI thread; returns Err(Full) when the queue is full or Err(Closed) after shutdown.
 pub fn Inbox[T: Send].post(self, value: T) -> Result[Void, PostError] {
-    match self.tx.trySend(value) {
+    let outcome = self.queued.withLock(move (queued_count: &mut Int) => {
+        if *queued_count >= self.capacity {
+            Err(PostError.Full)
+        } else {
+            match self.tx.trySend(value) {
+                Ok(_) -> {
+                    *queued_count = *queued_count + 1
+                    Ok(())
+                }
+                Err(sync.TrySendError.Full(_)) -> Err(PostError.Full)
+                Err(sync.TrySendError.Closed(_)) -> Err(PostError.Closed)
+            }
+        }
+    })
+    match outcome {
         Ok(_) -> {
             match self.wake {
                 Some(w) -> w.wake()
@@ -124,8 +143,7 @@ pub fn Inbox[T: Send].post(self, value: T) -> Result[Void, PostError] {
             }
             Ok(())
         }
-        Err(sync.TrySendError.Full(_)) -> Err(PostError.Full)
-        Err(sync.TrySendError.Closed(_)) -> Err(PostError.Closed)
+        Err(error) -> Err(error)
     }
 }
 

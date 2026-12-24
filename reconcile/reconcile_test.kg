@@ -469,6 +469,14 @@ test "keyed reorder reuses widgets instead of recreating them" {
     test.expectEq(movedCount() > movedBefore, true)?
 }
 
+test "unchanged keyed list does not reorder widgets" {
+    let mut st = createState()
+    commitRender[Fake](&mut st, nullMut(), keyedLabels(&Array.of(1, 2, 3)))
+    let movedBefore = movedCount()
+    commitRender[Fake](&mut st, nullMut(), keyedLabels(&Array.of(1, 2, 3)))
+    test.expectEq(movedCount(), movedBefore)?
+}
+
 test "handlers follow the newest props and vanish with their node" {
     let mut st = createState()
     commitRender[Fake](&mut st, nullMut(), rootElement(ui.column(ui.BoxProps.default(), btn("a"))))

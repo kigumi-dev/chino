@@ -432,7 +432,9 @@ fn reconcileChildren[B: Backend](
                     Some(Some(oldKid)) -> {
                         let oldEl = &oldChildren[oldIndex]
                         let kid = updateNode[B](ud, oldEl, childEl, oldKid, nodes)
-                        B.boxReorder(container, kid.native, pos)
+                        if oldIndex != i {
+                            B.boxReorder(container, kid.native, pos)
+                        }
                         newKids.push(kid)
                     }
                     _ -> {

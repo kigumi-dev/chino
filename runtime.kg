@@ -61,11 +61,17 @@ pub type Inbox[T] = {
 pub fn Runtime.inbox[T: Send](self, capacity: usize, handler: escaping fn(T) -> Void) -> Inbox[T] {
     let (tx, rx) = sync.channel[T](capacity)
     let cell = alloc.Local.new(rx)
+    let deferred = alloc.Local.new(Array.empty[T]())
     let limit = capacity
     let drain = () => {
         let mut count: usize = 0
         for count < limit {
-            match cell.withMut((r: &mut sync.Receiver[T]) => r.tryRecv()) {
+            let pending = deferred.withMut((a: &mut Array[T]) => a.takeAt(0))
+            let next: T? = match pending {
+                Some(v) -> Some(v)
+                None -> cell.withMut((r: &mut sync.Receiver[T]) => r.tryRecv())
+            }
+            match next {
                 Some(v) -> {
                     handler(v)
                     count = count + 1
@@ -73,7 +79,17 @@ pub fn Runtime.inbox[T: Send](self, capacity: usize, handler: escaping fn(T) -> 
                 None -> break
             }
         }
-        limit > 0 && count == limit
+        if limit > 0 && count == limit {
+            match cell.withMut((r: &mut sync.Receiver[T]) => r.tryRecv()) {
+                Some(v) -> {
+                    deferred.withMut(move (a: &mut Array[T]) => a.push(v))
+                    true
+                }
+                None -> false
+            }
+        } else {
+            false
+        }
     }
     self.drains.withMut((a: &mut Array[fn() -> Bool]) => a.push(drain))
     Inbox {

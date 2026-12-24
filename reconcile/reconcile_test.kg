@@ -1712,6 +1712,31 @@ test "inbox post after shutdown is refused" {
     test.expectEq(postOnWorker(inbox, Array.of(3)), 0)?
 }
 
+test "exact capacity inbox drain does not invalidate again" {
+    unsafe {
+        dirtyCount = 0
+    }
+    let rt = inboxRuntime()
+    let handled = rt.signal(0)
+    let inbox = rt.inbox(3, (v: Int) => {
+        handled.update((n: &mut Int) => {
+            *n = *n + v
+        })
+    })
+    test.expectEq(inbox.post(1), true)?
+    test.expectEq(inbox.post(2), true)?
+    test.expectEq(inbox.post(3), true)?
+    let mut state = createState()
+    state.activated = true
+    state.view_fn = rt.drained(() => ui.window(ui.WindowProps.default(), ui.label(ui.LabelProps.default())))
+    renderOnce(&mut state)
+    test.expectEq(handled.get(), 6)?
+    test.expectEq(unsafe {
+        dirtyCount
+    }, 0)?
+    destroyState[Fake](&mut state)
+}
+
 test "flooding inbox drains at capacity and keeps rendering" {
     unsafe {
         dirtyCount = 0

@@ -272,6 +272,54 @@ test "keyed sets key and preserves node" {
     }
 }
 
+test "split keeps two children with fragment child" {
+    let tree = normalizeRoot(split(SplitProps.default(), fragment(label(LabelProps.default()), separator()), label(LabelProps.default())))
+    match &tree.node {
+        Window(_, windows) -> {
+            test.expectEq(windows.len(), 1)?
+            match &windows[0].node {
+                Split(_, kids) -> {
+                    test.expectEq(kids.len(), 2)?
+                    match &kids[0].node {
+                        Column(_, inner) -> test.expectEq(inner.len(), 2)?
+                        _ -> fail test.failure("expected Column")
+                    }
+                    match &kids[1].node {
+                        Label(_) -> {}
+                        _ -> fail test.failure("expected Label")
+                    }
+                }
+                _ -> fail test.failure("expected Split")
+            }
+        }
+        _ -> fail test.failure("expected Window")
+    }
+}
+
+test "split with empty child keeps two children" {
+    let tree = normalizeRoot(split(SplitProps.default(), empty(), label(LabelProps.default())))
+    match &tree.node {
+        Window(_, windows) -> {
+            test.expectEq(windows.len(), 1)?
+            match &windows[0].node {
+                Split(_, kids) -> {
+                    test.expectEq(kids.len(), 2)?
+                    match &kids[0].node {
+                        Column(_, inner) -> test.expectEq(inner.len(), 0)?
+                        _ -> fail test.failure("expected Column")
+                    }
+                    match &kids[1].node {
+                        Label(_) -> {}
+                        _ -> fail test.failure("expected Label")
+                    }
+                }
+                _ -> fail test.failure("expected Split")
+            }
+        }
+        _ -> fail test.failure("expected Window")
+    }
+}
+
 test "fragment and empty" {
     let f = fragment(label(LabelProps.default()), separator())
     match &f.node {

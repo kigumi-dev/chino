@@ -169,13 +169,27 @@ fn normalizeChildren(children: Array[Element], inherited: Key?, out: &mut Array[
     }
 }
 
+fn normalizeSplitChild(child: Element) -> Element {
+    let normalized = normalizeElement(child)
+    match &normalized.node {
+        Node.Fragment(_) -> normalizeElement(column(BoxProps.default(), normalized))
+        _ -> normalized
+    }
+}
+
 fn normalizeNode(node: Node) -> Node {
     match node {
         Node.Window(props, children) -> Node.Window(props, normalizedChildren(children))
         Node.Column(props, children) -> Node.Column(props, normalizedChildren(children))
         Node.Row(props, children) -> Node.Row(props, normalizedChildren(children))
         Node.Scrolled(props, children) -> Node.Scrolled(props, normalizedChildren(children))
-        Node.Split(props, children) -> Node.Split(props, normalizedChildren(children))
+        Node.Split(props, children) -> {
+            let mut out = Array.empty[Element]()
+            for child in children {
+                out.push(normalizeSplitChild(child))
+            }
+            Node.Split(props, out)
+        }
         Node.List(props, children) -> Node.List(props, normalizedChildren(children))
         Node.Fragment(children) -> Node.Fragment(normalizedChildren(children))
         node -> node

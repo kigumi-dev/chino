@@ -100,8 +100,13 @@ pub fn Runtime.inbox[T: Send](self, capacity: Int, handler: escaping fn(T) -> Vo
     }
 }
 
-/// Queues `value` and wakes the UI thread; false when the queue is full or the app has shut down.
-pub fn Inbox[T: Send].post(self, value: T) -> Bool {
+/// Why an Inbox refused a value.
+pub type PostError =
+    | Full
+    | Closed
+
+/// Queues `value` and wakes the UI thread; returns Err(Full) when the queue is full or Err(Closed) after shutdown.
+pub fn Inbox[T: Send].post(self, value: T) -> Result[Void, PostError] {
     match self.tx.trySend(value) {
         Ok(_) -> {
             match self.wake {
@@ -117,9 +122,10 @@ pub fn Inbox[T: Send].post(self, value: T) -> Bool {
                     }
                 }
             }
-            true
+            Ok(())
         }
-        Err(_) -> false
+        Err(sync.TrySendError.Full(_)) -> Err(PostError.Full)
+        Err(sync.TrySendError.Closed(_)) -> Err(PostError.Closed)
     }
 }
 

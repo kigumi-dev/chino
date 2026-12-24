@@ -1610,11 +1610,21 @@ fn inboxRuntime() -> ui.Runtime {
 async fn postAll(ib: ui.Inbox[Int], values: Array[Int]) -> Int {
     let mut accepted = 0
     for v in values {
-        if ib.post(v) {
-            accepted += 1
+        match ib.post(v) {
+            Ok(_) -> {
+                accepted += 1
+            }
+            Err(_) -> {}
         }
     }
     accepted
+}
+
+fn postAccepted(ib: ui.Inbox[Int], value: Int) -> Bool {
+    match ib.post(value) {
+        Ok(_) -> true
+        Err(_) -> false
+    }
 }
 
 async fn postFromTask(ib: ui.Inbox[Int], values: Array[Int]) -> Int {
@@ -1671,7 +1681,7 @@ test "inbox post returns false when the queue is full" {
     state.view_fn = rt.drained(() => ui.window(ui.WindowProps.default(), ui.label(ui.LabelProps.default())))
     renderOnce(&mut state)
     test.expectEq(seen.get(), 2)?
-    test.expectEq(inbox.post(5), true)?
+    test.expectEq(postAccepted(inbox, 5), true)?
     destroyState[Fake](&mut state)
 }
 
@@ -1680,9 +1690,12 @@ test "inbox post after shutdown is refused" {
     let inbox = rt.inbox(2, (v: Int) => {
         let _ = v
     })
-    test.expectEq(inbox.post(1), true)?
+    test.expectEq(postAccepted(inbox, 1), true)?
     rt.shutdown()
-    test.expectEq(inbox.post(2), false)?
+    match inbox.post(2) {
+        Err(ui.PostError.Closed) -> {}
+        _ -> fail test.failure("expected a closed inbox")
+    }
     test.expectEq(postOnWorker(inbox, Array.of(3)), 0)?
 }
 
@@ -1697,9 +1710,9 @@ test "exact capacity inbox drain does not invalidate again" {
             *n = *n + v
         })
     })
-    test.expectEq(inbox.post(1), true)?
-    test.expectEq(inbox.post(2), true)?
-    test.expectEq(inbox.post(3), true)?
+    test.expectEq(postAccepted(inbox, 1), true)?
+    test.expectEq(postAccepted(inbox, 2), true)?
+    test.expectEq(postAccepted(inbox, 3), true)?
     let mut state = createState()
     state.activated = true
     state.view_fn = rt.drained(() => ui.window(ui.WindowProps.default(), ui.label(ui.LabelProps.default())))
@@ -1732,8 +1745,8 @@ test "flooding inbox drains at capacity and keeps rendering" {
             }
         })
     })
-    test.expectEq(inbox.post(1), true)?
-    test.expectEq(inbox.post(2), true)?
+    test.expectEq(postAccepted(inbox, 1), true)?
+    test.expectEq(postAccepted(inbox, 2), true)?
     let _ = slot.replace(Some(inbox))
     let mut state = createState()
     state.activated = true

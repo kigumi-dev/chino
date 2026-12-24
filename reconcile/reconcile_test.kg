@@ -1,7 +1,9 @@
+import task from std/task
 import test from std/test
 import ui from github.com/kigumi-dev/chino
 
 static mut created: Int = 0
+static mut dirtyCount: Int = 0
 static mut freed: Int = 0
 static mut moved: Int = 0
 static mut presented: Int = 0
@@ -818,4 +820,91 @@ test "autofocus runs only when a widget is mounted" {
     test.expectEq(unsafe {
         entrySubmitCount
     }, submitted)?
+}
+
+fn inboxRuntime() -> ui.Runtime {
+    ui.Runtime.new(() => {
+        unsafe {
+            dirtyCount += 1
+        }
+    }, None)
+}
+
+async fn postAll(ib: ui.Inbox[Int], values: Array[Int]) -> Int {
+    let mut accepted = 0
+    for v in values {
+        if ib.post(v) {
+            accepted += 1
+        }
+    }
+    accepted
+}
+
+async fn postFromTask(ib: ui.Inbox[Int], values: Array[Int]) -> Int {
+    let t = task.spawn(postAll(ib, values))
+    await t
+}
+
+fn postOnWorker(ib: ui.Inbox[Int], values: Array[Int]) -> Int {
+    task.threadPoolExecutor(2).runToCompletion(postFromTask(ib, values))
+}
+
+fn renderOnce(state: &mut State) {
+    let vf = state.view_fn
+    commitRender[Fake](state, nullMut(), ui.normalizeRoot((vf)()))
+}
+
+test "inbox values posted from a task reach the handler before the next render" {
+    unsafe {
+        dirtyCount = 0
+    }
+    let rt = inboxRuntime()
+    let total = rt.signal(0)
+    let inbox = rt.inbox(8, (v: Int) => {
+        total.update((t: &mut Int) => {
+            *t = *t + v
+        })
+    })
+    let mut state = createState()
+    state.activated = true
+    state.view_fn = rt.drained(() => ui.window(ui.WindowProps.default(), ui.label(ui.LabelProps.default())))
+    renderOnce(&mut state)
+
+    test.expectEq(postOnWorker(inbox, Array.of(1, 2, 3)), 3)?
+    test.expectEq(total.get(), 0)?
+    renderOnce(&mut state)
+    test.expectEq(total.get(), 6)?
+    test.expectEq(unsafe {
+        dirtyCount
+    }, 0)?
+    destroyState[Fake](&mut state)
+}
+
+test "inbox post returns false when the queue is full" {
+    let rt = inboxRuntime()
+    let seen = rt.signal(0)
+    let inbox = rt.inbox(2, (v: Int) => {
+        seen.update((t: &mut Int) => {
+            *t = *t + 1
+        })
+    })
+    test.expectEq(postOnWorker(inbox, Array.of(1, 2, 3, 4)), 2)?
+    let mut state = createState()
+    state.activated = true
+    state.view_fn = rt.drained(() => ui.window(ui.WindowProps.default(), ui.label(ui.LabelProps.default())))
+    renderOnce(&mut state)
+    test.expectEq(seen.get(), 2)?
+    test.expectEq(inbox.post(5), true)?
+    destroyState[Fake](&mut state)
+}
+
+test "inbox post after shutdown is refused" {
+    let rt = inboxRuntime()
+    let inbox = rt.inbox(2, (v: Int) => {
+        let _ = v
+    })
+    test.expectEq(inbox.post(1), true)?
+    rt.shutdown()
+    test.expectEq(inbox.post(2), false)?
+    test.expectEq(postOnWorker(inbox, Array.of(3)), 0)?
 }

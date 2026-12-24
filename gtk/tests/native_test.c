@@ -33,6 +33,13 @@ void kg_chino_gtk_event(void *ud, int64_t node, int32_t kind, int64_t iparam, co
     last_text = g_strdup(text);
 }
 
+static void pump_events(void) {
+    for (int i = 0; i < 20; i++) {
+        while (g_main_context_iteration(NULL, FALSE)) {}
+        g_usleep(5000);
+    }
+}
+
 static gboolean finish_case(gpointer ud) {
     if (renders == 0) {
         return G_SOURCE_CONTINUE;
@@ -94,6 +101,19 @@ static gboolean finish_case(gpointer ud) {
     g_assert_false(split_user_position(FALSE, FALSE, 333, 0, 666, 666));
     g_assert_false(split_user_position(TRUE, TRUE, 333, 0, 666, 666));
     g_assert_false(split_user_position(TRUE, FALSE, 120, 0, 120, 666));
+
+    kg_gtk_split_set(test_pane, 1, 0.5, 1);
+    const int wide_max = split_max_position(GTK_PANED(test_pane));
+    gtk_window_set_default_size(GTK_WINDOW(test_window), 360, 260);
+    pump_events();
+    g_assert_cmpfloat_with_epsilon(*stored, 0.5, 0.0001);
+    const int narrow_max = split_max_position(GTK_PANED(test_pane));
+    g_assert_cmpint(narrow_max, <, wide_max);
+    gtk_window_set_default_size(GTK_WINDOW(test_window), 960, 640);
+    pump_events();
+    g_assert_cmpfloat_with_epsilon(*stored, 0.5, 0.0001);
+    const int restored_max = split_max_position(GTK_PANED(test_pane));
+    g_assert_cmpint(abs(gtk_paned_get_position(GTK_PANED(test_pane)) - (int)(0.5 * (double)restored_max)), <=, 1);
 
     void *test_scroll = kg_gtk_scrolled_new();
     kg_gtk_scrolled_set_vertical(test_scroll, 1);

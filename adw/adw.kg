@@ -1,5 +1,6 @@
 import error from std/error
 import ffi from std/ffi
+import task from std/task
 import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
@@ -64,18 +65,24 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
     let pin = reconcile.pinState()
     let ud = pin.ptr()
 
-    let rt = ui.Runtime {
-        markDirty: () => {
-            cSchedule(ud)
-        }
-    }
+    let wakeId = ffi.ptrToInt(ffi.toConst(ud))
+    let driver = task.currentThreadExecutor().driver(() => {
+        cSchedule(unsafe {
+            ffi.intToPtr(wakeId)
+        })
+    })
+    let rt = ui.Runtime.new(() => {
+        cSchedule(ud)
+    }, Some(driver.waker()))
     cPrepare(ud)
     let viewFn = setup(rt)
     cPrepare(nullMut())
-    reconcile.setView(ud, viewFn)
+    reconcile.setView(ud, rt.drained(viewFn))
 
     let status = cRun(ud, &options.application_id, width, height)
     reconcile.teardown[Adw](ud)
+    rt.shutdown()
+    let _ = driver.close()
     let _ = &pin
     if status == -1 {
         fail error.text("libadwaita application is already running")

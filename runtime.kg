@@ -1,9 +1,91 @@
-/// UI-thread handle used to create signals and invalidate the view.
+import alloc from std/alloc
+import sync from std/sync
+import task from std/task
+
+/// UI-thread handle shared by every Signal and Inbox of one app; copies refer to the same app.
 pub type Runtime = {
     pub markDirty fn() -> Void
+    wake task.Waker?
+    drains alloc.Local[Array[fn() -> Void]]
+    draining alloc.Local[Bool]
+}
+
+/// `wake` is how another thread asks the backend to render; None means posts wait for the next render, as on archive targets with no worker threads, where posts come only from the UI thread.
+/// A backend gets `wake` from the Waker of a `currentThreadExecutor().driver(hook)` that exists only for that Waker and is never polled.
+pub fn Runtime.new(markDirty: escaping fn() -> Void, wake: task.Waker?) -> Runtime {
+    Runtime {
+        markDirty: markDirty
+        wake: wake
+        drains: alloc.Local.new(Array.empty())
+        draining: alloc.Local.new(false)
+    }
 }
 
 /// Marks the whole view dirty; every Signal.set or Signal.update calls this. Native operations are limited to the reconciler diff.
 pub fn Runtime.invalidate(self) {
+    if self.draining.get() {
+        return
+    }
     (self.markDirty)()
+}
+
+/// The sending side of a bounded queue that any thread may post to; the UI thread hands each value to the handler before the next render.
+pub type Inbox[T] = {
+    tx sync.Sender[T]
+    wake task.Waker?
+}
+
+/// Makes an Inbox holding up to `capacity` values; `handler` runs on the UI thread and may set Signals.
+pub fn Runtime.inbox[T: Send](self, capacity: usize, handler: escaping fn(T) -> Void) -> Inbox[T] {
+    let (tx, rx) = sync.channel[T](capacity)
+    let cell = alloc.Local.new(rx)
+    let drain = () => {
+        for {
+            match cell.withMut((r: &mut sync.Receiver[T]) => r.tryRecv()) {
+                Some(v) -> handler(v)
+                None -> break
+            }
+        }
+    }
+    self.drains.withMut((a: &mut Array[fn() -> Void]) => a.push(drain))
+    Inbox {
+        tx: tx
+        wake: self.wake
+    }
+}
+
+/// Queues `value` and wakes the UI thread; false when the queue is full or the app has shut down.
+pub fn Inbox[T: Send].post(self, value: T) -> Bool {
+    match self.tx.trySend(value) {
+        Ok(_) -> {
+            match self.wake {
+                Some(w) -> w.wake()
+                None -> {}
+            }
+            true
+        }
+        Err(_) -> false
+    }
+}
+
+/// Wraps `view` so queued Inbox values reach their handlers before it runs; the handlers' Signal.set calls do not schedule another render.
+pub fn Runtime.drained(self, view: escaping fn() -> Element) -> fn() -> Element {
+    () => {
+        self.drain()
+        view()
+    }
+}
+
+fn Runtime.drain(self) {
+    let _ = self.draining.replace(true)
+    let all = self.drains.with((a: &Array[fn() -> Void]) => a.clone())
+    for d in all {
+        d()
+    }
+    let _ = self.draining.replace(false)
+}
+
+/// Closes every Inbox: later posts return false. Backends call it after the event loop ends.
+pub fn Runtime.shutdown(self) {
+    self.drains.withMut((a: &mut Array[fn() -> Void]) => a.clear())
 }

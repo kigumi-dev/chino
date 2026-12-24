@@ -73,20 +73,19 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
     unsafe {
         preparedUid = ffi.ptrToInt(ffi.toConst(ud))
     }
-    let rt = ui.Runtime {
-        markDirty: () => {
-            unsafe {
-                kg_tk_schedule(ud)
-            }
+    let rt = ui.Runtime.new(() => {
+        unsafe {
+            kg_tk_schedule(ud)
         }
-    }
-    reconcile.setView(ud, setup(rt))
+    }, None)
+    reconcile.setView(ud, rt.drained(setup(rt)))
     let status = options.title.withUtf8((p: *const u8, n: usize) => {
         let _ = n
         unsafe {
             kg_tk_run(ud, p)
         }
     })
+    rt.shutdown()
     unsafe {
         preparedUid = 0
     }

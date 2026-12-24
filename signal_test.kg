@@ -6,11 +6,11 @@ type SignalRow = {
 }
 
 fn countingRuntime(count: sync.Mutex[sync.Mutex[Int]]) -> Runtime {
-    Runtime { markDirty: () => {
+    Runtime.new(() => {
         count.withLock((outer: &mut sync.Mutex[Int]) => outer.withLock((n: &mut Int) => {
             *n = *n + 1
         }))
-    } }
+    }, None)
 }
 
 fn countOf(count: &sync.Mutex[sync.Mutex[Int]]) -> Int {

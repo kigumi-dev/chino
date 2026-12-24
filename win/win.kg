@@ -1,4 +1,6 @@
 import error from std/error
+import ffi from std/ffi
+import task from std/task
 import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
@@ -29,18 +31,26 @@ pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
     let pin = reconcile.pinState()
     let ud = pin.ptr()
 
-    let rt = ui.Runtime { markDirty: () => {
+    let wakeId = ffi.ptrToInt(ffi.toConst(ud))
+    let driver = task.currentThreadExecutor().driver(() => {
+        unsafe {
+            kg_win_schedule(ffi.intToPtr(wakeId))
+        }
+    })
+    let rt = ui.Runtime.new(() => {
         unsafe {
             kg_win_schedule(ud)
         }
-    } }
+    }, Some(driver.waker()))
     let viewFn = setup(rt)
-    reconcile.setView(ud, viewFn)
+    reconcile.setView(ud, rt.drained(viewFn))
 
     let status = unsafe {
         kg_win_run(ud)
     }
     reconcile.teardown[Win](ud)
+    rt.shutdown()
+    let _ = driver.close()
     unsafe {
         kg_win_cleanup()
     }

@@ -1,5 +1,0 @@
-import mac from github.com/kigumi-dev/chino/mac
-
-pub fn runCounter() -> Void! {
-    mac.run(setup)
-}

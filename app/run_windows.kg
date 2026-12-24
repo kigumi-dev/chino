@@ -1,0 +1,11 @@
+import ui from github.com/kigumi-dev/chino
+import win from github.com/kigumi-dev/chino/win
+
+/// Runs setup on the default Windows backend (check-only until Windows hosting is supported).
+pub fn run(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    win.run(setup)
+}
+
+pub fn runApp(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    run(setup)
+}

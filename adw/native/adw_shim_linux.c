@@ -467,6 +467,17 @@ void kg_adw_scrolled_set_vertical(void *scroll, int32_t vertical) {
 /* Split                                                                      */
 /* ------------------------------------------------------------------------- */
 
+static void on_split_position(GObject *object, GParamSpec *pspec, gpointer user_data) {
+    (void)pspec;
+    (void)user_data;
+    GtkPaned *pane = GTK_PANED(object);
+    double *fraction = g_object_get_data(object, "chino-split-fraction");
+    const int max = gtk_paned_get_max_position(pane);
+    if (fraction && max > 0) {
+        *fraction = (double)gtk_paned_get_position(pane) / (double)max;
+    }
+}
+
 static void on_split_max_position(GObject *object, GParamSpec *pspec, gpointer user_data) {
     (void)pspec;
     (void)user_data;
@@ -487,6 +498,7 @@ void *kg_adw_split_new(int32_t vertical, double fraction) {
     *stored = fraction;
     g_object_set_data_full(G_OBJECT(pane), "chino-split-fraction", stored, g_free);
     g_signal_connect(pane, "notify::max-position", G_CALLBACK(on_split_max_position), NULL);
+    g_signal_connect(pane, "notify::position", G_CALLBACK(on_split_position), NULL);
     gtk_paned_set_resize_start_child(GTK_PANED(pane), FALSE);
     gtk_paned_set_resize_end_child(GTK_PANED(pane), TRUE);
     gtk_paned_set_shrink_start_child(GTK_PANED(pane), FALSE);

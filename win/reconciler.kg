@@ -300,13 +300,16 @@ fn separatorNew() -> *mut u8 {
 
 /// Windows backend is unsupported and check-only because its native Source cannot be linked.
 @impl(reconcile.Backend)
+/// Check-only Windows backend implementation.
 pub type Win = {}
 
+/// Reports that this check-only backend supports no optional widget features.
 pub fn Win.supports(feature: reconcile.Feature) -> Bool {
     let _ = feature
     false
 }
 
+/// Converts a layout spacing to native pixels without touching native state.
 pub fn Win.spacePx(space: ui.Space) -> i32 {
     match space {
         ui.Space.NoSpace -> 0
@@ -316,54 +319,67 @@ pub fn Win.spacePx(space: ui.Space) -> i32 {
     }
 }
 
+/// Begins a UI-thread batch of native mutations.
 pub fn Win.syncBegin() {
     syncBegin()
 }
 
+/// Ends a UI-thread batch of native mutations.
 pub fn Win.syncEnd() {
     syncEnd()
 }
 
+/// Creates a new native window handle owned by the caller.
 pub fn Win.windowNew() -> *mut u8 {
     windowNew()
 }
 
+/// Sets the window title while the handle is alive.
 pub fn Win.windowSetTitle(win: *mut u8, title: &String) {
     windowSetTitle(win, title)
 }
 
+/// Attaches child as the window content without taking ownership; null detaches it.
 pub fn Win.windowSetContent(win: *mut u8, child: *mut u8) {
     windowSetContent(win, child)
 }
 
+/// Presents the window on the UI thread.
 pub fn Win.windowPresent(win: *mut u8) {
     windowPresent(win)
 }
 
+/// Releases a detached window handle without freeing its content widget.
 pub fn Win.windowFree(win: *mut u8) {
     windowFree(win)
 }
 
+/// Creates a new owned box container handle.
 pub fn Win.boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
     boxNew(vertical, spacing)
 }
 
+/// Inserts child into box at pos without taking ownership.
 pub fn Win.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
     boxInsert(box, child, pos)
 }
 
+/// Detaches child from box without freeing it.
 pub fn Win.boxRemove(box: *mut u8, child: *mut u8) {
     boxRemove(box, child)
 }
 
+/// Moves child to pos inside box without changing ownership.
 pub fn Win.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
     boxReorder(box, child, pos)
 }
 
+/// Sets the box child spacing in pixels.
 pub fn Win.boxSetSpacing(box: *mut u8, spacing: i32) {
     boxSetSpacing(box, spacing)
 }
 
+/// Sets the box layout direction.
 pub fn Win.boxSetVertical(box: *mut u8, vertical: Bool) {
     boxSetVertical(box, vertical)
 }
@@ -378,11 +394,13 @@ pub fn Win.boxSetMargin(box: *mut u8, margin: i32) {
     noBoxMargin(box, margin)
 }
 
+/// Creates a new owned scroll container handle.
 pub fn Win.scrolledNew(vertical: Bool) -> *mut u8 {
     let _ = vertical
     scrolledNew()
 }
 
+/// Attaches child as scroll content without taking ownership; null detaches it.
 pub fn Win.scrolledSetChild(scroll: *mut u8, child: *mut u8) {
     scrolledSetChild(scroll, child)
 }
@@ -392,53 +410,65 @@ pub fn Win.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
     noScrolledVertical(scroll, vertical)
 }
 
+/// Creates a box fallback because this backend has no split panes.
 pub fn Win.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
     let _ = fraction
     boxNew(vertical, 0)
 }
 
+/// Updates the fallback box orientation and ignores the fraction.
 pub fn Win.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
     let _ = fraction
     let _ = updatePosition
     boxSetVertical(pane, vertical)
 }
 
+/// Creates a new owned label handle.
 pub fn Win.labelNew() -> *mut u8 {
     labelNew()
 }
 
+/// Sets the label text while the handle is alive.
 pub fn Win.labelSetText(label: *mut u8, text: &String) {
     labelSetText(label, text)
 }
 
+/// Hint; backends may ignore this property.
 pub fn Win.labelSetSelectable(label: *mut u8, selectable: Bool) {
     labelSetSelectable(label, selectable)
 }
 
+/// Creates a new owned button handle.
 pub fn Win.buttonNew() -> *mut u8 {
     buttonNew()
 }
 
+/// Sets the button label while the handle is alive.
 pub fn Win.buttonSetLabel(btn: *mut u8, text: &String) {
     buttonSetLabel(btn, text)
 }
 
+/// Sets the button style.
 pub fn Win.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
     buttonSetStyle(btn, style)
 }
 
+/// Registers the UI-thread click callback for node; the handle stays owned by the caller.
 pub fn Win.buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
     buttonOnClick(btn, ud, node)
 }
 
+/// Enables or disables a widget owned by the caller.
 pub fn Win.widgetSetEnabled(w: *mut u8, enabled: Bool) {
     widgetSetEnabled(w, enabled)
 }
 
+/// Frees a detached widget and any children it still owns.
 pub fn Win.widgetFree(w: *mut u8) {
     widgetFree(w)
 }
 
+/// Hint; asks the backend to focus an attached widget. Backends may ignore focus.
 pub fn Win.widgetFocus(w: *mut u8) {
     unsafe {
         kg_win_widget_focus(w)
@@ -451,26 +481,32 @@ pub fn Win.widgetSetGrow(w: *mut u8, grow: Bool) {
     let _ = grow
 }
 
+/// Creates a new owned single-line entry handle.
 pub fn Win.entryNew() -> *mut u8 {
     entryNew()
 }
 
+/// Sets the entry text while the handle is alive.
 pub fn Win.entrySetText(entry: *mut u8, text: &String) {
     entrySetText(entry, text)
 }
 
+/// Returns a copy of the entry text, or None when unavailable; the native buffer is valid only until the next call to this method.
 pub fn Win.entryText(entry: *mut u8) -> String? {
     entryText(entry)
 }
 
+/// Sets the placeholder text while the handle is alive.
 pub fn Win.entrySetPlaceholder(entry: *mut u8, text: &String) {
     entrySetPlaceholder(entry, text)
 }
 
+/// Registers the UI-thread text-change callback for node.
 pub fn Win.entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
     entryOnChange(entry, ud, node)
 }
 
+/// Registers the UI-thread submit callback for node.
 pub fn Win.entryOnSubmit(entry: *mut u8, ud: *mut u8, node: Int) {
     unsafe {
         kg_win_entry_on_submit(entry, ud, node)
@@ -490,58 +526,72 @@ pub fn Win.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
     widgetSetEnabled(area, props.editable)
 }
 
+/// Creates an entry fallback because this backend has no multiline text.
 pub fn Win.textAreaNew() -> *mut u8 {
     entryNew()
 }
 
+/// Returns the entry fallback text.
 pub fn Win.textAreaText(area: *mut u8) -> String? {
     entryText(area)
 }
 
+/// Registers the entry fallback text-change callback.
 pub fn Win.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
     entryOnChange(area, ud, node)
 }
 
+/// Creates a new owned checkbox handle.
 pub fn Win.checkNew(checked: Bool) -> *mut u8 {
     checkNew(checked)
 }
 
+/// Sets the checkbox label while the handle is alive.
 pub fn Win.checkSetLabel(check: *mut u8, text: &String) {
     checkSetLabel(check, text)
 }
 
+/// Reads whether the checkbox is currently checked.
 pub fn Win.checkActive(check: *mut u8) -> Bool {
     checkActive(check)
 }
 
+/// Sets the checkbox checked state.
 pub fn Win.checkSetActive(check: *mut u8, checked: Bool) {
     checkSetActive(check, checked)
 }
 
+/// Registers the UI-thread toggle callback for node.
 pub fn Win.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
     checkOnToggle(check, ud, node)
 }
 
+/// Creates a new owned status-page handle.
 pub fn Win.statusNew() -> *mut u8 {
     statusNew()
 }
 
+/// Sets the status-page title while the handle is alive.
 pub fn Win.statusSetTitle(page: *mut u8, text: &String) {
     statusSetTitle(page, text)
 }
 
+/// Sets the status-page description while the handle is alive.
 pub fn Win.statusSetDescription(page: *mut u8, text: &String) {
     statusSetDescription(page, text)
 }
 
+/// Creates a new owned progress-bar handle.
 pub fn Win.progressNew() -> *mut u8 {
     progressNew()
 }
 
+/// Sets the progress fraction.
 pub fn Win.progressSetFraction(bar: *mut u8, fraction: f64) {
     progressSetFraction(bar, fraction)
 }
 
+/// Creates a new owned separator handle.
 pub fn Win.separatorNew() -> *mut u8 {
     separatorNew()
 }

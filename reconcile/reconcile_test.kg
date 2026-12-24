@@ -1847,6 +1847,297 @@ fn lcgNext(s: Int) -> Int {
     (s * 1103515245 + 12345) % 2147483648
 }
 
+fn stressSwap(order: &mut Array[Int], i: usize, j: usize) {
+    if i == j {
+        return
+    }
+    let a = order.get(i).unwrapOr(0)
+    let b = order.get(j).unwrapOr(0)
+    let _ = order.withMut(i, (slot: &mut Int) => {
+        *slot = b
+    })
+    let _ = order.withMut(j, (slot: &mut Int) => {
+        *slot = a
+    })
+}
+
+fn stressShuffle(order: &mut Array[Int], seed: &mut Int) {
+    for _ in 0..8 {
+        *seed = lcgNext(*seed)
+        let span_len = order.len()
+        if span_len < 2 {
+            return
+        }
+        let span = span_len.toInt().expect("shuffle span")
+        let a = ((*seed / 65536) % span).toUsize().expect("shuffle index")
+        *seed = lcgNext(*seed)
+        let gap = if span > 8 {
+            8
+        } else {
+            span - 1
+        }
+        let offset = (1 + ((*seed / 65536) % gap)).toUsize().expect("shuffle offset")
+        let b = if a + offset < span_len {
+            a + offset
+        } else {
+            a - offset
+        }
+        stressSwap(order, a, b)
+    }
+}
+
+fn stressWideSwap(order: &mut Array[Int], seed: &mut Int) {
+    let span = order.len().toInt().expect("wide shuffle span")
+    if span < 2 {
+        return
+    }
+    *seed = lcgNext(*seed)
+    let a = ((*seed / 65536) % span).toUsize().expect("wide shuffle index")
+    *seed = lcgNext(*seed)
+    let b = ((*seed / 65536) % span).toUsize().expect("wide shuffle index")
+    stressSwap(order, a, b)
+}
+
+fn stressMutate(order: &mut Array[Int], seed: &mut Int, nextKey: &mut Int) {
+    stressShuffle(order, seed)
+    for _ in 0..5 {
+        *seed = lcgNext(*seed)
+        let limit = order.len().toInt().expect("stress remove len")
+        let idx = ((*seed / 65536) % limit).toUsize().expect("stress remove index")
+        let _ = order.takeAt(idx)
+    }
+    for _ in 0..5 {
+        *seed = lcgNext(*seed)
+        let limit = order.len().toInt().expect("stress insert len") + 1
+        let pos = ((*seed / 65536) % limit).toUsize().expect("stress insert position")
+        let key = *nextKey
+        *nextKey = key + 1
+        if !order.insertAt(pos, key) {
+            order.push(key)
+        }
+    }
+}
+
+fn fakeChildIds(m: &mut FakeModel, id: Int) -> Array[Int] {
+    match m.nodes.with(&id, (node: &FakeNode) => node.children.clone()) {
+        Some(kids) -> kids
+        None -> Array.empty[Int]()
+    }
+}
+
+fn fakeNodeIs(m: &mut FakeModel, id: Int, expected: FakeKind, freed: Bool) -> Bool {
+    match m.nodes.with(&id, (node: &FakeNode) => {
+        let same = match node.kind {
+            FWindow -> match expected {
+                FWindow -> true
+                _ -> false
+            }
+            FBox -> match expected {
+                FBox -> true
+                _ -> false
+            }
+            FLabel -> match expected {
+                FLabel -> true
+                _ -> false
+            }
+            _ -> false
+        }
+        same && node.freed == freed
+    }) {
+        Some(ok) -> ok
+        None -> false
+    }
+}
+
+fn stressTreeMatches(st: &State, order: &Array[Int]) -> Bool {
+    let root = match &st.live {
+        Some(live) -> handleId(live.native)
+        None -> return false
+    }
+    withFakeModel((m: &mut FakeModel) => {
+        if root == 0 || !fakeNodeIs(m, root, FWindow, false) {
+            return false
+        }
+        let windowKids = fakeChildIds(m, root)
+        if windowKids.len() != 1 {
+            return false
+        }
+        let outer = windowKids.get(0).unwrapOr(0)
+        if outer == 0 || !fakeNodeIs(m, outer, FBox, false) {
+            return false
+        }
+        let outerKids = fakeChildIds(m, outer)
+        if outerKids.len() != 1 {
+            return false
+        }
+        let column = outerKids.get(0).unwrapOr(0)
+        if column == 0 || !fakeNodeIs(m, column, FBox, false) {
+            return false
+        }
+        let labels = fakeChildIds(m, column)
+        if labels.len() != order.len() {
+            return false
+        }
+        let mut i: usize = 0
+        for i < labels.len() {
+            let label = labels.get(i).unwrapOr(0)
+            if label == 0 || !fakeNodeIs(m, label, FLabel, false) {
+                return false
+            }
+            let key = order.get(i).unwrapOr(0)
+            let sameText = m.nodes.with(&label, (node: &FakeNode) => node.text == "${key}").unwrapOr(false)
+            if !sameText {
+                return false
+            }
+            i = i + 1
+        }
+        true
+    })
+}
+
+test "stress keeps 1000 keyed children ordered without leaking handles" {
+    let mut st = createState()
+    let mut order = Array.empty[Int]()
+    for k in 0..1000 {
+        order.push(k)
+    }
+    let mut seed = 987654321
+    let mut nextKey = 1000
+    let madeBefore = createdCount()
+    let freedBefore = freedCount()
+    commitRender[Fake](&mut st, nullMut(), keyedNumbered(&order))
+    for frame in 0..200 {
+        stressMutate(&mut order, &mut seed, &mut nextKey)
+        if frame % 50 == 0 {
+            stressWideSwap(&mut order, &mut seed)
+        }
+        commitRender[Fake](&mut st, nullMut(), keyedNumbered(&order))
+        test.expectEq(stressTreeMatches(&st, &order), true)?
+        let live = (createdCount() - madeBefore) - (freedCount() - freedBefore)
+        let expectedLive = order.len().toInt().expect("stress child count") + 3
+        test.expectEq(live, expectedLive)?
+    }
+    destroyState[Fake](&mut st)
+    test.expectEq(st.nodes.entries.len(), 0)?
+    test.expectEq(createdCount() - madeBefore, freedCount() - freedBefore)?
+}
+
+async fn stressProducer(ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[Int], outstanding: Mutex[Int], peak: Mutex[Int], closed: Mutex[Bool]) -> Void {
+    for v in 1..=10000 {
+        let mut posted = false
+        for !posted {
+            match ib.post(v) {
+                Ok(_) -> {
+                    accepted.withLock((n: &mut Int) => {
+                        *n = *n + 1
+                    })
+                    let now = outstanding.withLock((n: &mut Int) => {
+                        *n = *n + 1
+                        *n
+                    })
+                    peak.withLock((p: &mut Int) => {
+                        if now > *p {
+                            *p = now
+                        }
+                    })
+                    posted = true
+                }
+                Err(ui.PostError.Full) -> {
+                    fulls.withLock((n: &mut Int) => {
+                        *n = *n + 1
+                    })
+                    await task.yieldNow()
+                }
+                Err(ui.PostError.Closed) -> {
+                    closed.withLock((w: &mut Bool) => {
+                        *w = true
+                    })
+                    return
+                }
+            }
+        }
+    }
+}
+
+async fn stressJob(pool: task.Executor, ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[Int], outstanding: Mutex[Int], peak: Mutex[Int], closed: Mutex[Bool], finished: Mutex[Bool]) -> Void {
+    let t = pool.handoff(stressProducer(ib, fulls, accepted, outstanding, peak, closed))
+    await t
+    finished.withLock((w: &mut Bool) => {
+        *w = true
+    })
+}
+
+test "stress 10000 inbox posts from a background task lose no messages" {
+    let rt = inboxRuntime()
+    let handledCount = rt.signal(0)
+    let handledSum = rt.signal(0)
+    let expected = Mutex.new(1)
+    let orderErrors = Mutex.new(0)
+    let outstanding = Mutex.new(0)
+    let peak = Mutex.new(0)
+    let accepted = Mutex.new(0)
+    let fulls = Mutex.new(0)
+    let closed = Mutex.new(false)
+    let finished = Mutex.new(false)
+    let inbox = openFakeInbox(rt.inbox(64, (v: Int) => {
+        outstanding.withLock((n: &mut Int) => {
+            *n = *n - 1
+        })
+        let want = expected.withLock((n: &mut Int) => {
+            let cur = *n
+            *n = *n + 1
+            cur
+        })
+        if v != want {
+            orderErrors.withLock((n: &mut Int) => {
+                *n = *n + 1
+            })
+        }
+        handledCount.update((n: &mut Int) => {
+            *n = *n + 1
+        })
+        handledSum.update((s: &mut Int) => {
+            *s = *s + v
+        })
+    }))
+    let mut state = createState()
+    state.activated = true
+    state.view_fn = rt.drained(() => ui.window(ui.WindowProps.default(), ui.label(ui.LabelProps.default())))
+    renderOnce(&mut state)
+
+    let ex = task.currentThreadExecutor()
+    let d = ex.driver(() => {})
+    let pool = task.threadPoolExecutor(2)
+    d.spawn(stressJob(pool, inbox, fulls, accepted, outstanding, peak, closed, finished))
+    let mut renders = 0
+    for !finished.withLock((w: &mut Bool) => *w) && renders < 200000 {
+        let _ = d.poll()
+        renderOnce(&mut state)
+        renders = renders + 1
+    }
+    test.expectEq(finished.withLock((w: &mut Bool) => *w), true)?
+    let _ = d.poll()
+    match d.close() {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("stress driver did not close")
+    }
+    let mut tail = 0
+    for handledCount.get() < 10000 && tail < 1000 {
+        renderOnce(&mut state)
+        tail = tail + 1
+    }
+    test.expectEq(handledCount.get(), 10000)?
+    test.expectEq(handledSum.get(), 50005000)?
+    test.expectEq(accepted.withLock((n: &mut Int) => *n), 10000)?
+    test.expectEq(fulls.withLock((n: &mut Int) => *n) > 0, true)?
+    test.expectEq(closed.withLock((w: &mut Bool) => *w), false)?
+    test.expectEq(orderErrors.withLock((n: &mut Int) => *n), 0)?
+    // One received value can run in the handler while its channel slot is already refilled.
+    test.expectEq(peak.withLock((n: &mut Int) => *n) <= 65, true)?
+    test.expectEq(outstanding.withLock((n: &mut Int) => *n), 0)?
+    destroyState[Fake](&mut state)
+}
+
 fn randomOrder(seed: &mut Int, universe: Int) -> Array[Int] {
     let mut pool = Array.empty[Int]()
     for k in 0..universe {

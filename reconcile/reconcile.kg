@@ -378,16 +378,32 @@ fn childOldIndex(m: &ui.ChildMatch) -> Int? {
     }
 }
 
+fn orderRemove(order: &mut Array[Int], value: Int) {
+    let mut i: usize = 0
+    for i < order.len() {
+        if order.get(i).unwrapOr(-1) == value {
+            let _ = order.takeAt(i)
+            return
+        }
+        i = i + 1
+    }
+}
+
 fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], newChildren: &Array[ui.Element], container: *mut u8, oldKids: Array[Live], nodes: &mut NodeTable, focuses: &mut Array[*mut u8]) -> Array[Live] {
     let plan = ui.planChildren(oldChildren, newChildren)
 
     let mut slots = Array.empty[Live?]()
+    let mut order = Array.empty[Int]()
+    let mut oldIndex: usize = 0
     for kid in oldKids {
         slots.push(Some(kid))
+        order.push(oldIndex.toInt().expect("old child index"))
+        oldIndex = oldIndex + 1
     }
 
     for idx in plan.removed {
         let i = idx.toUsize().expect("removed index")
+        orderRemove(&mut order, idx)
         let taken = slots.withMut(i, (cell: &mut Live?) => cell.take())
         match taken {
             Some(Some(kid)) -> {
@@ -399,6 +415,7 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
     }
 
     let mut newKids = Array.empty[Live]()
+    let mut freshTag: Int = -1
     for i in 0..newChildren.len() {
         let pos = i.toI32().expect("native child index")
         let childEl = &newChildren[i]
@@ -415,12 +432,23 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
                     Some(Some(oldKid)) -> {
                         let oldEl = &oldChildren[oldIndex]
                         let kid = updateNode[B](ud, oldEl, childEl, oldKid, nodes, focuses)
-                        B.boxReorder(container, kid.native, pos)
+                        let inPlace = order.with(i, (current: &Int) => *current == oldIdx).unwrapOr(false)
+                        if !inPlace {
+                            orderRemove(&mut order, oldIdx)
+                            if !order.insertAt(i, oldIdx) {
+                                order.push(oldIdx)
+                            }
+                            B.boxReorder(container, kid.native, pos)
+                        }
                         newKids.push(kid)
                     }
                     _ -> {
                         let kid = createNode[B](ud, childEl, nodes, focuses)
                         B.boxInsert(container, kid.native, pos)
+                        if !order.insertAt(i, freshTag) {
+                            order.push(freshTag)
+                        }
+                        freshTag = freshTag - 1
                         if kid.grow {
                             B.widgetSetGrow(kid.native, true)
                         }
@@ -431,6 +459,10 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
             None -> {
                 let kid = createNode[B](ud, childEl, nodes, focuses)
                 B.boxInsert(container, kid.native, pos)
+                if !order.insertAt(i, freshTag) {
+                    order.push(freshTag)
+                }
+                freshTag = freshTag - 1
                 if kid.grow {
                     B.widgetSetGrow(kid.native, true)
                 }

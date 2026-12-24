@@ -1,7 +1,9 @@
+/// UI-thread handle used to create signals and invalidate the view.
 pub type Runtime = {
     pub markDirty fn() -> Void
 }
 
+/// Marks the whole view dirty; every Signal.set or Signal.update calls this. Native operations are limited to the reconciler diff.
 pub fn Runtime.invalidate(self) {
     (self.markDirty)()
 }

@@ -1,6 +1,7 @@
 import alloc from std/alloc
 
 /// UI-thread cell with interior mutability; Copy handle, created from a Runtime.
+/// Setting or updating any signal invalidates the whole view; reconciliation limits native changes to the diff.
 pub type Signal[T] = {
     rt Runtime
     cell alloc.Local[T]
@@ -23,13 +24,13 @@ pub fn Signal[T: Copy].get(self) -> T {
     self.cell.get()
 }
 
-/// Panics if called while the same signal is borrowed.
+/// Replaces the value and invalidates the whole view; panics if called while the same signal is borrowed.
 pub fn Signal[T].set(self, value: T) {
     let _ = self.cell.replace(value)
     self.rt.invalidate()
 }
 
-/// Mutates the value; accessing the same signal from `f` panics.
+/// Mutates the value and invalidates the whole view; accessing the same signal from `f` panics.
 pub fn Signal[T].update(self, f: fn(&mut T) -> Void) {
     self.cell.withMut(f)
     self.rt.invalidate()

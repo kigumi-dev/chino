@@ -14,13 +14,13 @@ pub type ButtonStyle =
 
 pub type Align = Start | Center | End | Fill
 
-fn nop() {}
+pub fn nop() {}
 
-fn nopText(text: String) {
+pub fn nopText(text: String) {
     let _ = text
 }
 
-fn nopBool(v: Bool) {
+pub fn nopBool(v: Bool) {
     let _ = v
 }
 

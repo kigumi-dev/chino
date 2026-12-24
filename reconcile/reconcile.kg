@@ -38,16 +38,6 @@ pub type State = {
     pub mut activated Bool
 }
 
-fn nop() {}
-
-fn nopText(text: String) {
-    let _ = text
-}
-
-fn nopBool(v: Bool) {
-    let _ = v
-}
-
 fn emptyView() -> ui.Element {
     ui.empty()
 }
@@ -78,9 +68,9 @@ pub fn allocNode(nodes: &mut NodeTable, native: *mut u8) -> Int {
     nodes.next_id += 1
     nodes.entries.set(id, NodeRec {
         native: native
-        on_click: nop
-        on_text: nopText
-        on_bool: nopBool
+        on_click: ui.nop
+        on_text: ui.nopText
+        on_bool: ui.nopBool
     })
     id
 }
@@ -117,9 +107,9 @@ pub fn getNodeRec(st: &State, node: Int) -> NodeRec {
         on_bool: rec.on_bool
     }).unwrapOr(NodeRec {
         native: nullMut()
-        on_click: nop
-        on_text: nopText
-        on_bool: nopBool
+        on_click: ui.nop
+        on_text: ui.nopText
+        on_bool: ui.nopBool
     })
 }
 
@@ -237,7 +227,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
             B.buttonSetStyle(btn, props.style)
             B.widgetSetEnabled(btn, props.enabled)
             let id = allocNode(nodes, btn)
-            setHandlers(nodes, id, props.on_click, nopText, nopBool)
+            setHandlers(nodes, id, props.on_click, ui.nopText, ui.nopBool)
             B.buttonOnClick(btn, ud, id)
             leafLive(id, btn)
         }
@@ -247,7 +237,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
             B.entrySetPlaceholder(entry, &props.placeholder)
             B.widgetSetEnabled(entry, props.enabled)
             let id = allocNode(nodes, entry)
-            setHandlers(nodes, id, nop, props.on_change, nopBool)
+            setHandlers(nodes, id, ui.nop, props.on_change, ui.nopBool)
             B.entryOnChange(entry, ud, id)
             leafLive(id, entry)
         }
@@ -256,7 +246,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
                 let area = B.textAreaNew()
                 B.textAreaSet(area, props)
                 let id = allocNode(nodes, area)
-                setHandlers(nodes, id, nop, props.on_change, nopBool)
+                setHandlers(nodes, id, ui.nop, props.on_change, ui.nopBool)
                 B.textAreaOnChange(area, ud, id)
                 leafLive(id, area)
             } else {
@@ -264,7 +254,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
                 B.entrySetText(entry, &props.value)
                 B.widgetSetEnabled(entry, props.editable)
                 let id = allocNode(nodes, entry)
-                setHandlers(nodes, id, nop, props.on_change, nopBool)
+                setHandlers(nodes, id, ui.nop, props.on_change, ui.nopBool)
                 B.entryOnChange(entry, ud, id)
                 leafLive(id, entry)
             }
@@ -274,7 +264,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable) -
             B.checkSetLabel(check, &props.label)
             B.widgetSetEnabled(check, props.enabled)
             let id = allocNode(nodes, check)
-            setHandlers(nodes, id, nop, nopText, props.on_change)
+            setHandlers(nodes, id, ui.nop, ui.nopText, props.on_change)
             B.checkOnToggle(check, ud, id)
             leafLive(id, check)
         }
@@ -496,7 +486,7 @@ fn updateNode[B: Backend](
                 }
                 _ -> kindMismatch()
             }
-            setHandlers(nodes, live.id, props.on_click, nopText, nopBool)
+            setHandlers(nodes, live.id, props.on_click, ui.nopText, ui.nopBool)
         }
         ui.Node.TextField(props) -> {
             match &oldEl.node {
@@ -520,7 +510,7 @@ fn updateNode[B: Backend](
                 }
                 _ -> kindMismatch()
             }
-            setHandlers(nodes, live.id, nop, props.on_change, nopBool)
+            setHandlers(nodes, live.id, ui.nop, props.on_change, ui.nopBool)
         }
         ui.Node.TextArea(props) -> {
             match &oldEl.node {
@@ -545,7 +535,7 @@ fn updateNode[B: Backend](
                 }
                 _ -> kindMismatch()
             }
-            setHandlers(nodes, live.id, nop, props.on_change, nopBool)
+            setHandlers(nodes, live.id, ui.nop, props.on_change, ui.nopBool)
         }
         ui.Node.Checkbox(props) -> {
             match &oldEl.node {
@@ -562,7 +552,7 @@ fn updateNode[B: Backend](
                 }
                 _ -> kindMismatch()
             }
-            setHandlers(nodes, live.id, nop, nopText, props.on_change)
+            setHandlers(nodes, live.id, ui.nop, ui.nopText, props.on_change)
         }
         ui.Node.StatusPage(props) -> {
             match &oldEl.node {

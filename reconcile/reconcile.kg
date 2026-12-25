@@ -383,32 +383,247 @@ fn childOldIndex(m: &ui.ChildMatch) -> Int? {
     }
 }
 
-fn orderRemove(order: &mut Array[Int], value: Int) {
+fn sameKey(a: &ui.Key, b: &ui.Key) -> Bool {
+    match a {
+        ui.Key.KeyInt(ai) -> match b {
+            ui.Key.KeyInt(bi) -> ai == bi
+            _ -> false
+        }
+        ui.Key.KeyStr(as) -> match b {
+            ui.Key.KeyStr(bs) -> as == bs
+            _ -> false
+        }
+        ui.Key.KeyPath(aks) -> match b {
+            ui.Key.KeyPath(bks) -> {
+                if aks.len() != bks.len() {
+                    false
+                } else {
+                    let mut same = true
+                    let mut i: usize = 0
+                    for i < aks.len() {
+                        let eq = aks.with(i, (ak: &ui.Key) => bks.with(i, (bk: &ui.Key) => sameKey(ak, bk)).unwrapOr(false)).unwrapOr(false)
+                        if !eq {
+                            same = false
+                        }
+                        i = i + 1
+                    }
+                    same
+                }
+            }
+            _ -> false
+        }
+    }
+}
+
+fn sameKeyOption(a: &ui.Key?, b: &ui.Key?) -> Bool {
+    match a {
+        Some(ak) -> match b {
+            Some(bk) -> sameKey(ak, bk)
+            None -> false
+        }
+        None -> match b {
+            Some(_) -> false
+            None -> true
+        }
+    }
+}
+
+fn sameGrow(a: &Bool?, b: &Bool?) -> Bool {
+    match a {
+        Some(av) -> match b {
+            Some(bv) -> av == bv
+            None -> false
+        }
+        None -> match b {
+            Some(_) -> false
+            None -> true
+        }
+    }
+}
+
+fn sameElement(a: &ui.Element, b: &ui.Element) -> Bool {
+    if !sameGrow(&a.grow, &b.grow) || !sameKeyOption(&a.key, &b.key) {
+        return false
+    }
+    sameNode(&a.node, &b.node)
+}
+
+fn sameChildren(a: &Array[ui.Element], b: &Array[ui.Element]) -> Bool {
+    if a.len() != b.len() {
+        return false
+    }
     let mut i: usize = 0
-    for i < order.len() {
-        if order.get(i).unwrapOr(-1) == value {
-            let _ = order.takeAt(i)
-            return
+    for i < a.len() {
+        if !sameElement(&a[i], &b[i]) {
+            return false
         }
         i = i + 1
     }
+    true
+}
+
+fn sameNode(a: &ui.Node, b: &ui.Node) -> Bool {
+    match a {
+        ui.Node.Window(ap, ac) -> match b {
+            ui.Node.Window(bp, bc) -> ap.title.equals(&bp.title) && sameChildren(ac, bc)
+            _ -> false
+        }
+        ui.Node.Column(ap, ac) -> match b {
+            ui.Node.Column(bp, bc) -> ap.spacing == bp.spacing && ap.align == bp.align && ap.margin == bp.margin && sameChildren(ac, bc)
+            _ -> false
+        }
+        ui.Node.Row(ap, ac) -> match b {
+            ui.Node.Row(bp, bc) -> ap.spacing == bp.spacing && ap.align == bp.align && ap.margin == bp.margin && sameChildren(ac, bc)
+            _ -> false
+        }
+        ui.Node.Scrolled(ap, ac) -> match b {
+            ui.Node.Scrolled(bp, bc) -> ap.vertical == bp.vertical && sameChildren(ac, bc)
+            _ -> false
+        }
+        ui.Node.Split(ap, ac) -> match b {
+            ui.Node.Split(bp, bc) -> ap.vertical == bp.vertical && ap.fraction == bp.fraction && sameChildren(ac, bc)
+            _ -> false
+        }
+        ui.Node.List(ap, ac) -> match b {
+            ui.Node.List(bp, bc) -> ap.spacing == bp.spacing && sameChildren(ac, bc)
+            _ -> false
+        }
+        ui.Node.Label(ap) -> match b {
+            ui.Node.Label(bp) -> ap.text.equals(&bp.text) && ap.selectable == bp.selectable
+            _ -> false
+        }
+        ui.Node.StatusPage(ap) -> match b {
+            ui.Node.StatusPage(bp) -> ap.title.equals(&bp.title) && ap.description.equals(&bp.description)
+            _ -> false
+        }
+        ui.Node.Progress(ap) -> match b {
+            ui.Node.Progress(bp) -> ap.fraction == bp.fraction
+            _ -> false
+        }
+        ui.Node.Separator -> match b {
+            ui.Node.Separator -> true
+            _ -> false
+        }
+        ui.Node.Fragment(ac) -> match b {
+            ui.Node.Fragment(bc) -> sameChildren(ac, bc)
+            _ -> false
+        }
+        _ -> false
+    }
+}
+
+fn computeKeepLIS(targetIds: &Array[Int], oldLen: usize) -> Array[Bool] {
+    let n = targetIds.len()
+    let oldLimit = oldLen.toInt().expect("old length")
+    let mut increasing = true
+    let mut decreasing = true
+    let mut firstReused: Int = -1
+    let mut lastOld: Int = -1
+    let mut scan: usize = 0
+    for scan < n {
+        let id = targetIds.get(scan).unwrapOr(-1)
+        if id >= 0 && id < oldLimit {
+            if firstReused < 0 {
+                firstReused = scan.toInt().expect("target position")
+                lastOld = id
+            } else {
+                if id <= lastOld {
+                    increasing = false
+                }
+                if id >= lastOld {
+                    decreasing = false
+                }
+                lastOld = id
+            }
+        }
+        scan = scan + 1
+    }
+    if increasing {
+        let mut keep = Array.fill(false, n)
+        let mut k: usize = 0
+        for k < n {
+            let id = targetIds.get(k).unwrapOr(-1)
+            if id >= 0 && id < oldLimit {
+                keep.withMut(k, (slot: &mut Bool) => {
+                    *slot = true
+                })
+            }
+            k = k + 1
+        }
+        return keep
+    }
+    if decreasing {
+        let mut keep = Array.fill(false, n)
+        if firstReused >= 0 {
+            keep.withMut(firstReused.toUsize().expect("first kept"), (slot: &mut Bool) => {
+                *slot = true
+            })
+        }
+        return keep
+    }
+    let mut keep = Array.fill(false, n)
+    let mut prev = Array.fill(-1, n)
+    let mut tailVals = Array.empty[Int]()
+    let mut tailPos = Array.empty[Int]()
+    let mut pos: usize = 0
+    for pos < n {
+        let id = targetIds.get(pos).unwrapOr(-1)
+        if id >= 0 && id < oldLimit {
+            let mut lo: usize = 0
+            let mut hi: usize = tailVals.len()
+            for lo < hi {
+                let mid = lo + (hi - lo) / 2
+                if tailVals.get(mid).unwrapOr(0) < id {
+                    lo = mid + 1
+                } else {
+                    hi = mid
+                }
+            }
+            if lo > 0 {
+                let targetPos = pos
+                let previousPos = tailPos.get(lo - 1).unwrapOr(-1)
+                let _ = prev.withMut(targetPos, (slot: &mut Int) => {
+                    *slot = previousPos
+                })
+            }
+            if lo == tailVals.len() {
+                tailVals.push(id)
+                tailPos.push(pos.toInt().expect("target position"))
+            } else {
+                let _ = tailVals.withMut(lo, (slot: &mut Int) => {
+                    *slot = id
+                })
+                let _ = tailPos.withMut(lo, (slot: &mut Int) => {
+                    *slot = pos.toInt().expect("target position")
+                })
+            }
+        }
+        pos = pos + 1
+    }
+    if tailPos.len() > 0 {
+        let mut p = tailPos.get(tailPos.len() - 1).unwrapOr(-1)
+        for p >= 0 {
+            let index = p.toUsize().expect("keep index")
+            let _ = keep.withMut(index, (slot: &mut Bool) => {
+                *slot = true
+            })
+            p = prev.get(index).unwrapOr(-1)
+        }
+    }
+    keep
 }
 
 fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], newChildren: &Array[ui.Element], container: *mut u8, oldKids: Array[Live], nodes: &mut NodeTable, focuses: &mut Array[*mut u8]) -> Array[Live] {
     let plan = ui.planChildren(oldChildren, newChildren)
+    let oldLen = oldChildren.len()
+    let newLen = newChildren.len()
 
     let mut slots = Array.empty[Live?]()
-    let mut order = Array.empty[Int]()
-    let mut oldIndex: usize = 0
     for kid in oldKids {
         slots.push(Some(kid))
-        order.push(oldIndex.toInt().expect("old child index"))
-        oldIndex = oldIndex + 1
     }
-
     for idx in plan.removed {
         let i = idx.toUsize().expect("removed index")
-        orderRemove(&mut order, idx)
         let taken = slots.withMut(i, (cell: &mut Live?) => cell.take())
         match taken {
             Some(Some(kid)) -> {
@@ -420,9 +635,11 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
     }
 
     let mut newKids = Array.empty[Live]()
-    let mut freshTag: Int = -1
-    for i in 0..newChildren.len() {
-        let pos = i.toI32().expect("native child index")
+    let mut targetIds = Array.empty[Int]()
+    let mut nativeHandles = Array.empty[*mut u8]()
+    let mut freshCount: usize = 0
+    let mut i: usize = 0
+    for i < newLen {
         let childEl = &newChildren[i]
         let nested = plan.matches.with(i, (m: &ui.ChildMatch) => childOldIndex(m))
         let reused: Int? = match nested {
@@ -436,39 +653,74 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
                 match taken {
                     Some(Some(oldKid)) -> {
                         let oldEl = &oldChildren[oldIndex]
-                        let kid = updateNode[B](ud, oldEl, childEl, oldKid, nodes, focuses)
-                        let inPlace = order.with(i, (current: &Int) => *current == oldIdx).unwrapOr(false)
-                        if !inPlace {
-                            orderRemove(&mut order, oldIdx)
-                            if !order.insertAt(i, oldIdx) {
-                                order.push(oldIdx)
-                            }
-                            B.boxReorder(container, kid.native, pos)
+                        let kid = if sameElement(oldEl, childEl) {
+                            oldKid
+                        } else {
+                            updateNode[B](ud, oldEl, childEl, oldKid, nodes, focuses)
                         }
+                        nativeHandles.push(kid.native)
                         newKids.push(kid)
+                        targetIds.push(oldIdx)
                     }
                     _ -> {
                         let kid = createNode[B](ud, childEl, nodes, focuses)
-                        B.boxInsert(container, kid.native, pos)
-                        if !order.insertAt(i, freshTag) {
-                            order.push(freshTag)
-                        }
-                        freshTag = freshTag - 1
-                        applyGrow[B](kid.native, kid.grow)
+                        let freshId = oldLen + freshCount
+                        freshCount = freshCount + 1
+                        nativeHandles.push(kid.native)
                         newKids.push(kid)
+                        targetIds.push(freshId.toInt().expect("fresh id"))
                     }
                 }
             }
             None -> {
                 let kid = createNode[B](ud, childEl, nodes, focuses)
-                B.boxInsert(container, kid.native, pos)
-                if !order.insertAt(i, freshTag) {
-                    order.push(freshTag)
-                }
-                freshTag = freshTag - 1
-                applyGrow[B](kid.native, kid.grow)
+                let freshId = oldLen + freshCount
+                freshCount = freshCount + 1
+                nativeHandles.push(kid.native)
                 newKids.push(kid)
+                targetIds.push(freshId.toInt().expect("fresh id"))
             }
+        }
+        i = i + 1
+    }
+
+    let keep = computeKeepLIS(&targetIds, oldLen)
+    let mut keepBefore = Array.empty[Int]()
+    let mut keptCount: Int = 0
+    let mut k: usize = 0
+    for k < newLen {
+        keepBefore.push(keptCount)
+        if keep.get(k).unwrapOr(false) {
+            keptCount = keptCount + 1
+        }
+        k = k + 1
+    }
+    let oldLimit = oldLen.toInt().expect("old length")
+    let mut detachIndex: usize = 0
+    for detachIndex < newLen {
+        let itemId = targetIds[detachIndex]
+        if itemId < oldLimit && !keep[detachIndex] {
+            B.boxRemove(container, nativeHandles[detachIndex])
+        }
+        detachIndex = detachIndex + 1
+    }
+    let mut orderIndex = newLen
+    for orderIndex > 0 {
+        orderIndex = orderIndex - 1
+        let itemId = targetIds[orderIndex]
+        let isFresh = itemId >= oldLimit
+        if !isFresh && keep[orderIndex] {
+            continue
+        }
+        let pos = keepBefore[orderIndex].toI32().expect("insert position")
+        let native = nativeHandles[orderIndex]
+        if isFresh {
+            B.boxInsert(container, native, pos)
+            let _ = newKids.with(orderIndex, (kid: &Live) => {
+                applyGrow[B](kid.native, kid.grow)
+            })
+        } else {
+            B.boxInsert(container, native, pos)
         }
     }
     newKids
@@ -781,8 +1033,9 @@ pub fn rootElement(raw: ui.Element) -> ui.Element {
     ui.normalizeRoot(raw)
 }
 
-/// Reconciles and applies a new element tree in one UI batch.
+/// Reconciles and applies a new element tree in one UI batch; trees deeper than 512 are rejected with a panic.
 pub fn commitRender[B: Backend](st: &mut State, ud: *mut u8, newEl: ui.Element) {
+    ui.checkDepth(&newEl)
     B.syncBegin()
     let oldElOpt = st.prev.take()
     let oldLiveOpt = st.live.take()

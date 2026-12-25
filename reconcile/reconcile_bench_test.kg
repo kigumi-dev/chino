@@ -1,0 +1,340 @@
+import ffi from std/ffi
+import test from std/test
+import {Instant} from std/time
+import ui from github.com/kigumi-dev/chino
+
+fn benchNull() -> *mut u8 {
+    unsafe {
+        ffi.toMut(ffi.null[u8]())
+    }
+}
+
+@impl(Backend)
+pub type NullFake = {}
+
+pub fn NullFake.spacePx(space: ui.Space) -> i32 {
+    match space {
+        ui.Space.NoSpace -> 0
+        ui.Space.Small -> 6
+        ui.Space.Medium -> 12
+        ui.Space.Large -> 18
+    }
+}
+
+pub fn NullFake.syncBegin() {}
+
+pub fn NullFake.syncEnd() {}
+
+pub fn NullFake.supports(feature: Feature) -> Bool {
+    match feature {
+        Feature.SplitPane -> true
+        Feature.MultilineText -> true
+    }
+}
+
+pub fn NullFake.windowNew() -> *mut u8 {
+    benchNull()
+}
+
+pub fn NullFake.windowSetTitle(win: *mut u8, title: &String) {
+    let _ = win
+    let _ = title
+}
+
+pub fn NullFake.windowSetContent(win: *mut u8, child: *mut u8) {
+    let _ = win
+    let _ = child
+}
+
+pub fn NullFake.windowPresent(win: *mut u8) {
+    let _ = win
+}
+
+pub fn NullFake.windowFree(win: *mut u8) {
+    let _ = win
+}
+
+pub fn NullFake.boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
+    let _ = vertical
+    let _ = spacing
+    benchNull()
+}
+
+pub fn NullFake.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
+    let _ = box
+    let _ = child
+    let _ = pos
+}
+
+pub fn NullFake.boxRemove(box: *mut u8, child: *mut u8) {
+    let _ = box
+    let _ = child
+}
+
+pub fn NullFake.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
+    let _ = box
+    let _ = child
+    let _ = pos
+}
+
+pub fn NullFake.boxSetSpacing(box: *mut u8, spacing: i32) {
+    let _ = box
+    let _ = spacing
+}
+
+pub fn NullFake.boxSetVertical(box: *mut u8, vertical: Bool) {
+    let _ = box
+    let _ = vertical
+}
+
+pub fn NullFake.boxSetAlign(box: *mut u8, align: ui.Align) {
+    let _ = box
+    let _ = align
+}
+
+pub fn NullFake.boxSetMargin(box: *mut u8, margin: i32) {
+    let _ = box
+    let _ = margin
+}
+
+pub fn NullFake.scrolledNew(vertical: Bool) -> *mut u8 {
+    let _ = vertical
+    benchNull()
+}
+
+pub fn NullFake.scrolledSetChild(scroll: *mut u8, child: *mut u8) {
+    let _ = scroll
+    let _ = child
+}
+
+pub fn NullFake.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
+    let _ = scroll
+    let _ = vertical
+}
+
+pub fn NullFake.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
+    let _ = vertical
+    let _ = fraction
+    benchNull()
+}
+
+pub fn NullFake.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
+    let _ = pane
+    let _ = vertical
+    let _ = fraction
+    let _ = updatePosition
+}
+
+pub fn NullFake.labelNew() -> *mut u8 {
+    benchNull()
+}
+
+pub fn NullFake.labelSetText(label: *mut u8, text: &String) {
+    let _ = label
+    let _ = text
+}
+
+pub fn NullFake.labelSetSelectable(label: *mut u8, selectable: Bool) {
+    let _ = label
+    let _ = selectable
+}
+
+pub fn NullFake.buttonNew() -> *mut u8 {
+    benchNull()
+}
+
+pub fn NullFake.buttonSetLabel(btn: *mut u8, text: &String) {
+    let _ = btn
+    let _ = text
+}
+
+pub fn NullFake.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
+    let _ = btn
+    let _ = style
+}
+
+pub fn NullFake.buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
+    let _ = btn
+    let _ = ud
+    let _ = node
+}
+
+pub fn NullFake.widgetSetEnabled(w: *mut u8, enabled: Bool) {
+    let _ = w
+    let _ = enabled
+}
+
+pub fn NullFake.widgetFocus(w: *mut u8) {
+    let _ = w
+}
+
+pub fn NullFake.widgetSetGrow(w: *mut u8, grow: Bool) {
+    let _ = w
+    let _ = grow
+}
+
+pub fn NullFake.widgetFree(w: *mut u8) {
+    let _ = w
+}
+
+pub fn NullFake.entryNew() -> *mut u8 {
+    benchNull()
+}
+
+pub fn NullFake.entrySetText(entry: *mut u8, text: &String) {
+    let _ = entry
+    let _ = text
+}
+
+pub fn NullFake.entryText(entry: *mut u8) -> String? {
+    let _ = entry
+    None
+}
+
+pub fn NullFake.entrySetPlaceholder(entry: *mut u8, text: &String) {
+    let _ = entry
+    let _ = text
+}
+
+pub fn NullFake.entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
+    let _ = entry
+    let _ = ud
+    let _ = node
+}
+
+pub fn NullFake.entryOnSubmit(entry: *mut u8, ud: *mut u8, node: Int) {
+    let _ = entry
+    let _ = ud
+    let _ = node
+}
+
+pub fn NullFake.textAreaNew() -> *mut u8 {
+    benchNull()
+}
+
+pub fn NullFake.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
+    let _ = area
+    let _ = props
+}
+
+pub fn NullFake.textAreaText(area: *mut u8) -> String? {
+    let _ = area
+    None
+}
+
+pub fn NullFake.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
+    let _ = area
+    let _ = ud
+    let _ = node
+}
+
+pub fn NullFake.checkNew(checked: Bool) -> *mut u8 {
+    let _ = checked
+    benchNull()
+}
+
+pub fn NullFake.checkSetLabel(check: *mut u8, text: &String) {
+    let _ = check
+    let _ = text
+}
+
+pub fn NullFake.checkActive(check: *mut u8) -> Bool {
+    let _ = check
+    false
+}
+
+pub fn NullFake.checkSetActive(check: *mut u8, checked: Bool) {
+    let _ = check
+    let _ = checked
+}
+
+pub fn NullFake.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
+    let _ = check
+    let _ = ud
+    let _ = node
+}
+
+pub fn NullFake.statusNew() -> *mut u8 {
+    benchNull()
+}
+
+pub fn NullFake.statusSetTitle(page: *mut u8, text: &String) {
+    let _ = page
+    let _ = text
+}
+
+pub fn NullFake.statusSetDescription(page: *mut u8, text: &String) {
+    let _ = page
+    let _ = text
+}
+
+pub fn NullFake.progressNew() -> *mut u8 {
+    benchNull()
+}
+
+pub fn NullFake.progressSetFraction(bar: *mut u8, fraction: f64) {
+    let _ = bar
+    let _ = fraction
+}
+
+pub fn NullFake.separatorNew() -> *mut u8 {
+    benchNull()
+}
+
+fn benchRows(n: Int, salt: Int, reverse: Bool, mutate: Int) -> ui.Element {
+    let mut rows = Array.empty[ui.Element]()
+    for i in 0..n {
+        let id = if reverse {
+            n - 1 - i
+        } else {
+            i
+        }
+        let text = if mutate > 0 && id % mutate == 0 {
+            "row ${id} v${salt}"
+        } else {
+            "row ${id}"
+        }
+        rows.push(ui.keyed(ui.Key.KeyInt(id), ui.text(text)))
+    }
+    ui.window(ui.WindowProps.default(), ui.column(ui.BoxProps.default(), ...rows))
+}
+
+fn benchUs(t0: Instant) -> Int {
+    Instant.now().since(t0).asMicros()
+}
+
+test "native reconcile bench thresholds" {
+    "".withUtf8((p: *const u8, len: usize) => {
+        let _ = len
+        let _ = unsafe {
+            ffi.stringLossy(p)
+        }
+    })
+    let initial = ui.normalizeRoot(benchRows(4000, 0, false, 0))
+    let prepareStart = Instant.now()
+    let prepared = ui.normalizeRoot(benchRows(4000, 1, true, 100))
+    let prepareUs = benchUs(prepareStart)
+    let mut reversedState = createState()
+    commitRender[NullFake](&mut reversedState, benchNull(), initial)
+    let reverseStart = Instant.now()
+    commitRender[NullFake](&mut reversedState, benchNull(), prepared)
+    let commitUs = benchUs(reverseStart)
+    let reverseUs = prepareUs + commitUs
+    print("reverse prepare=${prepareUs}us commit=${commitUs}us total=${reverseUs}us")
+    destroyState[NullFake](&mut reversedState)
+
+    let mut sameState = createState()
+    commitRender[NullFake](&mut sameState, benchNull(), ui.normalizeRoot(benchRows(1000, 0, false, 0)))
+    let sameRunStart = Instant.now()
+    commitRender[NullFake](&mut sameState, benchNull(), ui.normalizeRoot(benchRows(1000, 0, false, 0)))
+    let sameUs = benchUs(sameRunStart)
+    destroyState[NullFake](&mut sameState)
+
+    print("bench reverse4000=${reverseUs}us unchanged1000=${sameUs}us")
+    if reverseUs >= 40000 {
+        fail test.failure("reverse 4000 took ${reverseUs}us, want under 40000us")
+    }
+    if sameUs >= 3000 {
+        fail test.failure("unchanged 1000 took ${sameUs}us, want under 3000us")
+    }
+}

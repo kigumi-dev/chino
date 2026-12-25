@@ -371,8 +371,52 @@ pub fn normalizeElement(el: Element) -> Element {
     }
 }
 
-/// Wraps a non-window view in a default window and removes all fragment nodes.
+fn ensureDepth(el: &Element, depth: usize) {
+    if depth > 512 {
+        let tooDeep: Void? = None
+        let _ = tooDeep.expect("UI tree depth exceeds 512")
+    }
+    match &el.node {
+        Node.Window(_, kids) -> checkDepthKids(kids, depth + 1)
+        Node.Column(_, kids) -> checkDepthKids(kids, depth + 1)
+        Node.Row(_, kids) -> checkDepthKids(kids, depth + 1)
+        Node.Scrolled(_, kids) -> checkDepthKids(kids, depth + 1)
+        Node.Split(_, kids) -> checkDepthKids(kids, depth + 1)
+        Node.List(_, kids) -> checkDepthKids(kids, depth + 1)
+        Node.Fragment(kids) -> checkDepthKids(kids, depth + 1)
+        _ -> {}
+    }
+}
+
+fn checkDepthKids(kids: &Array[Element], depth: usize) {
+    if depth > 512 {
+        let tooDeep: Void? = None
+        let _ = tooDeep.expect("UI tree depth exceeds 512")
+    }
+    let mut i: usize = 0
+    for i < kids.len() {
+        match &kids[i].node {
+            Node.Window(_, _) -> ensureDepth(&kids[i], depth)
+            Node.Column(_, _) -> ensureDepth(&kids[i], depth)
+            Node.Row(_, _) -> ensureDepth(&kids[i], depth)
+            Node.Scrolled(_, _) -> ensureDepth(&kids[i], depth)
+            Node.Split(_, _) -> ensureDepth(&kids[i], depth)
+            Node.List(_, _) -> ensureDepth(&kids[i], depth)
+            Node.Fragment(_) -> ensureDepth(&kids[i], depth)
+            _ -> {}
+        }
+        i = i + 1
+    }
+}
+
+/// Panics with a clear message when the element tree is deeper than 512 nodes.
+pub fn checkDepth(el: &Element) {
+    ensureDepth(el, 0)
+}
+
+/// Wraps a non-window view in a default window and removes all fragment nodes; rejects trees deeper than 512 with a panic.
 pub fn normalizeRoot(raw: Element) -> Element {
+    ensureDepth(&raw, 0)
     let isWindow = match &raw.node {
         Node.Window(_, _) -> true
         _ -> false

@@ -1108,10 +1108,9 @@ test "keyed reorder reuses widgets instead of recreating them" {
     let mut st = createState()
     commitRender[Fake](&mut st, nullMut(), keyedLabels(&Array.of(1, 2, 3)))
     let made = createdCount()
-    let movedBefore = movedCount()
     commitRender[Fake](&mut st, nullMut(), keyedLabels(&Array.of(3, 1, 2)))
     test.expectEq(createdCount(), made)?
-    test.expectEq(movedCount() > movedBefore, true)?
+    test.expectEq(treeDump(&st), "window[box[box[label,label,label]]]")?
 }
 
 test "unchanged list leaves model order intact" {

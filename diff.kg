@@ -85,55 +85,125 @@ fn keyToken(key: &Key) -> String {
     }
 }
 
-fn keyedToken(key: &Key, node: &Node) -> String {
-    "k${nodeTag(node)}:${keyToken(key)}"
+fn keyPathToken(keys: &Array[Key], tag: Int) -> String {
+    let mut out = "${tag}:p${keys.len()}:"
+    let mut i: usize = 0
+    for i < keys.len() {
+        let token = keys.with(i, (k: &Key) => keyToken(k)).unwrapOr("")
+        out = out + token
+        i = i + 1
+    }
+    out + ";"
+}
+
+fn keyIntStart(tag: Int, key: Int, mask: usize) -> usize {
+    let mut h = key.wrappingMul(0x5bd1e995) ^ tag.wrappingMul(0x27d4eb2d)
+    h = h ^ h.wrappingShiftRight(15)
+    let maskInt = mask.toInt().expect("hash mask")
+    (h & maskInt).toUsize().expect("hash slot")
 }
 
 /// Matches new children to old children by key or index.
 pub fn planChildren(old: &Array[Element], new: &Array[Element]) -> ChildPlan {
-    let mut used = Array.empty[Bool]()
-    for _ in 0..old.len() {
-        used.push(false)
-    }
+    let mut used = Array.fill(false, old.len())
+    let mut nextOld = Array.fill(-1, old.len())
 
-    let mut nextOld = Array.empty[Int]()
-    for _ in 0..old.len() {
-        nextOld.push(-1)
+    let mut tableSize: usize = 8
+    for tableSize < old.len() * 2 + 1 {
+        tableSize = tableSize * 2
     }
-
-    let mut keyIndex = Map.empty[String, Int]()
+    let tableMask = tableSize - 1
+    let mut slotUsed = Array.fill(false, tableSize)
+    let mut slotTag = Array.fill(0, tableSize)
+    let mut slotKey = Array.fill(0, tableSize)
+    let mut slotValue = Array.fill(-1, tableSize)
+    let mut strKeys = Map.empty[String, Int]()
     let mut j = old.len()
     for j > 0 {
         j = j - 1
+        let tag = nodeTag(&old[j].node)
+        let oldIndex = j.toInt().expect("old index")
         match &old[j].key {
-            Some(k) -> {
-                let token = keyedToken(k, &old[j].node)
-                match keyIndex.get(&token) {
-                    Some(head) -> {
+            Some(KeyInt(n)) -> {
+                let mut slot = keyIntStart(tag, n, tableMask)
+                for slotUsed[slot] && (slotTag[slot] != tag || slotKey[slot] != n) {
+                    slot = (slot + 1) & tableMask
+                }
+                if slotUsed[slot] {
+                    let previous = slotValue[slot]
+                    nextOld.withMut(j, (cell: &mut Int) => {
+                        *cell = previous
+                    })
+                } else {
+                    slotUsed[slot] = true
+                    slotTag[slot] = tag
+                    slotKey[slot] = n
+                }
+                slotValue[slot] = oldIndex
+            }
+            Some(KeyStr(s)) -> {
+                let token = "${tag}:${s.len()}:${s}"
+                match strKeys.get(&token) {
+                    Some(previous) -> {
                         nextOld.withMut(j, (slot: &mut Int) => {
-                            *slot = head
+                            *slot = previous
                         })
                     }
                     None -> {}
                 }
-                keyIndex.set(token, j.toInt().expect("index"))
+                strKeys.set(token, oldIndex)
+            }
+            Some(KeyPath(keys)) -> {
+                let token = keyPathToken(keys, tag)
+                match strKeys.get(&token) {
+                    Some(previous) -> {
+                        nextOld.withMut(j, (slot: &mut Int) => {
+                            *slot = previous
+                        })
+                    }
+                    None -> {}
+                }
+                strKeys.set(token, oldIndex)
             }
             None -> {}
         }
     }
 
     let mut matches = Array.empty[ChildMatch]()
-    for i in 0..new.len() {
+    let mut ni: usize = 0
+    for ni < new.len() {
         let mut matched: Int = -1
-        match &new[i].key {
-            Some(k) -> {
-                let token = keyedToken(k, &new[i].node)
-                match keyIndex.get(&token) {
-                    Some(first) -> {
-                        let mut head = first
+        let tag = nodeTag(&new[ni].node)
+        match &new[ni].key {
+            Some(KeyInt(n)) -> {
+                let mut slot = keyIntStart(tag, n, tableMask)
+                for slotUsed[slot] && (slotTag[slot] != tag || slotKey[slot] != n) {
+                    slot = (slot + 1) & tableMask
+                }
+                if slotUsed[slot] {
+                    let mut head = slotValue[slot]
+                    for head >= 0 {
+                        let oldIndex = head.toUsize().expect("index")
+                        let next = nextOld[oldIndex]
+                        if !used[oldIndex] {
+                            used[oldIndex] = true
+                            matched = head
+                            head = next
+                            break
+                        }
+                        head = next
+                    }
+                    slotValue[slot] = head
+                }
+            }
+            Some(KeyStr(s)) -> {
+                let token = "${tag}:${s.len()}:${s}"
+                match strKeys.get(&token) {
+                    Some(firstHead) -> {
+                        let mut head = firstHead
                         for head >= 0 {
                             let oldIndex = head.toUsize().expect("index")
-                            let next = nextOld.with(oldIndex, (slot: &Int) => *slot).unwrapOr(-1)
+                            let next = nextOld[oldIndex]
                             if !used[oldIndex] {
                                 used[oldIndex] = true
                                 matched = head
@@ -142,16 +212,41 @@ pub fn planChildren(old: &Array[Element], new: &Array[Element]) -> ChildPlan {
                             }
                             head = next
                         }
-                        keyIndex.set(token, head)
+                        if head >= 0 {
+                            strKeys.set(token, head)
+                        }
+                    }
+                    None -> {}
+                }
+            }
+            Some(KeyPath(keys)) -> {
+                let token = keyPathToken(keys, tag)
+                match strKeys.get(&token) {
+                    Some(firstHead) -> {
+                        let mut head = firstHead
+                        for head >= 0 {
+                            let oldIndex = head.toUsize().expect("index")
+                            let next = nextOld[oldIndex]
+                            if !used[oldIndex] {
+                                used[oldIndex] = true
+                                matched = head
+                                head = next
+                                break
+                            }
+                            head = next
+                        }
+                        if head >= 0 {
+                            strKeys.set(token, head)
+                        }
                     }
                     None -> {}
                 }
             }
             None -> {
-                if i < old.len() && !used[i] && sameKind(&old[i], &new[i]) {
-                    match &old[i].key {
+                if ni < old.len() && !used[ni] && sameKind(&old[ni], &new[ni]) {
+                    match &old[ni].key {
                         None -> {
-                            matched = i.toInt().expect("index")
+                            matched = ni.toInt().expect("index")
                         }
                         Some(_) -> {}
                     }
@@ -164,13 +259,16 @@ pub fn planChildren(old: &Array[Element], new: &Array[Element]) -> ChildPlan {
         } else {
             matches.push(ChildMatch.Fresh)
         }
+        ni = ni + 1
     }
 
     let mut removed = Array.empty[Int]()
-    for j in 0..old.len() {
-        if !used[j] {
-            removed.push(j.toInt().expect("index"))
+    let mut rj: usize = 0
+    for rj < old.len() {
+        if !used[rj] {
+            removed.push(rj.toInt().expect("index"))
         }
+        rj = rj + 1
     }
 
     ChildPlan {

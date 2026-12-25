@@ -11,15 +11,21 @@ if [[ -z "$KIGUMI_BIN" ]]; then
     exit 127
 fi
 
-if [[ -z "${KIGUMI_CFLAGS+x}" && -z "${CHINO_CHECK_NIX:-}" ]] &&
-    ! pkg-config --exists gtk4 libadwaita-1 Qt6Widgets 2>/dev/null; then
+need_nix=0
+if [[ -z "${KIGUMI_CFLAGS+x}" ]] && ! pkg-config --exists gtk4 libadwaita-1 Qt6Widgets 2>/dev/null; then
+    need_nix=1
+fi
+if ! command -v xvfb-run >/dev/null 2>&1; then
+    need_nix=1
+fi
+if [[ "$need_nix" -eq 1 && -z "${CHINO_CHECK_NIX:-}" ]]; then
     if command -v nix-shell >/dev/null 2>&1; then
         export CHINO_CHECK_NIX=1
         export CHINO_CHECK_KIGUMI="$KIGUMI_BIN"
         export CHINO_CHECK_SCRIPT="$ROOT/scripts/check.sh"
-        exec nix-shell -p pkg-config gtk4 libadwaita qt6.qtbase --run 'exec "$CHINO_CHECK_SCRIPT"'
+        exec nix-shell -p pkg-config gtk4 libadwaita qt6.qtbase xvfb-run --run 'exec "$CHINO_CHECK_SCRIPT"'
     fi
-    echo "check.sh: gtk4, libadwaita-1 and Qt6Widgets pkg-config files are required" >&2
+    echo "check.sh: gtk4, libadwaita-1, Qt6Widgets and xvfb-run are required" >&2
     exit 1
 fi
 
@@ -61,4 +67,25 @@ mapfile -t sources < <(find . -name '*.kg' -not -path './.git/*' | sort)
 "$KIGUMI" test .
 "$KIGUMI" build examples/counter -o "$tmp/counter"
 "$KIGUMI" build examples/todo -o "$tmp/todo"
+
+launch_example() {
+    local name="$1"
+    local bin="$2"
+    local log="$tmp/$name-launch.log"
+    local status=0
+    timeout --kill-after=1s 3s xvfb-run -a "$bin" >"$log" 2>&1 || status=$?
+    if grep -q "panic:" "$log"; then
+        echo "check.sh: $name panicked during launch" >&2
+        cat "$log" >&2
+        return 1
+    fi
+    if [[ "$status" -ne 124 ]]; then
+        echo "check.sh: $name did not stay running for 3s (status $status)" >&2
+        cat "$log" >&2
+        return 1
+    fi
+}
+
+launch_example counter "$tmp/counter"
+launch_example todo "$tmp/todo"
 env -u KIGUMI_CFLAGS "$KIGUMI" build --target arm-3ds examples/embed_demo -o "$tmp/embed_demo"

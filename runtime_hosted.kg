@@ -1,0 +1,11 @@
+import task from std/task
+
+/// Runs `body` as the executor root so setup and native event handlers run inside a task; blocking native loops should call this, and mobile `task.spawn` children then run on the executor workers.
+pub fn Runtime.run[T](self, body: escaping fn() -> T) -> T {
+    let _ = &self
+    task.threadPoolExecutor(2).runToCompletion(runRoot(body))
+}
+
+async fn runRoot[T](body: escaping fn() -> T) -> T {
+    body()
+}

@@ -88,13 +88,16 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
     let rt = ui.Runtime.new(() => {
         cSchedule(ud)
     }, Some(driver.waker()))
-    cPrepare(ud)
-    let viewFn = ui.titled(setup(rt), options.title.clone())
-    cPrepare(nullMut())
-    reconcile.setView(ud, rt.drained(viewFn))
+    let status = rt.run(() => {
+        cPrepare(ud)
+        let viewFn = ui.titled(setup(rt), options.title.clone())
+        cPrepare(nullMut())
+        reconcile.setView(ud, rt.drained(viewFn))
 
-    let status = cRun(ud, &options.application_id, width, height)
-    reconcile.teardown[Qt](ud)
+        let status = cRun(ud, &options.application_id, width, height)
+        reconcile.teardown[Qt](ud)
+        status
+    })
     rt.shutdown()
     let _ = driver.close()
     let _ = &pin

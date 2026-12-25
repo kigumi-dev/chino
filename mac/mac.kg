@@ -90,11 +90,14 @@ pub fn runConfigured(options: RunOptions, setup: escaping fn(ui.Runtime) -> fn()
     let rt = ui.Runtime.new(() => {
         cSchedule(ud)
     }, Some(driver.waker()))
-    let viewFn = ui.titled(setup(rt), options.title.clone())
-    reconcile.setView(ud, rt.drained(viewFn))
+    let status = rt.run(() => {
+        let viewFn = ui.titled(setup(rt), options.title.clone())
+        reconcile.setView(ud, rt.drained(viewFn))
 
-    let status = cRun(ud)
-    reconcile.teardown[Mac](ud)
+        let status = cRun(ud)
+        reconcile.teardown[Mac](ud)
+        status
+    })
     rt.shutdown()
     let _ = driver.close()
     cCleanup()

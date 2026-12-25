@@ -2030,6 +2030,61 @@ test "stress keeps 1000 keyed children ordered without leaking handles" {
     test.expectEq(createdCount() - madeBefore, freedCount() - freedBefore)?
 }
 
+async fn postOnceFromHandler(inbox: ui.Inbox[Int], done: Mutex[Bool]) {
+    await task.yieldNow()
+    let _ = inbox.post(7)
+    done.withLock((w: &mut Bool) => {
+        *w = true
+    })
+}
+
+test "handler can spawn a task that posts to an inbox inside Runtime.run" {
+    let rt = ui.Runtime.new(() => {}, None)
+    let received = Mutex.new(0)
+    let done = Mutex.new(false)
+    let inbox = openFakeInbox(rt.inbox(4, (v: Int) => {
+        received.withLock((n: &mut Int) => {
+            *n = *n + v
+        })
+    }))
+    let mut st = createState()
+    st.activated = true
+    st.view_fn = rt.drained(() => ui.window(ui.WindowProps.default(), ui.button(ui.ButtonProps {
+        ..ui.ButtonProps.default()
+        label: "spawn"
+        on_click: () => {
+            let _ = task.spawn(postOnceFromHandler(inbox, done))
+        }
+    })))
+    let state = alloc.Local.new(st)
+    rt.run(() => {
+        state.withMut((st: &mut State) => {
+            let vf = st.view_fn
+            commitRender[Fake](st, nullMut(), ui.normalizeRoot((vf)()))
+            let buttonId = st.nodes.next_id - 1
+            let handler = st.nodes.entries.with(&buttonId, (rec: &NodeRec) => rec.on_click).unwrapOr(ui.nop)
+            handler()
+        })
+        let mut spins = 0
+        for !done.withLock((w: &mut Bool) => *w) && spins < 100000 {
+            state.withMut((st: &mut State) => {
+                let vf = st.view_fn
+                commitRender[Fake](st, nullMut(), ui.normalizeRoot((vf)()))
+            })
+            spins = spins + 1
+        }
+        state.withMut((st: &mut State) => {
+            let vf = st.view_fn
+            commitRender[Fake](st, nullMut(), ui.normalizeRoot((vf)()))
+        })
+    })
+    test.expectEq(done.withLock((w: &mut Bool) => *w), true)?
+    test.expectEq(received.withLock((n: &mut Int) => *n), 7)?
+    state.withMut((st: &mut State) => {
+        destroyState[Fake](st)
+    })
+}
+
 async fn stressProducer(ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[Int], outstanding: Mutex[Int], peak: Mutex[Int], closed: Mutex[Bool]) {
     for v in 1..=10000 {
         let mut posted = false

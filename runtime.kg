@@ -6,6 +6,7 @@ import task from std/task
 type WakeCallback = alias extern(C) fn(*mut u8) -> Void
 
 /// UI-thread handle shared by every Signal and Inbox of one app; copies refer to the same app.
+/// Call only from the UI thread. Setup, handlers and views run inside the executor task started by `Runtime.run`, so `task.spawn` works there; start CPU or blocking work with `task.BlockingPool` and post results back through an `Inbox`. Never set a Signal inside a view function.
 pub type Runtime = {
     /// Requests a backend render of the whole view.
     pub markDirty fn() -> Void
@@ -43,7 +44,7 @@ pub fn Runtime.newWake(markDirty: escaping fn() -> Void, wakeFn: usize, wakeUd: 
     }
 }
 
-/// Marks the whole view dirty; every Signal.set or Signal.update calls this. Native operations are limited to the reconciler diff.
+/// Marks the whole view dirty; every Signal.set or Signal.update calls this. Invalidation is suppressed while Inbox handlers drain; native operations stay limited to the reconciler diff. Call only from the UI thread.
 pub fn Runtime.invalidate(self) {
     if self.draining.get() {
         return
@@ -54,7 +55,8 @@ pub fn Runtime.invalidate(self) {
 /// Why an inbox could not be created.
 pub type InboxError = | InvalidCapacity
 
-/// The sending side of a bounded queue that any thread may post to; the UI thread hands each value to the handler before the next render.
+/// The sending side of a bounded queue that any thread may post to; the UI thread hands each value to the handler in FIFO order before the next render.
+/// Start work with `task.spawn` from setup or handlers, or with `task.BlockingPool.run` for CPU or blocking work, then post the result here; handlers run on the UI thread and may set Signals.
 pub type Inbox[T] = {
     tx sync.Sender[T]
     wake task.Waker?
@@ -63,8 +65,8 @@ pub type Inbox[T] = {
     queued sync.Mutex[Int]
 }
 
-/// Creates an Inbox holding up to `capacity` values (1 through sync.maxCapacity); fails before allocation when outside that range.
-/// `handler` runs on the UI thread and may set Signals.
+/// Creates an Inbox holding up to `capacity` values (1 through sync.maxCapacity); fails before allocation when outside that range. Call only from the UI thread.
+/// `handler` runs on the UI thread and may set Signals; every copy of the Inbox may post from any thread.
 pub fn Runtime.inbox[T: Send](self, capacity: usize, handler: escaping fn(T) -> Void) -> Result[Inbox[T], InboxError] {
     if capacity == 0 || capacity > sync.maxCapacity {
         return Err(InboxError.InvalidCapacity)
@@ -117,7 +119,7 @@ pub type PostError =
     | Full
     | Closed
 
-/// Queues `value` and wakes the UI thread; returns Err(Full) when the queue is full or Err(Closed) after shutdown.
+/// Queues `value` and wakes the UI thread; any thread may call this. Returns Err(Full) when the queue is full or Err(Closed) after shutdown.
 pub fn Inbox[T: Send].post(self, value: T) -> Result[Void, PostError] {
     let outcome = self.queued.withLock(move (queued_count: &mut Int) => {
         match self.tx.trySend(value) {
@@ -151,6 +153,7 @@ pub fn Inbox[T: Send].post(self, value: T) -> Result[Void, PostError] {
 }
 
 /// Wraps `view` so queued Inbox values reach their handlers before it runs; the handlers' Signal.set calls do not schedule another render.
+/// Call only from the UI thread; never set Signals inside `view`.
 pub fn Runtime.drained(self, view: escaping fn() -> Element) -> fn() -> Element {
     () => {
         self.drain()
@@ -173,7 +176,7 @@ fn Runtime.drain(self) {
     }
 }
 
-/// Closes every Inbox: later posts return Err(Closed). Backends call it after the event loop ends.
+/// Closes every Inbox after the event loop ends: later posts return Err(Closed) and values still queued are discarded. Call only from the UI thread.
 pub fn Runtime.shutdown(self) {
     self.drains.withMut((a: &mut Array[fn() -> Bool]) => a.clear())
 }

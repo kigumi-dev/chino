@@ -219,27 +219,41 @@ test "filebrowser background tasks drop stale results and surface failures" {
     rt.shutdown()
 }
 
-fn runPreviewDuringListBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg, read: escaping fn(Int, String) -> Msg, started: sync.Mutex[Bool], release: sync.Mutex[Bool]) -> Void! {
+fn stepForStatus(app: testing.Harness, rt: ui.Runtime, want: &String) -> Bool {
+    for _ in 0..100000 {
+        let _ = rt.drainNow()
+        let _ = app.render()
+        if app.dump().contains(want) {
+            return true
+        }
+    }
+    false
+}
+
+fn runPreviewDuringListBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg, read: escaping fn(Int, String) -> Msg, gate: sync.Mutex[Bool]) -> Void! {
     let createView = setupWith("/root".clone(), list, read, true)
     let app = testing.Harness.new(createView(rt))
-    test.expectEq(waitForStatus(app, rt, "loaded /root".clone()), true)?
+    test.expectEq(stepForStatus(app, rt, "loaded /root".clone()), true)?
     let field = app.findField("".clone()).expect("path field")
-    test.expectEq(app.typeText(&field, "/slow".clone()), true)?
-    test.expectEq(app.submit(&field), true)?
-    let mut waits = 0
-    for !started.withLock((flag: &mut Bool) => *flag) && waits < 1000 {
-        time.sleep(time.Duration.millis(1))
-        waits += 1
-    }
-    test.expectEq(started.withLock((flag: &mut Bool) => *flag), true)?
-    let _ = app.render()
-    let readme = app.findButton("readme.txt".clone()).expect("readme entry")
-    test.expectEq(app.click(&readme), true)?
-    test.expectEq(waitForStatus(app, rt, "previewed /slow/readme.txt".clone()), true)?
-    release.withLock((flag: &mut Bool) => {
-        *flag = true
+    let held_ok = gate.withLock((_held: &mut Bool) => {
+        if !app.typeText(&field, "/slow".clone()) {
+            return false
+        }
+        if !app.submit(&field) {
+            return false
+        }
+        let _ = app.render()
+        let readme = match app.findButton("readme.txt".clone()) {
+            Some(button) -> button
+            None -> return false
+        }
+        if !app.click(&readme) {
+            return false
+        }
+        stepForStatus(app, rt, "previewed /slow/readme.txt".clone())
     })
-    test.expectEq(waitForStatus(app, rt, "loaded /slow".clone()), true)?
+    test.expectEq(held_ok, true)?
+    test.expectEq(stepForStatus(app, rt, "loaded /slow".clone()), true)?
     let dump = app.dump()
     test.expectEq(dump.contains("kept"), true)?
     test.expectEq(dump.contains("slow preview"), true)?
@@ -250,18 +264,12 @@ fn runPreviewDuringListBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Ms
 
 test "filebrowser preview does not drop an in-flight listing" {
     let rt = ui.Runtime.new(() => {}, None)
-    let started = sync.Mutex.new(false)
-    let release = sync.Mutex.new(false)
+    let gate = sync.Mutex.new(false)
     let list = (generation: Int, dir: String) => {
         if dir == "/root" {
             testList(generation, dir)
         } else if dir == "/slow" {
-            started.withLock((flag: &mut Bool) => {
-                *flag = true
-            })
-            for !release.withLock((flag: &mut Bool) => *flag) {
-                time.sleep(time.Duration.millis(1))
-            }
+            gate.withLock((_held: &mut Bool) => {})
             Msg.Listed(generation, path: dir, entries: Array.of(Entry {
                 name: "kept".clone()
                 dir: false
@@ -278,7 +286,7 @@ test "filebrowser preview does not drop an in-flight listing" {
             Msg.PreviewFailed(generation, path: file, why: "no such file")
         }
     }
-    rt.run(() => runPreviewDuringListBody(rt, list, read, started, release))?
+    rt.run(() => runPreviewDuringListBody(rt, list, read, gate))?
     rt.shutdown()
 }
 

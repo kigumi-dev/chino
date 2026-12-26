@@ -1,0 +1,28 @@
+import task from std/task
+import ui from github.com/kigumi-dev/chino
+
+async fn listTask(list: escaping fn(String) -> Msg, dir: String, inbox: ui.Inbox[Msg]) {
+    let _ = inbox.post(list(dir))
+}
+
+async fn previewTask(read: escaping fn(String) -> Msg, file: String, inbox: ui.Inbox[Msg]) {
+    let _ = inbox.post(read(file))
+}
+
+/// Loads directory entries in a background Task and posts them to the Inbox.
+pub fn spawnList(background: Bool, list: escaping fn(String) -> Msg, dir: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
+    if background {
+        let _ = task.spawn(listTask(list, dir, inbox))
+    } else {
+        apply(list(dir))
+    }
+}
+
+/// Reads a file preview in a background Task and posts it to the Inbox.
+pub fn spawnPreview(background: Bool, read: escaping fn(String) -> Msg, file: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
+    if background {
+        let _ = task.spawn(previewTask(read, file, inbox))
+    } else {
+        apply(read(file))
+    }
+}

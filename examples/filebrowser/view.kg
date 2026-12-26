@@ -1,0 +1,94 @@
+import ui from github.com/kigumi-dev/chino
+
+/// One directory entry shown in the list.
+pub type Entry = {
+    /// Display name of the entry.
+    pub name String
+    /// Whether the entry is a directory.
+    pub dir Bool
+}
+
+/// Result posted from a loader task to the UI Inbox.
+pub type Msg =
+    | Listed(path: String, entries: Array[Entry])
+    | Previewed(path: String, text: String)
+    | Failed(path: String, why: String)
+
+fn joinPath(base: String, name: String) -> String {
+    if base.endsWith("/") {
+        base + name
+    } else {
+        base + "/" + name
+    }
+}
+
+/// Creates the filebrowser view; loaders run in a Task when background is true and post through an Inbox.
+pub fn setupWith(initial: String, list: escaping fn(String) -> Msg, read: escaping fn(String) -> Msg, background: Bool) -> fn(ui.Runtime) -> fn() -> ui.Element {
+    (rt: ui.Runtime) => {
+        let cwd = rt.signal(initial.clone())
+        let entries = rt.signal(Array.empty[Entry]())
+        let status = rt.signal("ready")
+        let preview = rt.signal("")
+        let apply = (m: Msg) => {
+            match m {
+                Msg.Listed(p, es) -> {
+                    entries.set(es)
+                    status.set("loaded ${p}")
+                }
+                Msg.Previewed(p, t) -> {
+                    preview.set(t)
+                    status.set("previewed ${p}")
+                }
+                Msg.Failed(p, w) -> {
+                    status.set("${w}: ${p}")
+                }
+            }
+        }
+        let inbox = rt.inbox(8, apply).expect("filebrowser inbox")
+        let go = (dir: String) => {
+            cwd.set(dir.clone())
+            status.set("loading ${dir}")
+            spawnList(background, list, dir, inbox, apply)
+        }
+        spawnList(background, list, initial, inbox, apply)
+        () => {
+            let rows = entries.with((es: &Array[Entry]) => {
+                let mut rows = Array.empty[ui.Element]()
+                for i in 0..es.len() {
+                    let entry = es.with(i, (e: &Entry) => Entry {
+                        name: e.name.clone()
+                        dir: e.dir
+                    }).unwrapOr(Entry {
+                        name: "".clone()
+                        dir: false
+                    })
+                    let name = entry.name
+                    let isDir = entry.dir
+                    rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button(name.clone(), () => {
+                        let full = joinPath(cwd.cloned(), name.clone())
+                        if isDir {
+                            go(full)
+                        } else {
+                            status.set("loading ${full}")
+                            spawnPreview(background, read, full, inbox, apply)
+                        }
+                    })))
+                }
+                rows
+            })
+            ui.window(ui.WindowProps { title: "chino filebrowser" }, ui.column(ui.BoxProps {
+                ..ui.BoxProps.default()
+                spacing: ui.Space.Small
+                margin: ui.Space.Medium
+            }, ui.input(cwd.cloned(), (value: String) => {
+                cwd.set(value)
+            }, (value: String) => {
+                go(value)
+            }), ui.grow(ui.split(ui.SplitProps {
+                ..ui.SplitProps.default()
+                vertical: false
+                fraction: 0.4
+            }, ui.scrolled(ui.ScrolledProps.default(), ui.list(ui.ListProps.default(), ...rows)), ui.preview(preview.cloned()))), ui.text(status.cloned())))
+        }
+    }
+}

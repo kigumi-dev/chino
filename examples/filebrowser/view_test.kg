@@ -1,0 +1,50 @@
+import test from std/test
+import ui from github.com/kigumi-dev/chino
+import testing from github.com/kigumi-dev/chino/testing
+
+fn testList(dir: String) -> Msg {
+    if dir == "/root" {
+        Msg.Listed(path: dir, entries: Array.of(Entry {
+            name: "docs".clone()
+            dir: true
+        }, Entry {
+            name: "readme.txt".clone()
+            dir: false
+        }))
+    } else if dir == "/root/docs" {
+        Msg.Listed(path: dir, entries: Array.of(Entry {
+            name: "guide.md".clone()
+            dir: false
+        }))
+    } else {
+        Msg.Failed(path: dir, why: "no such directory")
+    }
+}
+
+fn testRead(file: String) -> Msg {
+    if file == "/root/docs/guide.md" {
+        Msg.Previewed(path: file, text: "guide contents".clone())
+    } else if file == "/root/readme.txt" {
+        Msg.Previewed(path: file, text: "readme contents".clone())
+    } else {
+        Msg.Failed(path: file, why: "no such file")
+    }
+}
+
+test "filebrowser navigates into a directory and previews a file" {
+    let rt = ui.Runtime.new(() => {}, None)
+    let createView = setupWith("/root".clone(), testList, testRead, false)
+    let app = testing.Harness.new(createView(rt))
+    let docs = app.findButton("docs".clone()).expect("docs entry")
+    test.expectEq(app.click(&docs), true)?
+    test.expectEq(app.dump().contains("guide.md"), true)?
+    let field = app.findField("".clone()).expect("path field")
+    test.expectEq(app.typeText(&field, "/root/docs".clone()), true)?
+    test.expectEq(app.submit(&field), true)?
+    let guide = app.findButton("guide.md".clone()).expect("guide entry")
+    test.expectEq(app.click(&guide), true)?
+    let text = app.dump()
+    test.expectEq(text.contains("guide contents"), true)?
+    test.expectEq(text.contains("previewed /root/docs/guide.md"), true)?
+    app.close()
+}

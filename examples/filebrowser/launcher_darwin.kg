@@ -1,0 +1,6 @@
+import mac from github.com/kigumi-dev/chino/mac
+
+/// Runs the filebrowser example on the macOS backend.
+pub fn runExample(initial: String, list: escaping fn(String) -> Msg, read: escaping fn(String) -> Msg) -> Void! {
+    mac.run(setupWith(initial, list, read, true))
+}

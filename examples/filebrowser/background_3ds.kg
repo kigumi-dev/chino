@@ -1,0 +1,15 @@
+import ui from github.com/kigumi-dev/chino
+
+/// Loads entries synchronously on targets without worker threads.
+pub fn spawnList(background: Bool, list: escaping fn(String) -> Msg, dir: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
+    let _ = background
+    let _ = inbox
+    apply(list(dir))
+}
+
+/// Reads a preview synchronously on targets without worker threads.
+pub fn spawnPreview(background: Bool, read: escaping fn(String) -> Msg, file: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
+    let _ = background
+    let _ = inbox
+    apply(read(file))
+}

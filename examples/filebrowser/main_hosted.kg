@@ -1,0 +1,12 @@
+import {Host} from std/os
+
+fn main(host: Host) -> Void! {
+    let files = host.files()
+    let cwd = host.cwd()
+    let initial = if cwd.isEmpty() {
+        ".".clone()
+    } else {
+        cwd
+    }
+    runExample(initial, (dir: String) => loadEntries(files, dir), (file: String) => loadPreview(files, file))
+}

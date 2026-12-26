@@ -51,7 +51,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-examples=(counter embed_demo todo)
+examples=(counter embed_demo todo filebrowser)
 for example in "${examples[@]}"; do
     local_file="examples/$example/mod.local.kg"
     if [[ ! -f "$local_file" ]]; then
@@ -75,14 +75,17 @@ check_embedder_symbols() {
 
 check_embedder_symbols examples/embed_demo/mod.kg
 check_embedder_symbols examples/todo/mod.kg
+check_embedder_symbols examples/filebrowser/mod.kg
 
 mapfile -t sources < <(find . -name '*.kg' -not -path './.git/*' | sort)
 "$KIGUMI" fmt --check "${sources[@]}"
 "$KIGUMI" check --format json .
 "$KIGUMI" check --format json --target x86_64-windows-gnu .
 "$KIGUMI" test .
+"$KIGUMI" test examples/filebrowser
 "$KIGUMI" build examples/counter -o "$tmp/counter"
 "$KIGUMI" build examples/todo -o "$tmp/todo"
+"$KIGUMI" build examples/filebrowser -o "$tmp/filebrowser"
 
 adw_flags="$(pkg-config --cflags --libs gtk4 libadwaita-1)"
 if ! KIGUMI_CFLAGS="$adw_flags" "$KIGUMI" build examples/todo -o "$tmp/todo-adw" >"$tmp/todo-adw.log" 2>&1; then
@@ -125,4 +128,6 @@ launch_example() {
 
 launch_example counter "$tmp/counter"
 launch_example todo "$tmp/todo"
+launch_example filebrowser "$tmp/filebrowser"
 env -u KIGUMI_CFLAGS "$KIGUMI" build --target arm-3ds examples/embed_demo -o "$tmp/embed_demo"
+env -u KIGUMI_CFLAGS "$KIGUMI" build --target arm-3ds examples/filebrowser -o "$tmp/filebrowser-3ds"

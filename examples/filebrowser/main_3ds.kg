@@ -1,0 +1,32 @@
+fn sampleList(dir: String) -> Msg {
+    if dir == "/" {
+        Msg.Listed(path: dir, entries: Array.of(Entry {
+            name: "docs".clone()
+            dir: true
+        }, Entry {
+            name: "readme.txt".clone()
+            dir: false
+        }))
+    } else if dir == "/docs" {
+        Msg.Listed(path: dir, entries: Array.of(Entry {
+            name: "guide.md".clone()
+            dir: false
+        }))
+    } else {
+        Msg.Failed(path: dir, why: "no such directory")
+    }
+}
+
+fn sampleRead(file: String) -> Msg {
+    if file == "/docs/guide.md" {
+        Msg.Previewed(path: file, text: "Chino filebrowser guide.".clone())
+    } else if file == "/readme.txt" {
+        Msg.Previewed(path: file, text: "Chino filebrowser sample.".clone())
+    } else {
+        Msg.Failed(path: file, why: "no such file")
+    }
+}
+
+fn main() -> Void! {
+    runExample("/".clone(), sampleList, sampleRead)
+}

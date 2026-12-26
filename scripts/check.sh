@@ -68,6 +68,27 @@ mapfile -t sources < <(find . -name '*.kg' -not -path './.git/*' | sort)
 "$KIGUMI" build examples/counter -o "$tmp/counter"
 "$KIGUMI" build examples/todo -o "$tmp/todo"
 
+adw_flags="$(pkg-config --cflags --libs gtk4 libadwaita-1)"
+if ! KIGUMI_CFLAGS="$adw_flags" "$KIGUMI" build examples/todo -o "$tmp/todo-adw" >"$tmp/todo-adw.log" 2>&1; then
+    echo "check.sh: adw-only todo build failed" >&2
+    cat "$tmp/todo-adw.log" >&2
+    exit 1
+fi
+if ! grep -q "native inputs:.*adw/native/adw_shim_linux.c" "$tmp/todo-adw.log"; then
+    echo "check.sh: adw-only todo build did not select the adw shim" >&2
+    cat "$tmp/todo-adw.log" >&2
+    exit 1
+fi
+if grep -qE "native inputs:.*(qt/native|gtk/native)" "$tmp/todo-adw.log"; then
+    echo "check.sh: adw-only todo build compiled an unused shim" >&2
+    cat "$tmp/todo-adw.log" >&2
+    exit 1
+fi
+if ldd "$tmp/todo-adw" | grep -q "Qt6"; then
+    echo "check.sh: adw-only todo links Qt6" >&2
+    exit 1
+fi
+
 launch_example() {
     local name="$1"
     local bin="$2"

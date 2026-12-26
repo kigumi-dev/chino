@@ -1,0 +1,7 @@
+import ui from github.com/kigumi-dev/chino
+import embed from github.com/kigumi-dev/chino/embed
+
+/// Runs the todo example on the embedded toolkit backend.
+pub fn runExample(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    embed.run(setup)
+}

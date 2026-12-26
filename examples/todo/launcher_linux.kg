@@ -1,0 +1,7 @@
+import ui from github.com/kigumi-dev/chino
+import adw from github.com/kigumi-dev/chino/adw
+
+/// Runs the todo example on the libadwaita backend.
+pub fn runExample(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    adw.run(setup)
+}

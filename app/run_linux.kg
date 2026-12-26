@@ -3,7 +3,7 @@ import adw from github.com/kigumi-dev/chino/adw
 import gtk from github.com/kigumi-dev/chino/gtk
 import qt from github.com/kigumi-dev/chino/qt
 
-/// Backend selected by the app launcher.
+/// Backend selected by the app launcher; importing `app` on Linux links the Adwaita, GTK and Qt shims, so import `adw`, `gtk` or `qt` directly to build only one backend.
 pub type Backend =
     | PlatformDefault
     | Adwaita

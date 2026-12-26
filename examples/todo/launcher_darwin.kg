@@ -1,0 +1,7 @@
+import ui from github.com/kigumi-dev/chino
+import mac from github.com/kigumi-dev/chino/mac
+
+/// Runs the todo example on the macOS backend.
+pub fn runExample(setup: escaping fn(ui.Runtime) -> fn() -> ui.Element) -> Void! {
+    mac.run(setup)
+}

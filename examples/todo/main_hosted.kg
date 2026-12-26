@@ -1,0 +1,11 @@
+import {Host} from std/os
+import ui from github.com/kigumi-dev/chino
+
+fn main(host: Host) -> Void! {
+    match host.env("CHINO_TODO_SMOKE") {
+        Some(_) -> runExample((rt: ui.Runtime) => setupHook(rt, true, () => {
+            host.exit(0)
+        }))
+        None -> runExample(setup)
+    }
+}

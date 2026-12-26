@@ -43,14 +43,17 @@ fn removeTodo(todos: ui.Signal[Array[Todo]], selected: ui.Signal[Int], id: Int) 
     }
 }
 
-/// Creates the todo app; background controls whether a task seeds the inbox.
-pub fn setupWith(rt: ui.Runtime, background: Bool) -> fn() -> ui.Element {
+fn setupHook(rt: ui.Runtime, background: Bool, on_seeded: escaping fn() -> Void) -> fn() -> ui.Element {
     let todos = rt.signal(Array.empty[Todo]())
     let next_id = rt.signal(1)
     let selected = rt.signal(-1)
     let draft = rt.signal("".clone())
     let inbox = rt.inbox(8, (title: String) => {
+        let seeded = title == "Seeded by background task"
         addTodo(todos, next_id, selected, draft, title)
+        if seeded {
+            on_seeded()
+        }
     }).expect("todo inbox")
     if background {
         startBackground(inbox)
@@ -134,6 +137,11 @@ pub fn setupWith(rt: ui.Runtime, background: Bool) -> fn() -> ui.Element {
             margin: ui.Space.Medium
         }, ui.text("Detail"), ui.text(detail))))))
     }
+}
+
+/// Creates the todo app; background controls whether a task seeds the inbox.
+pub fn setupWith(rt: ui.Runtime, background: Bool) -> fn() -> ui.Element {
+    setupHook(rt, background, () => {})
 }
 
 /// Builds the todo view with background inbox seeding enabled.

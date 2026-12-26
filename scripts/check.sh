@@ -219,8 +219,25 @@ launch_example() {
     fi
 }
 
+launch_todo_background() {
+    local log="$tmp/todo-background.log"
+    local status=0
+    env CHINO_TODO_SMOKE=1 timeout --kill-after=1s 5s xvfb-run -a "$1" >"$log" 2>&1 || status=$?
+    if [[ "$status" -ne 0 ]]; then
+        echo "check.sh: todo background Task did not seed and exit (status $status)" >&2
+        cat "$log" >&2
+        exit 1
+    fi
+    if grep -q "panic:" "$log"; then
+        echo "check.sh: todo background Task panicked" >&2
+        cat "$log" >&2
+        exit 1
+    fi
+}
+
 launch_example counter "$tmp/counter"
 launch_example todo "$tmp/todo"
+launch_todo_background "$tmp/todo"
 launch_example filebrowser "$tmp/filebrowser"
 env -u KIGUMI_CFLAGS "$KIGUMI" build --target arm-3ds examples/embed_demo -o "$tmp/embed_demo"
 env -u KIGUMI_CFLAGS "$KIGUMI" build --target arm-3ds examples/filebrowser -o "$tmp/filebrowser-3ds"

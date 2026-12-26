@@ -11,6 +11,7 @@ fn steps(n: Int) -> f64 {
     clamped.toFloat() / 10.0
 }
 
+/// Builds the embedded demo view.
 pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
     let count = rt.signal(3)
     let name = rt.signal("")

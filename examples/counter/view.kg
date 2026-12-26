@@ -1,5 +1,6 @@
 import ui from github.com/kigumi-dev/chino
 
+/// Builds the counter example view.
 pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
     let count = rt.signal(0)
     let name = rt.signal("")

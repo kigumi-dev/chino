@@ -2,7 +2,9 @@ import ui from github.com/kigumi-dev/chino
 
 /// One todo item shown in the keyed list.
 pub type Todo = {
+    /// Stable identifier used as the list key.
     pub id Int
+    /// Displayed task title.
     pub title String
 }
 

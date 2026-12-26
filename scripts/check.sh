@@ -77,11 +77,71 @@ check_embedder_symbols examples/embed_demo/mod.kg
 check_embedder_symbols examples/todo/mod.kg
 check_embedder_symbols examples/filebrowser/mod.kg
 
+check_public_docs() {
+    local report="$tmp/public-docs.log"
+    if ! awk '
+        FNR == 1 { pending = 0; in_iface = 0 }
+        /^[[:space:]]*\/\/\// { pending = 1; next }
+        /^[[:space:]]*@[A-Za-z_]/ && pending { next }
+        /^[[:space:]]*$/ { pending = 0; next }
+        /^[[:space:]]*pub[[:space:](]/ {
+            if (!pending) {
+                print FILENAME ":" FNR ": public item lacks a /// doc comment: " $0
+                bad = 1
+            }
+            pending = 0
+            if ($0 ~ /^[[:space:]]*pub[[:space:]]+interface[[:space:]]/) {
+                in_iface = 1
+            }
+            next
+        }
+        in_iface {
+            if (/^[[:space:]]*fn[[:space:]]/) {
+                if (!pending) {
+                    print FILENAME ":" FNR ": interface item lacks a /// doc comment: " $0
+                    bad = 1
+                }
+                pending = 0
+                next
+            }
+            if (/^[[:space:]]*}/) {
+                in_iface = 0
+                pending = 0
+                next
+            }
+        }
+        { pending = 0 }
+        END { exit bad ? 1 : 0 }
+    ' "${doc_sources[@]}" >"$report"; then
+        cat "$report" >&2
+        exit 1
+    fi
+}
+
+check_example_public_api() {
+    local example="$1"
+    local report="$tmp/example-$example-check.log"
+    if ! "$KIGUMI" check --format json "examples/$example" >"$report" 2>&1; then
+        echo "check.sh: examples/$example uses a non-public or invalid symbol" >&2
+        cat "$report" >&2
+        exit 1
+    fi
+}
+
 mapfile -t sources < <(find . -name '*.kg' -not -path './.git/*' | sort)
+mapfile -t doc_sources < <(find . -name '*.kg' -not -path './.git/*' -not -name '*_test.kg' -not -name 'mod*.kg' -not -name 'build.kg' | sort)
+
+check_public_docs
+
+for example in counter embed_demo todo filebrowser; do
+    check_example_public_api "$example"
+done
+
 "$KIGUMI" fmt --check "${sources[@]}"
 "$KIGUMI" check --format json .
 "$KIGUMI" check --format json --target x86_64-windows-gnu .
 "$KIGUMI" test .
+"$KIGUMI" test examples/todo
 "$KIGUMI" test examples/filebrowser
 "$KIGUMI" build examples/counter -o "$tmp/counter"
 "$KIGUMI" build examples/todo -o "$tmp/todo"

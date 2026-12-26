@@ -32,6 +32,16 @@ type Loader = resource {
     call fn(Int, String) -> Msg
 }
 
+/// Safety: poster closures capture only Send inbox handles.
+@unsafeGuarantee(Send, Sync)
+type Poster = resource {
+    post fn(Msg) -> Result[Void, ui.PostError]
+}
+
+fn posterFor(inbox: ui.Inbox[Msg]) -> Poster {
+    Poster { post: (message: Msg) => inbox.post(message) }
+}
+
 const maxPostRetries: usize = 50
 
 type ErrorSlot = alias sync.Mutex[String]
@@ -72,11 +82,11 @@ fn cloneMsg(message: &Msg) -> Msg {
     }
 }
 
-async fn deliverResult(message: Msg, what: String, path: String, inbox: ui.Inbox[Msg], last_error: ErrorSlot, errors: ui.Inbox[Int]) {
+async fn deliverResult(message: Msg, what: String, path: String, poster: Poster, last_error: ErrorSlot, errors: ui.Inbox[Int]) {
     let mut retries: usize = 0
     let mut done = false
     for !done {
-        match inbox.post(cloneMsg(&message)) {
+        match (poster.post)(cloneMsg(&message)) {
             Ok(_) -> {
                 done = true
             }

@@ -298,7 +298,14 @@ test "filebrowser full inbox retries are bounded and report an error" {
     let rt = ui.Runtime.new(() => {}, None)
     let status = rt.signal("ready".clone())
     let (last_error, errors) = installErrorChannel(rt, status)
-    let full = filledInbox(rt)
+    let attempts = sync.Mutex.new(0)
+    let poster = Poster { post: (message: Msg) => {
+        let _ = message
+        attempts.withLock((n: &mut Int) => {
+            *n = *n + 1
+        })
+        Err(ui.PostError.Full)
+    } }
     let calls = sync.Mutex.new(0)
     let loader = Loader { call: (generation: Int, dir: String) => {
         calls.withLock((n: &mut Int) => {
@@ -310,7 +317,9 @@ test "filebrowser full inbox retries are bounded and report an error" {
             unreadable: false
         }))
     } }
-    let _ = task.threadPoolExecutor(2).runToCompletion(listTask(loader, 1, "/full".clone(), full, last_error, errors))
+    let _ = task.threadPoolExecutor(2).runToCompletion(listTask(loader, 1, "/full".clone(), poster, last_error, errors))
+    test.expectEq(maxPostRetries, 50)?
+    test.expectEq(attempts.withLock((n: &mut Int) => *n), 51)?
     test.expectEq(calls.withLock((n: &mut Int) => *n), 1)?
     test.expectEq(rt.drainNow(), true)?
     let text = status.cloned()
@@ -324,7 +333,7 @@ test "filebrowser consecutive exhaustion errors surface through the slot" {
     let status = rt.signal("ready".clone())
     let (last_error, errors) = installErrorChannel(rt, status)
     let exhaust = (generation: Int, path: String) => {
-        let _ = task.threadPoolExecutor(2).runToCompletion(listTask(emptyListLoader(), generation, path, filledInbox(rt), last_error, errors))
+        let _ = task.threadPoolExecutor(2).runToCompletion(listTask(emptyListLoader(), generation, path, posterFor(filledInbox(rt)), last_error, errors))
     }
     exhaust(1, "/first".clone())
     test.expectEq(rt.drainNow(), true)?

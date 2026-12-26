@@ -73,9 +73,12 @@ check_embedder_symbols() {
     fi
 }
 
-check_embedder_symbols examples/embed_demo/mod.kg
-check_embedder_symbols examples/todo/mod.kg
-check_embedder_symbols examples/filebrowser/mod.kg
+for manifest in examples/*/mod.kg; do
+    example_dir="$(dirname "$manifest")"
+    if grep -q '^Embedder ' "$manifest" || grep -Rq --include='*.kg' 'github.com/kigumi-dev/chino/embed' "$example_dir"; then
+        check_embedder_symbols "$manifest"
+    fi
+done
 
 check_public_docs() {
     local report="$tmp/public-docs.log"

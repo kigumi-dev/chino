@@ -62,7 +62,6 @@ struct Widget
     bool enabled;
     bool checked;
     bool editable;
-    float fraction;
 
     int64_t node;
     bool bound;
@@ -95,7 +94,10 @@ static int g_touch_start_x, g_touch_start_y, g_touch_last_y;
 static C3D_RenderTarget* g_top;
 static C3D_RenderTarget* g_bottom;
 static C2D_TextBuf g_frame_buf;
+static size_t g_frame_cap = 16384;
+static bool g_frame_overflow;
 static C2D_TextBuf g_measure_buf;
+static size_t g_measure_cap = 1024;
 
 static Widget* W(void* p) { return (Widget*)p; }
 
@@ -255,11 +257,36 @@ static bool focusable(Widget* w)
 /* Text                                                                       */
 /* ------------------------------------------------------------------------- */
 
+static bool parseMeasureText(C2D_Text* text, const char* s)
+{
+    C2D_TextBufClear(g_measure_buf);
+    if (C2D_TextParse(text, g_measure_buf, s))
+        return true;
+    size_t need = strlen(s) + 1;
+    if (need <= g_measure_cap)
+        need = g_measure_cap * 2;
+    C2D_TextBuf grown = C2D_TextBufNew(need);
+    if (!grown)
+        return false;
+    C2D_TextBufDelete(g_measure_buf);
+    g_measure_buf = grown;
+    g_measure_cap = need;
+    C2D_TextBufClear(g_measure_buf);
+    return C2D_TextParse(text, g_measure_buf, s);
+}
+
 static void measureText(const char* s, float scale, float* outW, float* outH)
 {
     C2D_Text t;
-    C2D_TextBufClear(g_measure_buf);
-    C2D_TextParse(&t, g_measure_buf, s && *s ? s : " ");
+    const char* input = s && *s ? s : " ";
+    if (!parseMeasureText(&t, input))
+    {
+        if (outW)
+            *outW = (s && *s) ? (float)strlen(s) * scale * 8.0f : 0;
+        if (outH)
+            *outH = scale * 32.0f;
+        return;
+    }
     float w = 0, h = 0;
     C2D_TextGetDimensions(&t, scale, scale, &w, &h);
     if (outW)
@@ -287,32 +314,36 @@ static void wrapText(Widget* w, const char* s, float scale, float maxW)
     freeLines(w);
     measureText("Ag", scale, NULL, &w->line_h);
     const char* p = s ? s : "";
-    char buf[512];
     while (*p)
     {
         const char* nl = strchr(p, '\n');
         size_t para    = nl ? (size_t)(nl - p) : strlen(p);
         size_t used    = 0;
+        char* token    = malloc(para + 1);
         while (used < para)
         {
-            size_t best  = 0;
-            size_t probe = 0;
-            while (used + probe < para)
+            if (!token)
             {
-                size_t next = probe;
+                pushLine(w, p + used, para - used);
+                break;
+            }
+            size_t best = 0;
+            size_t scan = 0;
+            while (used + scan < para)
+            {
+                size_t next = scan;
                 while (used + next < para && p[used + next] == ' ')
                     next++;
                 while (used + next < para && p[used + next] != ' ')
                     next++;
-                size_t n = next < sizeof(buf) - 1 ? next : sizeof(buf) - 1;
-                memcpy(buf, p + used, n);
-                buf[n] = '\0';
+                memcpy(token, p + used, next);
+                token[next] = '\0';
                 float tw;
-                measureText(buf, scale, &tw, NULL);
+                measureText(token, scale, &tw, NULL);
                 if (tw > maxW && best > 0)
                     break;
-                best  = next;
-                probe = next;
+                best = next;
+                scan = next;
                 if (tw > maxW)
                     break;
             }
@@ -323,6 +354,7 @@ static void wrapText(Widget* w, const char* s, float scale, float maxW)
             while (used < para && p[used] == ' ')
                 used++;
         }
+        free(token);
         if (para == 0)
             pushLine(w, "", 0);
         p += para;
@@ -338,7 +370,12 @@ static void drawText(const char* s, float x, float y, float scale, u32 color, in
     if (!s || !*s)
         return;
     C2D_Text t;
-    C2D_TextParse(&t, g_frame_buf, s);
+    if (!C2D_TextParse(&t, g_frame_buf, s))
+    {
+        g_frame_overflow = true;
+        C2D_DrawRectSolid(x, y, 0.5f, 12.0f, 4.0f, color);
+        return;
+    }
     C2D_TextOptimize(&t);
     u32 flags = C2D_WithColor;
     if (align == 1)
@@ -346,6 +383,21 @@ static void drawText(const char* s, float x, float y, float scale, u32 color, in
     else if (align == 2)
         flags |= C2D_AlignRight;
     C2D_DrawText(&t, flags, x, y, 0.5f, scale, scale, color);
+}
+
+static void ensureFrameCapacity(void)
+{
+    if (!g_frame_overflow)
+        return;
+    size_t need = g_frame_cap * 2;
+    C2D_TextBuf grown = C2D_TextBufNew(need);
+    if (grown)
+    {
+        C2D_TextBufDelete(g_frame_buf);
+        g_frame_buf = grown;
+        g_frame_cap = need;
+    }
+    g_frame_overflow = false;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1043,6 +1095,7 @@ static void drawHeader(const char* title, bool hints)
 
 static void drawFrame(void)
 {
+    ensureFrameCapacity();
     C2D_TextBufClear(g_frame_buf);
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
 
@@ -1099,8 +1152,11 @@ int32_t kg_tk_run(void* ud, const char* title)
     C2D_Prepare();
     g_top          = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     g_bottom       = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
-    g_frame_buf    = C2D_TextBufNew(16384);
-    g_measure_buf  = C2D_TextBufNew(1024);
+    g_frame_cap    = 16384;
+    g_frame_overflow = false;
+    g_frame_buf    = C2D_TextBufNew(g_frame_cap);
+    g_measure_cap  = 1024;
+    g_measure_buf  = C2D_TextBufNew(g_measure_cap);
     initColors();
 
     atomic_store_explicit(&g_ud, ud, memory_order_release);

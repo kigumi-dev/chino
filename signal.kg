@@ -1,7 +1,7 @@
 import alloc from std/alloc
 
 /// UI-thread cell with interior mutability; Copy handle, created from a Runtime. Never share a Signal across threads: it is not Send, so a BlockingPool closure that captures one is rejected by the compiler; send values through an Inbox instead.
-/// Setting or updating any signal invalidates the whole view; reconciliation limits native changes to the diff. Do not set a Signal inside a view function.
+/// Setting or updating any signal invalidates the whole view; reconciliation limits native changes to the diff. A set inside a view function is suppressed and counted by `Runtime.renderViolations` instead of looping.
 pub type Signal[T] = {
     rt Runtime
     cell alloc.Local[T]
@@ -36,13 +36,13 @@ pub fn Signal[T: SignalSnapshot].cloned(self) -> T {
     self.cell.with((value: &T) => value.clone())
 }
 
-/// Replaces the value and invalidates the whole view; panics if called while the same signal is borrowed. Call on the UI thread and outside view functions.
+/// Replaces the value and invalidates the whole view; panics if called while the same signal is borrowed. Call on the UI thread; a set inside a view function is suppressed and counted by `Runtime.renderViolations`.
 pub fn Signal[T].set(self, value: T) {
     let _ = self.cell.replace(value)
     self.rt.invalidate()
 }
 
-/// Mutates the value and invalidates the whole view; accessing the same signal from `f` panics. Call on the UI thread and outside view functions.
+/// Mutates the value and invalidates the whole view; accessing the same signal from `f` panics. Call on the UI thread; a set inside a view function is suppressed and counted by `Runtime.renderViolations`.
 pub fn Signal[T].update(self, f: fn(&mut T) -> Void) {
     self.cell.withMut(f)
     self.rt.invalidate()

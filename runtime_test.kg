@@ -206,3 +206,23 @@ test "blocking pool post reaches the handler on drain and rejects after shutdown
         _ -> fail test.failure("expected PostError.Closed after shutdown")
     }
 }
+
+test "signal set inside a view is suppressed and counted" {
+    let dirty = sync.Mutex.new(0)
+    let rt = Runtime.new(() => {
+        dirty.withLock((n: &mut Int) => {
+            *n = *n + 1
+        })
+    }, None)
+    let count = rt.signal(0)
+    let view = rt.drained(() => {
+        count.set(count.get() + 1)
+        empty()
+    })
+    let _ = view()
+    test.expectEq(dirty.withLock((n: &mut Int) => *n), 0)?
+    test.expectEq(rt.renderViolations(), 1)?
+    let _ = view()
+    test.expectEq(dirty.withLock((n: &mut Int) => *n), 0)?
+    test.expectEq(rt.renderViolations(), 2)?
+}

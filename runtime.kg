@@ -6,7 +6,7 @@ import task from std/task
 type WakeCallback = alias extern(C) fn(*mut u8) -> Void
 
 /// UI-thread handle shared by every Signal and Inbox of one app; copies refer to the same app.
-/// Call only from the UI thread. Setup, handlers and views run inside the executor task started by `Runtime.run`, so `task.spawn` works there; start CPU or blocking work with `task.BlockingPool` and post results back through an `Inbox`. Never set a Signal inside a view function.
+/// Call only from the UI thread. Setup, handlers and views run inside the executor task started by `Runtime.run`, so `task.spawn` works there; start CPU or blocking work with `task.BlockingPool` and post results back through an `Inbox`. A Signal set inside a view function is suppressed and counted by `Runtime.renderViolations` instead of re-rendering every frame.
 pub type Runtime = {
     /// Requests a backend render of the whole view.
     pub markDirty fn() -> Void
@@ -15,6 +15,8 @@ pub type Runtime = {
     wake_ud usize
     drains alloc.Local[Array[fn() -> Bool]]
     draining alloc.Local[Bool]
+    rendering alloc.Local[Bool]
+    render_violations alloc.Local[Int]
     closed sync.Mutex[Bool]
 }
 
@@ -30,6 +32,8 @@ pub fn Runtime.new(markDirty: escaping fn() -> Void, wake: task.Waker?) -> Runti
         wake_ud: 0
         drains: alloc.Local.new(Array.empty[fn() -> Bool]())
         draining: alloc.Local.new(false)
+        rendering: alloc.Local.new(false)
+        render_violations: alloc.Local.new(0)
         closed: sync.Mutex.new(false)
     }
 }
@@ -43,16 +47,28 @@ pub fn Runtime.newWake(markDirty: escaping fn() -> Void, wakeFn: usize, wakeUd: 
         wake_ud: wakeUd
         drains: alloc.Local.new(Array.empty[fn() -> Bool]())
         draining: alloc.Local.new(false)
+        rendering: alloc.Local.new(false)
+        render_violations: alloc.Local.new(0)
         closed: sync.Mutex.new(false)
     }
 }
 
-/// Marks the whole view dirty; every Signal.set or Signal.update calls this. Invalidation is suppressed while Inbox handlers drain; native operations stay limited to the reconciler diff. Call only from the UI thread.
+/// Marks the whole view dirty; every Signal.set or Signal.update calls this. Invalidation is suppressed while Inbox handlers drain and while the view runs; native operations stay limited to the reconciler diff. Call only from the UI thread.
 pub fn Runtime.invalidate(self) {
     if self.draining.get() {
         return
     }
+    if self.rendering.get() {
+        let count = self.render_violations.get()
+        let _ = self.render_violations.replace(count + 1)
+        return
+    }
     (self.markDirty)()
+}
+
+/// Returns how many Signal invalidations were suppressed because they ran inside a view function; zero normally, non-zero means the view sets a Signal and would otherwise re-render every frame.
+pub fn Runtime.renderViolations(self) -> Int {
+    self.render_violations.get()
 }
 
 /// Why an inbox could not be created.
@@ -161,11 +177,14 @@ pub fn Inbox[T: Send].post(self, value: T) -> Result[Void, PostError] {
 }
 
 /// Wraps `view` so queued Inbox values reach their handlers before it runs; the handlers' Signal.set calls do not schedule another render.
-/// Call only from the UI thread; never set Signals inside `view`.
+/// Call only from the UI thread; a Signal set inside `view` is suppressed and counted by `Runtime.renderViolations` instead of re-rendering every frame.
 pub fn Runtime.drained(self, view: escaping fn() -> Element) -> fn() -> Element {
     () => {
         self.drain()
-        view()
+        let previous = self.rendering.replace(true)
+        let element = view()
+        let _ = self.rendering.replace(previous)
+        element
     }
 }
 

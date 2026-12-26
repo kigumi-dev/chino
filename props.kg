@@ -150,7 +150,7 @@ pub type TextFieldProps = {
     pub value String
     /// Placeholder shown while the field is empty.
     pub placeholder String
-    /// Callback invoked when the field text changes.
+    /// Callback invoked when the field text changes; on the 3DS software keyboard it runs only after the user confirms.
     pub on_change fn(String) -> Void
     /// Callback invoked when the field is submitted.
     pub on_submit fn(String) -> Void
@@ -176,7 +176,7 @@ pub fn TextFieldProps.default() -> TextFieldProps {
 pub type TextAreaProps = {
     /// Current multiline text value.
     pub value String
-    /// Callback invoked when the text changes.
+    /// Callback invoked when the text changes; on the 3DS software keyboard it runs only after the user confirms.
     pub on_change fn(String) -> Void
     /// Whether the text area accepts input.
     pub editable Bool

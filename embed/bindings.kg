@@ -90,7 +90,7 @@ fn clampI32(v: Int) -> i32 {
 }
 
 /// The toolkit the embedder links in through the kg_tk_* C ABI: embed/borealis for Switch,
-/// PS Vita and desktop, embed/citro2d for 3DS.
+/// PS Vita and desktop, embed/citro2d for 3DS. On 3DS the blocking software keyboard fires on_change only on confirm.
 /// Embedded toolkit backend implementation.
 @impl(reconcile.Backend)
 pub type Embedded = {}

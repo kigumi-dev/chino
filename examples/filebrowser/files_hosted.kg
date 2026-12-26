@@ -32,7 +32,15 @@ fn decodePreview(buffer: Array[u8], truncated: Bool) -> String {
     }
 }
 
-/// Lists directory entries for the filebrowser loader, bounded to maxEntries entries with a trailing more row.
+fn sortPathsForListing(items: &mut Array[Path]) {
+    items.sortBy((a: &Path, b: &Path) => {
+        let left = a.fileName()
+        let right = b.fileName()
+        right.compareTo(&left)
+    })
+}
+
+/// Lists directory entries sorted by name, capped at maxEntries rows including a trailing more row.
 pub fn loadEntries(files: Files, generation: Int, dir: String) -> Msg {
     let p = match Path.fromString(dir.clone()) {
         Ok(path) -> path
@@ -42,6 +50,7 @@ pub fn loadEntries(files: Files, generation: Int, dir: String) -> Msg {
         Ok(items) -> items
         Err(e) -> return Msg.ListFailed(generation, path: dir, why: e.message())
     }
+    sortPathsForListing(&mut items)
     let truncated = items.len() > maxEntries
     let limit = if truncated {
         maxEntries - 1
@@ -51,22 +60,31 @@ pub fn loadEntries(files: Files, generation: Int, dir: String) -> Msg {
     let mut out = Array.empty[Entry]()
     let mut count: usize = 0
     for count < limit {
-        let it = items.takeAt(0) || return Msg.ListFailed(generation, path: dir, why: "directory entry vanished")
+        let it = items.pop() || return Msg.ListFailed(generation, path: dir, why: "directory entry vanished")
         let name = it.fileName()
-        let is_dir = match files.isDir(it) {
-            Ok(value) -> value
-            Err(e) -> return Msg.ListFailed(generation, path: dir, why: e.message())
+        match files.isDir(it) {
+            Ok(is_dir) -> {
+                out.push(Entry {
+                    name: name
+                    dir: is_dir
+                    unreadable: false
+                })
+            }
+            Err(_) -> {
+                out.push(Entry {
+                    name: name
+                    dir: false
+                    unreadable: true
+                })
+            }
         }
-        out.push(Entry {
-            name: name
-            dir: is_dir
-        })
         count += 1
     }
     if truncated {
         out.push(Entry {
             name: moreLabel.clone()
             dir: false
+            unreadable: false
         })
     }
     Msg.Listed(generation, path: dir, entries: out)

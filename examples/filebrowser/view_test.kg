@@ -1,3 +1,4 @@
+import {Path} from std/path
 import sync from std/sync
 import task from std/task
 import test from std/test
@@ -10,14 +11,21 @@ fn testList(generation: Int, dir: String) -> Msg {
         Msg.Listed(generation, path: dir, entries: Array.of(Entry {
             name: "docs".clone()
             dir: true
+            unreadable: false
+        }, Entry {
+            name: "locked".clone()
+            dir: false
+            unreadable: true
         }, Entry {
             name: "readme.txt".clone()
             dir: false
+            unreadable: false
         }))
     } else if dir == "/root/docs" {
         Msg.Listed(generation, path: dir, entries: Array.of(Entry {
             name: "guide.md".clone()
             dir: false
+            unreadable: false
         }))
     } else {
         Msg.ListFailed(generation, path: dir, why: "no such directory")
@@ -38,6 +46,7 @@ test "filebrowser navigates into a directory and previews a file" {
     let rt = ui.Runtime.new(() => {}, None)
     let createView = setupWith("/root".clone(), testList, testRead, false)
     let app = testing.Harness.new(createView(rt))
+    test.expectEq(app.dump().contains("locked (unreadable)"), true)?
     let docs = app.findButton("docs".clone()).expect("docs entry")
     test.expectEq(app.click(&docs), true)?
     test.expectEq(app.dump().contains("guide.md"), true)?
@@ -64,12 +73,24 @@ fn waitForStatus(app: testing.Harness, rt: ui.Runtime, want: &String) -> Bool {
     false
 }
 
+fn entryName(index: usize) -> String {
+    if index < 10 {
+        "f00${index}"
+    } else if index < 100 {
+        "f0${index}"
+    } else {
+        "f${index}"
+    }
+}
+
 fn manyEntries(generation: Int, dir: String) -> Msg {
+    let total = maxEntries + 5
     let mut entries = Array.empty[Entry]()
-    for i in 0..(maxEntries + 5) {
+    for i in 0..total {
         entries.push(Entry {
-            name: "f${i}".clone()
+            name: entryName(total - 1 - i)
             dir: false
+            unreadable: false
         })
     }
     Msg.Listed(generation, path: dir, entries: entries)
@@ -93,11 +114,22 @@ test "filebrowser caps entries, normalizes paths and navigates to parent" {
 
     let many = testing.Harness.new(setupWith("/many".clone(), manyEntries, testRead, false)(rt))
     let text = many.dump()
-    test.expectEq(text.contains("f0"), true)?
-    test.expectEq(text.contains("f${maxEntries - 2}"), true)?
-    test.expectEq(text.contains("f${maxEntries - 1}"), false)?
+    test.expectEq(text.contains("f000"), true)?
+    test.expectEq(text.contains("f098"), true)?
+    test.expectEq(text.contains("f099"), false)?
     test.expectEq(text.contains(moreLabel.clone()), true)?
     many.close()
+}
+
+test "filebrowser sorts listing paths by name before popping" {
+    let mut paths = Array.empty[Path]()
+    paths.push(Path.fromString("/tmp/z".clone())?)
+    paths.push(Path.fromString("/tmp/a".clone())?)
+    paths.push(Path.fromString("/tmp/m".clone())?)
+    sortPathsForListing(&mut paths)
+    test.expectEq(paths.pop().expect("first").fileName(), "a")?
+    test.expectEq(paths.pop().expect("second").fileName(), "m")?
+    test.expectEq(paths.pop().expect("third").fileName(), "z")?
 }
 
 test "filebrowser preview decoding detects binaries and truncation" {
@@ -166,6 +198,7 @@ test "filebrowser background tasks drop stale results and surface failures" {
             Msg.Listed(generation, path: dir, entries: Array.of(Entry {
                 name: "stale".clone()
                 dir: false
+                unreadable: false
             }))
         } else if dir == "/root" || dir == "/root/docs" {
             testList(generation, dir)
@@ -232,6 +265,7 @@ test "filebrowser preview does not drop an in-flight listing" {
             Msg.Listed(generation, path: dir, entries: Array.of(Entry {
                 name: "kept".clone()
                 dir: false
+                unreadable: false
             }))
         } else {
             Msg.ListFailed(generation, path: dir, why: "no such directory")
@@ -271,6 +305,7 @@ test "filebrowser full inbox retries are bounded and report an error" {
         Msg.Listed(generation, path: dir, entries: Array.of(Entry {
             name: "item".clone()
             dir: false
+            unreadable: false
         }))
     } }
     let _ = task.threadPoolExecutor(2).runToCompletion(listTask(loader, 1, "/full".clone(), full, errors))
@@ -307,6 +342,7 @@ test "filebrowser background bursts settle on the latest path" {
             Msg.Listed(generation, path: dir, entries: Array.of(Entry {
                 name: dir.clone()
                 dir: false
+                unreadable: false
             }))
         } else {
             Msg.ListFailed(generation, path: dir, why: "missing")

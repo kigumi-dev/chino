@@ -143,6 +143,36 @@ done
 "$KIGUMI" test .
 "$KIGUMI" test examples/todo
 "$KIGUMI" test examples/filebrowser
+check_inbox_panic() {
+    local bin="$tmp/inbox-panic"
+    local out="$tmp/inbox-panic.out"
+    local err="$tmp/inbox-panic.err"
+    if ! env -u KIGUMI_CFLAGS "$KIGUMI" build tools/inbox_panic -o "$bin" >"$tmp/inbox-panic.build" 2>&1; then
+        echo "check.sh: failed to build the inbox panic probe" >&2
+        cat "$tmp/inbox-panic.build" >&2
+        exit 1
+    fi
+    local status=0
+    "$bin" >"$out" 2>"$err" || status=$?
+    if [[ "$status" -eq 0 ]]; then
+        echo "check.sh: inbox panic probe exited successfully" >&2
+        exit 1
+    fi
+    if ! grep -q "handler panic mid-drain" "$err" || ! grep -q "^handled 1$" "$out"; then
+        echo "check.sh: inbox panic probe did not deliver value 1 then panic on value 2" >&2
+        cat "$out" >&2
+        cat "$err" >&2
+        exit 1
+    fi
+    if grep -qE "^(handled 2|handled 3|drain returned)$" "$out"; then
+        echo "check.sh: inbox panic probe continued draining after the handler panic" >&2
+        cat "$out" >&2
+        exit 1
+    fi
+}
+
+check_inbox_panic
+
 "$KIGUMI" build examples/counter -o "$tmp/counter"
 "$KIGUMI" build examples/todo -o "$tmp/todo"
 "$KIGUMI" build examples/filebrowser -o "$tmp/filebrowser"

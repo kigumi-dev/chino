@@ -1,0 +1,20 @@
+import ui from github.com/kigumi-dev/chino
+
+fn handle(value: Int) {
+    if value == 2 {
+        let missing: Int? = None
+        let _ = missing.expect("handler panic mid-drain")
+    }
+    print("handled ${value}")
+}
+
+fn main() -> Void! {
+    let rt = ui.Runtime.new(() => {}, None)
+    let inbox = rt.inbox(4, handle).expect("inbox")
+    for value in 1..=3 {
+        inbox.post(value).expect("post")
+    }
+    rt.drainNow()
+    print("drain returned")
+    Ok(())
+}

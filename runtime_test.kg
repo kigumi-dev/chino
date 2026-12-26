@@ -234,6 +234,73 @@ test "signal set inside a view is suppressed, counted and reported once" {
     test.expectEq(after, first)?
 }
 
+async fn raceProducer(inbox: Inbox[Int], accepted: sync.Mutex[Int]) -> Int {
+    let mut count = 0
+    for value in 1..=4096 {
+        let mut posted = false
+        for !posted {
+            match inbox.post(value) {
+                Ok(_) -> {
+                    count = count + 1
+                    accepted.withLock((n: &mut Int) => {
+                        *n = *n + 1
+                    })
+                    posted = true
+                }
+                Err(PostError.Full) -> {}
+                Err(PostError.Closed) -> return count
+            }
+        }
+    }
+    count
+}
+
+async fn racePosts(pool: task.Executor, inbox: Inbox[Int], accepted: sync.Mutex[Int], done: sync.Mutex[Bool]) {
+    let producer = pool.handoff(raceProducer(inbox, accepted))
+    let _ = await producer
+    done.withLock((d: &mut Bool) => {
+        *d = true
+    })
+}
+
+test "cross-thread post racing shutdown delivers every accepted value" {
+    let rt = Runtime.new(() => {}, None)
+    let handled = sync.Mutex.new(0)
+    let accepted = sync.Mutex.new(0)
+    let done = sync.Mutex.new(false)
+    let inbox = openInbox(rt.inbox(1024, (value: Int) => {
+        let _ = value
+        handled.withLock((n: &mut Int) => {
+            *n = *n + 1
+        })
+    }))
+    let driver = task.currentThreadExecutor().driver(() => {})
+    let pool = task.threadPoolExecutor(2)
+    driver.spawn(racePosts(pool, inbox, accepted, done))
+    let _ = driver.poll()
+    let mut spins = 0
+    for accepted.withLock((n: &mut Int) => *n) < 64 && spins < 1000000 {
+        spins = spins + 1
+    }
+    test.expectEq(accepted.withLock((n: &mut Int) => *n) >= 64, true)?
+    rt.shutdown()
+    test.expectEq(handled.withLock((n: &mut Int) => *n), accepted.withLock((n: &mut Int) => *n))?
+    match inbox.post(9999) {
+        Err(PostError.Closed) -> {}
+        _ -> fail test.failure("expected PostError.Closed after shutdown")
+    }
+    let mut tail = 0
+    for !done.withLock((d: &mut Bool) => *d) && tail < 1000000 {
+        let _ = driver.poll()
+        tail = tail + 1
+    }
+    test.expectEq(done.withLock((d: &mut Bool) => *d), true)?
+    match driver.close() {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("driver did not close")
+    }
+}
+
 test "drainNow ignores reentrant calls from handlers" {
     let rt = Runtime.new(() => {}, None)
     let active = sync.Mutex.new(0)

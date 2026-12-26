@@ -133,6 +133,16 @@ pub fn input(value: String, on_change: escaping fn(String) -> Void) -> Element {
     })
 }
 
+/// Creates a single-line input with value, change and submit callbacks.
+pub fn input(value: String, on_change: escaping fn(String) -> Void, on_submit: escaping fn(String) -> Void) -> Element {
+    textField(TextFieldProps {
+        ..TextFieldProps.default()
+        value: value
+        on_change: on_change
+        on_submit: on_submit
+    })
+}
+
 /// Creates a multiline input element.
 pub fn textArea(props: TextAreaProps) -> Element {
     Element {
@@ -140,6 +150,16 @@ pub fn textArea(props: TextAreaProps) -> Element {
         grow: None
         node: Node.TextArea(props)
     }
+}
+
+/// Creates a read-only monospace multiline text preview.
+pub fn preview(text: String) -> Element {
+    textArea(TextAreaProps {
+        ..TextAreaProps.default()
+        value: text
+        editable: false
+        monospace: true
+    })
 }
 
 /// Creates a checkbox element.

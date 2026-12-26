@@ -213,6 +213,44 @@ test "text, button and input helpers populate props" {
     }
 }
 
+test "input submit overload sets both callbacks" {
+    let changed = sync.Mutex.new("".clone())
+    let submitted = sync.Mutex.new("".clone())
+    let field = input("draft".clone(), (s: String) => {
+        changed.withLock((value: &mut String) => {
+            *value = s
+        })
+    }, (s: String) => {
+        submitted.withLock((value: &mut String) => {
+            *value = s
+        })
+    })
+    match &field.node {
+        TextField(p) -> {
+            test.expectEq(p.value.clone(), "draft")?
+            (p.on_change)("changed".clone())
+            (p.on_submit)("sent".clone())
+            let gotChange = changed.withLock((value: &mut String) => value.clone())
+            let gotSubmit = submitted.withLock((value: &mut String) => value.clone())
+            test.expectEq(gotChange, "changed")?
+            test.expectEq(gotSubmit, "sent")?
+        }
+        _ -> fail test.failure("expected TextField")
+    }
+}
+
+test "preview creates a read-only monospace text area" {
+    let view = preview("file contents".clone())
+    match &view.node {
+        TextArea(p) -> {
+            test.expectEq(p.value.clone(), "file contents")?
+            test.expectEq(p.editable, false)?
+            test.expectEq(p.monospace, true)?
+        }
+        _ -> fail test.failure("expected TextArea")
+    }
+}
+
 test "props defaults" {
     test.expectEq(WindowProps.default().title.clone(), "chino")?
     test.expectEq(BoxProps.default().spacing == Space.Medium, true)?

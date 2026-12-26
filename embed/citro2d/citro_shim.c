@@ -22,6 +22,8 @@ enum { TOP_W = 400, BOTTOM_W = 320, SCREEN_H = 240, HEADER_H = 30, FOOTER_H = 24
 #define TEXT_SCALE 0.5f
 #define TITLE_SCALE 0.68f
 #define STATUS_SCALE 0.62f
+#define MAX_TEXT_BUF_CAP ((size_t)256 * 1024)
+#define MAX_WRAP_TOKEN ((size_t)4096)
 
 typedef enum
 {
@@ -263,8 +265,17 @@ static bool parseMeasureText(C2D_Text* text, const char* s)
     if (C2D_TextParse(text, g_measure_buf, s))
         return true;
     size_t need = strlen(s) + 1;
-    if (need <= g_measure_cap)
+    if (need > MAX_TEXT_BUF_CAP)
+        need = MAX_TEXT_BUF_CAP;
+    if (need <= g_measure_cap) {
+        if (g_measure_cap >= MAX_TEXT_BUF_CAP)
+            return false;
         need = g_measure_cap * 2;
+        if (need > MAX_TEXT_BUF_CAP)
+            need = MAX_TEXT_BUF_CAP;
+    }
+    if (need <= g_measure_cap)
+        return false;
     C2D_TextBuf grown = C2D_TextBufNew(need);
     if (!grown)
         return false;
@@ -319,13 +330,22 @@ static void wrapText(Widget* w, const char* s, float scale, float maxW)
         const char* nl = strchr(p, '\n');
         size_t para    = nl ? (size_t)(nl - p) : strlen(p);
         size_t used    = 0;
-        char* token    = malloc(para + 1);
+        size_t token_cap = para + 1;
+        if (token_cap > MAX_WRAP_TOKEN)
+            token_cap = MAX_WRAP_TOKEN;
+        char* token    = malloc(token_cap);
         while (used < para)
         {
             if (!token)
             {
-                pushLine(w, p + used, para - used);
-                break;
+                size_t chunk = para - used;
+                if (chunk > MAX_WRAP_TOKEN - 1)
+                    chunk = MAX_WRAP_TOKEN - 1;
+                pushLine(w, p + used, chunk);
+                used += chunk;
+                while (used < para && p[used] == ' ')
+                    used++;
+                continue;
             }
             size_t best = 0;
             size_t scan = 0;
@@ -336,12 +356,22 @@ static void wrapText(Widget* w, const char* s, float scale, float maxW)
                     next++;
                 while (used + next < para && p[used + next] != ' ')
                     next++;
-                memcpy(token, p + used, next);
-                token[next] = '\0';
+                size_t copy = next;
+                if (copy >= token_cap) {
+                    copy = token_cap - 1;
+                    while (copy > 1 && (((unsigned char)p[used + copy]) & 0xC0) == 0x80)
+                        copy--;
+                }
+                memcpy(token, p + used, copy);
+                token[copy] = '\0';
                 float tw;
                 measureText(token, scale, &tw, NULL);
                 if (tw > maxW && best > 0)
                     break;
+                if (next > copy) {
+                    best = copy;
+                    break;
+                }
                 best = next;
                 scan = next;
                 if (tw > maxW)
@@ -389,13 +419,18 @@ static void ensureFrameCapacity(void)
 {
     if (!g_frame_overflow)
         return;
-    size_t need = g_frame_cap * 2;
-    C2D_TextBuf grown = C2D_TextBufNew(need);
-    if (grown)
+    if (g_frame_cap < MAX_TEXT_BUF_CAP)
     {
-        C2D_TextBufDelete(g_frame_buf);
-        g_frame_buf = grown;
-        g_frame_cap = need;
+        size_t need = g_frame_cap * 2;
+        if (need > MAX_TEXT_BUF_CAP)
+            need = MAX_TEXT_BUF_CAP;
+        C2D_TextBuf grown = C2D_TextBufNew(need);
+        if (grown)
+        {
+            C2D_TextBufDelete(g_frame_buf);
+            g_frame_buf = grown;
+            g_frame_cap = need;
+        }
     }
     g_frame_overflow = false;
 }

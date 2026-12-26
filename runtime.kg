@@ -5,7 +5,7 @@ import task from std/task
 
 type WakeCallback = alias extern(C) fn(*mut u8) -> Void
 
-/// UI-thread handle shared by every Signal and Inbox of one app; call it only from the UI thread, on hosted backends `Runtime.run` runs setup, handlers and views inside an executor task where `task.spawn` works while embedded loops have no task, start CPU or blocking work with `task.BlockingPool` and post results through an `Inbox`, and a Signal set while a view runs is suppressed and counted by `Runtime.renderViolations`.
+/// UI-thread handle shared by every Signal and Inbox of one app; call it only from the UI thread, on hosted backends `Runtime.run` runs setup, handlers and views inside an executor task where `task.spawn` works while embedded loops have no task, start CPU or blocking work with `task.BlockingPool` and post results through an `Inbox`, and a Signal set while a view runs is suppressed, counted by `Runtime.renderViolations`, and reported once through the render-violation reporter that asserts by default.
 pub type Runtime = {
     /// Requests a backend render of the whole view.
     markDirty fn() -> Void
@@ -16,7 +16,14 @@ pub type Runtime = {
     draining alloc.Local[Bool]
     rendering alloc.Local[Bool]
     render_violations alloc.Local[Int]
+    render_reported alloc.Local[Bool]
+    render_reporter alloc.Local[fn(String) -> Void]
     closed sync.Mutex[Bool]
+}
+
+fn assertRenderViolation(message: String) {
+    let missing: Bool? = None
+    let _ = missing.expect(message)
 }
 
 /// Creates a Runtime with a render callback and optional wake target for inbox posts; `wake` lets another thread ask the backend to render, None waits for the next render, a backend obtains it from the Waker of a `currentThreadExecutor().driver(hook)` that exists only for that Waker and is never polled, and a recovered panic inside an inbox handler leaves `draining` set so the Runtime must be recreated.
@@ -30,6 +37,8 @@ pub fn Runtime.new(markDirty: escaping fn() -> Void, wake: task.Waker?) -> Runti
         draining: alloc.Local.new(false)
         rendering: alloc.Local.new(false)
         render_violations: alloc.Local.new(0)
+        render_reported: alloc.Local.new(false)
+        render_reporter: alloc.Local.new(assertRenderViolation)
         closed: sync.Mutex.new(false)
     }
 }
@@ -45,6 +54,8 @@ pub fn Runtime.newWake(markDirty: escaping fn() -> Void, wakeFn: usize, wakeUd: 
         draining: alloc.Local.new(false)
         rendering: alloc.Local.new(false)
         render_violations: alloc.Local.new(0)
+        render_reported: alloc.Local.new(false)
+        render_reporter: alloc.Local.new(assertRenderViolation)
         closed: sync.Mutex.new(false)
     }
 }
@@ -57,6 +68,11 @@ pub fn Runtime.invalidate(self) {
     if self.rendering.get() {
         let count = self.render_violations.get()
         let _ = self.render_violations.replace(count + 1)
+        if !self.render_reported.get() {
+            let _ = self.render_reported.replace(true)
+            let report = self.render_reporter.get()
+            (report)("chino: Signal.set ran during a view render; move the write into an event or Inbox handler")
+        }
         return
     }
     (self.markDirty)()
@@ -67,10 +83,16 @@ pub fn Runtime.renderViolations(self) -> Int {
     self.render_violations.get()
 }
 
+/// Replaces the reporter called once on the first Signal set during a view; the default asserts with a diagnostic, and apps or tests may install a logging callback instead.
+pub fn Runtime.onRenderViolation(self, report: escaping fn(String) -> Void) {
+    let _ = self.render_reporter.replace(report)
+}
+
 /// Why an inbox could not be created.
 pub type InboxError = | InvalidCapacity
 
 /// Sending side of a bounded FIFO queue that any thread may post to; the UI thread runs each handler before the next render, shutdown delivers queued values before closing, and hosted setup or handlers may start work with `task.spawn` or `task.BlockingPool.run` and post results here, where handlers may set Signals.
+/// A producer that posts every frame wakes the UI and forces a render each frame, so throttling or batching posts within the Inbox capacity is the application's responsibility.
 pub type Inbox[T] = {
     tx sync.Sender[T]
     wake task.Waker?

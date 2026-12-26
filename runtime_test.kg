@@ -204,13 +204,19 @@ test "blocking pool post reaches the handler on drain and rejects after shutdown
     }
 }
 
-test "signal set inside a view is suppressed and counted" {
+test "signal set inside a view is suppressed, counted and reported once" {
     let dirty = sync.Mutex.new(0)
+    let reports = sync.Mutex.new("".clone())
     let rt = Runtime.new(() => {
         dirty.withLock((n: &mut Int) => {
             *n = *n + 1
         })
     }, None)
+    rt.onRenderViolation((message: String) => {
+        reports.withLock((text: &mut String) => {
+            *text = text.concat(message)
+        })
+    })
     let count = rt.signal(0)
     let view = rt.drained(() => {
         count.set(count.get() + 1)
@@ -219,7 +225,11 @@ test "signal set inside a view is suppressed and counted" {
     let _ = view()
     test.expectEq(dirty.withLock((n: &mut Int) => *n), 0)?
     test.expectEq(rt.renderViolations(), 1)?
+    let first = reports.withLock((text: &mut String) => text.clone())
+    test.expectEq(first.contains("Signal.set ran during a view render"), true)?
     let _ = view()
     test.expectEq(dirty.withLock((n: &mut Int) => *n), 0)?
     test.expectEq(rt.renderViolations(), 2)?
+    let after = reports.withLock((text: &mut String) => text.clone())
+    test.expectEq(after, first)?
 }

@@ -8,7 +8,7 @@ pub type Entry = {
     pub dir Bool
 }
 
-/// Result posted from a loader task to the UI Inbox.
+/// Result produced by a loader and delivered to the UI Inbox or applied synchronously on embedded targets.
 pub type Msg =
     | Listed(path: String, entries: Array[Entry])
     | Previewed(path: String, text: String)
@@ -22,7 +22,7 @@ fn joinPath(base: String, name: String) -> String {
     }
 }
 
-/// Creates the filebrowser view; loaders run in a Task when background is true and post through an Inbox.
+/// Creates the filebrowser view; loaders run in a Task and post through an Inbox when background is true, otherwise they apply results synchronously.
 pub fn setupWith(initial: String, list: escaping fn(String) -> Msg, read: escaping fn(String) -> Msg, background: Bool) -> fn(ui.Runtime) -> fn() -> ui.Element {
     (rt: ui.Runtime) => {
         let cwd = rt.signal(initial.clone())

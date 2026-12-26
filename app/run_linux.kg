@@ -10,11 +10,11 @@ pub type Backend =
     | Gtk
     | Qt
 
-/// Launcher options shared by the facade and every backend.
+/// Launcher options accepted by the app facade.
 pub type RunOptions = {
-    /// Default window title used when the view returns no window of its own.
+    /// Default window title used when the view root is not a Window.
     pub title String
-    /// Application identifier used by desktop backends.
+    /// Application identifier forwarded to the selected backend.
     pub application_id String
     /// Initial window width in logical pixels where supported.
     pub width Int

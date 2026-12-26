@@ -379,7 +379,7 @@ pub fn childIdsById(id: Int) -> Array[Int] {
     })
 }
 
-/// Returns whether the Fake node still exists with the given kind and freed state.
+/// Returns whether a Window, Box or Label node still exists with the expected kind and freed state.
 pub fn nodeIs(id: Int, expected: FakeKind, freed: Bool) -> Bool {
     withModel((m: &mut FakeModel) => match m.nodes.with(&id, (node: &FakeNode) => {
         let same = match &node.kind {

@@ -9,7 +9,7 @@ async fn previewTask(read: escaping fn(String) -> Msg, file: String, inbox: ui.I
     let _ = inbox.post(read(file))
 }
 
-/// Loads directory entries in a background Task and posts them to the Inbox.
+/// Loads directory entries in a background Task and posts them to the Inbox when background is true, otherwise applies them synchronously.
 pub fn spawnList(background: Bool, list: escaping fn(String) -> Msg, dir: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
     if background {
         let _ = task.spawn(listTask(list, dir, inbox))
@@ -18,7 +18,7 @@ pub fn spawnList(background: Bool, list: escaping fn(String) -> Msg, dir: String
     }
 }
 
-/// Reads a file preview in a background Task and posts it to the Inbox.
+/// Reads a file preview in a background Task and posts it to the Inbox when background is true, otherwise applies it synchronously.
 pub fn spawnPreview(background: Bool, read: escaping fn(String) -> Msg, file: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
     if background {
         let _ = task.spawn(previewTask(read, file, inbox))

@@ -5,15 +5,15 @@ import reconcile from github.com/kigumi-dev/chino/reconcile
 
 static mut preparedUid: usize = 0
 
-/// Launcher options shared by every backend; fields a toolkit does not expose are ignored.
+/// Launcher options for this backend; fields the toolkit does not expose are ignored.
 pub type RunOptions = {
-    /// Default window title used when the view returns no window of its own.
+    /// Default window title used when the view root is not a Window.
     pub title String
-    /// Application identifier used by desktop toolkits.
+    /// Unused by the embedded toolkit.
     pub application_id String
-    /// Initial window width in logical pixels where supported.
+    /// Unused by the embedded toolkit.
     pub width Int
-    /// Initial window height in logical pixels where supported.
+    /// Unused by the embedded toolkit.
     pub height Int
 }
 

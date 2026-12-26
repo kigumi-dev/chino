@@ -5,9 +5,7 @@ pub type Feature =
     | SplitPane
     | MultilineText
 
-/// Native widget operations a backend provides; handles are opaque pointers owned by the native side.
-/// All methods are called on the UI thread; handles never cross threads.
-/// `boxRemove` only detaches; `widgetFree` releases a detached widget together with the children it still holds.
+/// Native widget operations a backend provides on the UI thread, with opaque native handles that never cross threads, `boxRemove` detaching only, and `widgetFree` releasing a detached widget and any children it still holds.
 pub interface Backend {
     /// Converts a layout spacing to native pixels without touching native state.
     fn spacePx(space: ui.Space) -> i32

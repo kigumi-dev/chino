@@ -5,8 +5,7 @@ import task from std/task
 
 type WakeCallback = alias extern(C) fn(*mut u8) -> Void
 
-/// UI-thread handle shared by every Signal and Inbox of one app; copies refer to the same app.
-/// Call only from the UI thread. Setup, handlers and views run inside the executor task started by `Runtime.run`, so `task.spawn` works there; start CPU or blocking work with `task.BlockingPool` and post results back through an `Inbox`. A Signal set inside a view function is suppressed and counted by `Runtime.renderViolations` instead of re-rendering every frame.
+/// UI-thread handle shared by every Signal and Inbox of one app; call it only from the UI thread, on hosted backends `Runtime.run` runs setup, handlers and views inside an executor task where `task.spawn` works while embedded loops have no task, start CPU or blocking work with `task.BlockingPool` and post results through an `Inbox`, and a Signal set while a view runs is suppressed and counted by `Runtime.renderViolations`.
 pub type Runtime = {
     /// Requests a backend render of the whole view.
     markDirty fn() -> Void
@@ -20,10 +19,7 @@ pub type Runtime = {
     closed sync.Mutex[Bool]
 }
 
-/// Creates a Runtime with a render callback and an optional wake target for inbox posts.
-/// `wake` is how another thread asks the backend to render; None means posts wait for the next render, as on archive targets with no worker threads, where posts come only from the UI thread.
-/// A backend gets `wake` from the Waker of a `currentThreadExecutor().driver(hook)` that exists only for that Waker and is never polled.
-/// A recovered panic inside an inbox handler leaves `draining` set; recreate the Runtime after recovering from such a panic.
+/// Creates a Runtime with a render callback and optional wake target for inbox posts; `wake` lets another thread ask the backend to render, None waits for the next render, a backend obtains it from the Waker of a `currentThreadExecutor().driver(hook)` that exists only for that Waker and is never polled, and a recovered panic inside an inbox handler leaves `draining` set so the Runtime must be recreated.
 pub fn Runtime.new(markDirty: escaping fn() -> Void, wake: task.Waker?) -> Runtime {
     Runtime {
         markDirty: markDirty
@@ -53,7 +49,7 @@ pub fn Runtime.newWake(markDirty: escaping fn() -> Void, wakeFn: usize, wakeUd: 
     }
 }
 
-/// Marks the whole view dirty; every Signal.set or Signal.update calls this. Invalidation is suppressed while Inbox handlers drain and while the view runs; native operations stay limited to the reconciler diff. Call only from the UI thread.
+/// Requests a view render from any Signal change unless Inbox draining, shutdown draining or a `Runtime.drained` view call suppresses it, leaving native operations to the reconciler diff; call only from the UI thread.
 pub fn Runtime.invalidate(self) {
     if self.draining.get() {
         return
@@ -66,7 +62,7 @@ pub fn Runtime.invalidate(self) {
     (self.markDirty)()
 }
 
-/// Returns how many Signal invalidations were suppressed because they ran inside a view function; zero normally, non-zero means the view sets a Signal and would otherwise re-render every frame.
+/// Returns how many Signal invalidations were suppressed because they ran inside a `Runtime.drained` view call, which indicates a view that would otherwise re-render every frame.
 pub fn Runtime.renderViolations(self) -> Int {
     self.render_violations.get()
 }
@@ -74,8 +70,7 @@ pub fn Runtime.renderViolations(self) -> Int {
 /// Why an inbox could not be created.
 pub type InboxError = | InvalidCapacity
 
-/// The sending side of a bounded queue that any thread may post to; the UI thread hands each value to the handler in FIFO order before the next render. Shutdown delivers queued values before closing the queue.
-/// Start work with `task.spawn` from setup or handlers, or with `task.BlockingPool.run` for CPU or blocking work, then post the result here; handlers run on the UI thread and may set Signals.
+/// Sending side of a bounded FIFO queue that any thread may post to; the UI thread runs each handler before the next render, shutdown delivers queued values before closing, and hosted setup or handlers may start work with `task.spawn` or `task.BlockingPool.run` and post results here, where handlers may set Signals.
 pub type Inbox[T] = {
     tx sync.Sender[T]
     wake task.Waker?
@@ -85,8 +80,7 @@ pub type Inbox[T] = {
     closed sync.Mutex[Bool]
 }
 
-/// Creates an Inbox holding up to `capacity` values (1 through sync.maxCapacity); fails before allocation when outside that range. Call only from the UI thread.
-/// `handler` runs on the UI thread and may set Signals; every copy of the Inbox may post from any thread.
+/// Creates an Inbox holding 1 through sync.maxCapacity values (failing with InvalidCapacity otherwise) whose handler runs on the UI thread and may set Signals, and which any thread may post to; call only from the UI thread.
 pub fn Runtime.inbox[T: Send](self, capacity: usize, handler: escaping fn(T) -> Void) -> Result[Inbox[T], InboxError] {
     if capacity == 0 || capacity > sync.maxCapacity {
         return Err(InboxError.InvalidCapacity)
@@ -140,7 +134,7 @@ pub type PostError =
     | Full
     | Closed
 
-/// Queues `value` and wakes the UI thread; any thread may call this. Returns Err(Full) when the queue is full or Err(Closed) once shutdown begins.
+/// Queues `value` and wakes the UI thread when a wake target exists; any thread may call this, returning Err(Full) when full or Err(Closed) once shutdown begins.
 pub fn Inbox[T: Send].post(self, value: T) -> Result[Void, PostError] {
     let outcome: Result[Void, PostError] = self.closed.withLock(move (closed: &mut Bool) => {
         if *closed {
@@ -176,8 +170,7 @@ pub fn Inbox[T: Send].post(self, value: T) -> Result[Void, PostError] {
     }
 }
 
-/// Wraps `view` so queued Inbox values reach their handlers before it runs; the handlers' Signal.set calls do not schedule another render.
-/// Call only from the UI thread; a Signal set inside `view` is suppressed and counted by `Runtime.renderViolations` instead of re-rendering every frame.
+/// Wraps `view` as a backend render hook so queued Inbox handlers run first without scheduling another render, then suppresses and counts via `Runtime.renderViolations` any Signal set inside the view; call only from the UI thread.
 pub(module) fn Runtime.drained(self, view: escaping fn() -> Element) -> fn() -> Element {
     () => {
         self.drainNow()
@@ -188,7 +181,7 @@ pub(module) fn Runtime.drained(self, view: escaping fn() -> Element) -> fn() -> 
     }
 }
 
-/// Delivers every queued Inbox value to its handler now on the UI thread, in registration order; handlers' Signal updates are suppressed, and a backlog left by handlers schedules one render. Call only from the UI thread.
+/// Delivers every queued Inbox value to its handler now on the UI thread in registration order while suppressing handler Signal invalidations, and schedules one render when handlers leave a backlog.
 pub fn Runtime.drainNow(self) {
     let previous = self.draining.replace(true)
     let all = self.drains.with((a: &Array[fn() -> Bool]) => a.clone())
@@ -204,7 +197,7 @@ pub fn Runtime.drainNow(self) {
     }
 }
 
-/// Shuts down every Inbox after the event loop ends: new posts return Err(Closed), values already queued are delivered to their handlers in registration order, and queued values are never discarded; handlers cannot post new values during shutdown. Call only from the UI thread.
+/// Shuts down every Inbox after the event loop ends by rejecting new posts with Err(Closed), delivering already queued values to handlers in registration order rather than discarding them, and refusing posts from handlers; call only from the UI thread.
 pub fn Runtime.shutdown(self) {
     self.closed.withLock((closed: &mut Bool) => {
         *closed = true

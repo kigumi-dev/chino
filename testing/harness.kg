@@ -3,7 +3,7 @@ import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
-/// Owns a mounted Fake-backed reconciler tree; close it to unmount and release state.
+/// Owns a mounted Fake-backed reconciler tree; close it to unmount the tree and clear state.
 /// To reach a `Host` from a test, add `pub fn testHost() -> Host { host }` and `fn main() {}` to a test-only subpackage's `main_hosted.kg`, then import it; `host` is only in scope in an entry file, and the hosted suffix keeps console builds from selecting it.
 pub type Harness = {
     cell alloc.Local[reconcile.State]
@@ -123,7 +123,7 @@ pub fn Harness.dump(self) -> String {
     dump(rootOf(self.cell))
 }
 
-/// Unmounts the tree and releases the harness state.
+/// Unmounts the tree and clears the harness state.
 pub fn Harness.close(self) {
     self.cell.withMut((st: &mut reconcile.State) => reconcile.destroyState[Fake](st))
 }

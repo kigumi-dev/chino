@@ -2,9 +2,9 @@ import test from std/test
 import ui from github.com/kigumi-dev/chino
 import testing from github.com/kigumi-dev/chino/testing
 
-fn testList(dir: String) -> Msg {
+fn testList(generation: Int, dir: String) -> Msg {
     if dir == "/root" {
-        Msg.Listed(path: dir, entries: Array.of(Entry {
+        Msg.Listed(generation, path: dir, entries: Array.of(Entry {
             name: "docs".clone()
             dir: true
         }, Entry {
@@ -12,22 +12,22 @@ fn testList(dir: String) -> Msg {
             dir: false
         }))
     } else if dir == "/root/docs" {
-        Msg.Listed(path: dir, entries: Array.of(Entry {
+        Msg.Listed(generation, path: dir, entries: Array.of(Entry {
             name: "guide.md".clone()
             dir: false
         }))
     } else {
-        Msg.Failed(path: dir, why: "no such directory")
+        Msg.Failed(generation, path: dir, why: "no such directory")
     }
 }
 
-fn testRead(file: String) -> Msg {
+fn testRead(generation: Int, file: String) -> Msg {
     if file == "/root/docs/guide.md" {
-        Msg.Previewed(path: file, text: "guide contents".clone())
+        Msg.Previewed(generation, path: file, text: "guide contents".clone())
     } else if file == "/root/readme.txt" {
-        Msg.Previewed(path: file, text: "readme contents".clone())
+        Msg.Previewed(generation, path: file, text: "readme contents".clone())
     } else {
-        Msg.Failed(path: file, why: "no such file")
+        Msg.Failed(generation, path: file, why: "no such file")
     }
 }
 

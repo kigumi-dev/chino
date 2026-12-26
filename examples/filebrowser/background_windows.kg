@@ -1,28 +1,54 @@
 import task from std/task
 import ui from github.com/kigumi-dev/chino
 
-async fn listTask(list: escaping fn(String) -> Msg, dir: String, inbox: ui.Inbox[Msg]) {
-    let _ = inbox.post(list(dir))
+async fn listTask(list: escaping fn(Int, String) -> Msg, generation: Int, dir: String, inbox: ui.Inbox[Msg]) {
+    let mut done = false
+    for !done {
+        match inbox.post(list(generation, dir.clone())) {
+            Ok(_) -> {
+                done = true
+            }
+            Err(ui.PostError.Full) -> {
+                await task.yieldNow()
+            }
+            Err(ui.PostError.Closed) -> {
+                done = true
+            }
+        }
+    }
 }
 
-async fn previewTask(read: escaping fn(String) -> Msg, file: String, inbox: ui.Inbox[Msg]) {
-    let _ = inbox.post(read(file))
+async fn previewTask(read: escaping fn(Int, String) -> Msg, generation: Int, file: String, inbox: ui.Inbox[Msg]) {
+    let mut done = false
+    for !done {
+        match inbox.post(read(generation, file.clone())) {
+            Ok(_) -> {
+                done = true
+            }
+            Err(ui.PostError.Full) -> {
+                await task.yieldNow()
+            }
+            Err(ui.PostError.Closed) -> {
+                done = true
+            }
+        }
+    }
 }
 
 /// Loads directory entries in a background Task and posts them to the Inbox when background is true, otherwise applies them synchronously.
-pub fn spawnList(background: Bool, list: escaping fn(String) -> Msg, dir: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
+pub fn spawnList(background: Bool, generation: Int, list: escaping fn(Int, String) -> Msg, dir: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
     if background {
-        let _ = task.spawn(listTask(list, dir, inbox))
+        let _ = task.spawn(listTask(list, generation, dir, inbox))
     } else {
-        apply(list(dir))
+        apply(list(generation, dir))
     }
 }
 
 /// Reads a file preview in a background Task and posts it to the Inbox when background is true, otherwise applies it synchronously.
-pub fn spawnPreview(background: Bool, read: escaping fn(String) -> Msg, file: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
+pub fn spawnPreview(background: Bool, generation: Int, read: escaping fn(Int, String) -> Msg, file: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
     if background {
-        let _ = task.spawn(previewTask(read, file, inbox))
+        let _ = task.spawn(previewTask(read, generation, file, inbox))
     } else {
-        apply(read(file))
+        apply(read(generation, file))
     }
 }

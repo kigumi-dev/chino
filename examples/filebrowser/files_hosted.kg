@@ -2,9 +2,9 @@ import {Files} from std/fs
 import {Path} from std/path
 
 /// Lists directory entries for the filebrowser loader.
-pub fn loadEntries(files: Files, dir: String) -> Msg {
-    let p = Path.fromString(dir.clone()) || return Msg.Failed(path: dir, why: "bad path")
-    let items = files.list(p) || return Msg.Failed(path: dir, why: "cannot list")
+pub fn loadEntries(files: Files, generation: Int, dir: String) -> Msg {
+    let p = Path.fromString(dir.clone()) || return Msg.Failed(generation, path: dir, why: "bad path")
+    let items = files.list(p) || return Msg.Failed(generation, path: dir, why: "cannot list")
     let mut out = Array.empty[Entry]()
     for it in items {
         let name = it.fileName()
@@ -13,12 +13,12 @@ pub fn loadEntries(files: Files, dir: String) -> Msg {
             dir: files.isDir(it) || false
         })
     }
-    Msg.Listed(path: dir, entries: out)
+    Msg.Listed(generation, path: dir, entries: out)
 }
 
 /// Reads a file for the preview pane.
-pub fn loadPreview(files: Files, file: String) -> Msg {
-    let p = Path.fromString(file.clone()) || return Msg.Failed(path: file, why: "bad path")
-    let text = files.read(p) || return Msg.Failed(path: file, why: "cannot read")
-    Msg.Previewed(path: file, text: text)
+pub fn loadPreview(files: Files, generation: Int, file: String) -> Msg {
+    let p = Path.fromString(file.clone()) || return Msg.Failed(generation, path: file, why: "bad path")
+    let text = files.read(p) || return Msg.Failed(generation, path: file, why: "cannot read")
+    Msg.Previewed(generation, path: file, text: text)
 }

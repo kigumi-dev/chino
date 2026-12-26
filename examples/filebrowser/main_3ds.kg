@@ -1,6 +1,6 @@
-fn sampleList(dir: String) -> Msg {
+fn sampleList(generation: Int, dir: String) -> Msg {
     if dir == "/" {
-        Msg.Listed(path: dir, entries: Array.of(Entry {
+        Msg.Listed(generation, path: dir, entries: Array.of(Entry {
             name: "docs".clone()
             dir: true
         }, Entry {
@@ -8,22 +8,22 @@ fn sampleList(dir: String) -> Msg {
             dir: false
         }))
     } else if dir == "/docs" {
-        Msg.Listed(path: dir, entries: Array.of(Entry {
+        Msg.Listed(generation, path: dir, entries: Array.of(Entry {
             name: "guide.md".clone()
             dir: false
         }))
     } else {
-        Msg.Failed(path: dir, why: "no such directory")
+        Msg.Failed(generation, path: dir, why: "no such directory")
     }
 }
 
-fn sampleRead(file: String) -> Msg {
+fn sampleRead(generation: Int, file: String) -> Msg {
     if file == "/docs/guide.md" {
-        Msg.Previewed(path: file, text: "Chino filebrowser guide.".clone())
+        Msg.Previewed(generation, path: file, text: "Chino filebrowser guide.".clone())
     } else if file == "/readme.txt" {
-        Msg.Previewed(path: file, text: "Chino filebrowser sample.".clone())
+        Msg.Previewed(generation, path: file, text: "Chino filebrowser sample.".clone())
     } else {
-        Msg.Failed(path: file, why: "no such file")
+        Msg.Failed(generation, path: file, why: "no such file")
     }
 }
 

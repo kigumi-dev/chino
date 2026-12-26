@@ -8,5 +8,5 @@ fn main(host: Host) -> Void! {
     } else {
         cwd
     }
-    runExample(initial, (dir: String) => loadEntries(files, dir), (file: String) => loadPreview(files, file))
+    runExample(initial, (generation: Int, dir: String) => loadEntries(files, generation, dir), (generation: Int, file: String) => loadPreview(files, generation, file))
 }

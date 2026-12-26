@@ -1,6 +1,6 @@
 import embed from github.com/kigumi-dev/chino/embed
 
 /// Runs the filebrowser example on the embedded toolkit backend.
-pub fn runExample(initial: String, list: escaping fn(String) -> Msg, read: escaping fn(String) -> Msg) -> Void! {
+pub fn runExample(initial: String, list: escaping fn(Int, String) -> Msg, read: escaping fn(Int, String) -> Msg) -> Void! {
     embed.run(setupWith(initial, list, read, false))
 }

@@ -1,3 +1,4 @@
+import alloc from std/alloc
 import ui from github.com/kigumi-dev/chino
 
 /// One directory entry shown in the list.
@@ -10,9 +11,9 @@ pub type Entry = {
 
 /// Result produced by a loader and delivered to the UI Inbox or applied synchronously on embedded targets.
 pub type Msg =
-    | Listed(path: String, entries: Array[Entry])
-    | Previewed(path: String, text: String)
-    | Failed(path: String, why: String)
+    | Listed(generation: Int, path: String, entries: Array[Entry])
+    | Previewed(generation: Int, path: String, text: String)
+    | Failed(generation: Int, path: String, why: String)
 
 fn joinPath(base: String, name: String) -> String {
     if base.endsWith("/") {
@@ -23,34 +24,53 @@ fn joinPath(base: String, name: String) -> String {
 }
 
 /// Creates the filebrowser view; loaders run in a Task and post through an Inbox when background is true, otherwise they apply results synchronously.
-pub fn setupWith(initial: String, list: escaping fn(String) -> Msg, read: escaping fn(String) -> Msg, background: Bool) -> fn(ui.Runtime) -> fn() -> ui.Element {
+pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: escaping fn(Int, String) -> Msg, background: Bool) -> fn(ui.Runtime) -> fn() -> ui.Element {
     (rt: ui.Runtime) => {
         let cwd = rt.signal(initial.clone())
         let entries = rt.signal(Array.empty[Entry]())
         let status = rt.signal("ready")
         let preview = rt.signal("")
+        let request_gen = alloc.Local.new(0)
+        let nextGeneration = () => {
+            let gen = request_gen.get() + 1
+            let _ = request_gen.replace(gen)
+            gen
+        }
         let apply = (m: Msg) => {
+            let current = request_gen.get()
             match m {
-                Msg.Listed(p, es) -> {
-                    entries.set(es)
-                    status.set("loaded ${p}")
+                Msg.Listed(gen, p, es) -> {
+                    if gen == current {
+                        entries.set(es)
+                        status.set("loaded ${p}")
+                    }
                 }
-                Msg.Previewed(p, t) -> {
-                    preview.set(t)
-                    status.set("previewed ${p}")
+                Msg.Previewed(gen, p, t) -> {
+                    if gen == current {
+                        preview.set(t)
+                        status.set("previewed ${p}")
+                    }
                 }
-                Msg.Failed(p, w) -> {
-                    status.set("${w}: ${p}")
+                Msg.Failed(gen, p, w) -> {
+                    if gen == current {
+                        status.set("${w}: ${p}")
+                    }
                 }
             }
         }
         let inbox = rt.inbox(8, apply).expect("filebrowser inbox")
         let go = (dir: String) => {
+            let gen = nextGeneration()
             cwd.set(dir.clone())
             status.set("loading ${dir}")
-            spawnList(background, list, dir, inbox, apply)
+            spawnList(background, gen, list, dir, inbox, apply)
         }
-        spawnList(background, list, initial, inbox, apply)
+        let openPreview = (file: String) => {
+            let gen = nextGeneration()
+            status.set("loading ${file}")
+            spawnPreview(background, gen, read, file, inbox, apply)
+        }
+        go(initial)
         () => {
             let rows = entries.with((es: &Array[Entry]) => {
                 let mut rows = Array.empty[ui.Element]()
@@ -69,8 +89,7 @@ pub fn setupWith(initial: String, list: escaping fn(String) -> Msg, read: escapi
                         if isDir {
                             go(full)
                         } else {
-                            status.set("loading ${full}")
-                            spawnPreview(background, read, full, inbox, apply)
+                            openPreview(full)
                         }
                     })))
                 }

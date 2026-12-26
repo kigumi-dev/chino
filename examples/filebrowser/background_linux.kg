@@ -1,10 +1,10 @@
 import task from std/task
 import ui from github.com/kigumi-dev/chino
 
-async fn listTask(list: escaping fn(Int, String) -> Msg, generation: Int, dir: String, inbox: ui.Inbox[Msg]) {
+async fn listTask(loader: Loader, generation: Int, dir: String, inbox: ui.Inbox[Msg]) {
     let mut done = false
     for !done {
-        match inbox.post(list(generation, dir.clone())) {
+        match inbox.post((loader.call)(generation, dir.clone())) {
             Ok(_) -> {
                 done = true
             }
@@ -18,10 +18,10 @@ async fn listTask(list: escaping fn(Int, String) -> Msg, generation: Int, dir: S
     }
 }
 
-async fn previewTask(read: escaping fn(Int, String) -> Msg, generation: Int, file: String, inbox: ui.Inbox[Msg]) {
+async fn previewTask(loader: Loader, generation: Int, file: String, inbox: ui.Inbox[Msg]) {
     let mut done = false
     for !done {
-        match inbox.post(read(generation, file.clone())) {
+        match inbox.post((loader.call)(generation, file.clone())) {
             Ok(_) -> {
                 done = true
             }
@@ -38,7 +38,8 @@ async fn previewTask(read: escaping fn(Int, String) -> Msg, generation: Int, fil
 /// Loads directory entries in a background Task and posts them to the Inbox when background is true, otherwise applies them synchronously.
 pub fn spawnList(background: Bool, generation: Int, list: escaping fn(Int, String) -> Msg, dir: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
     if background {
-        let _ = task.spawn(listTask(list, generation, dir, inbox))
+        let loader = Loader { call: list }
+        let _ = task.spawn(listTask(loader, generation, dir, inbox))
     } else {
         apply(list(generation, dir))
     }
@@ -47,7 +48,8 @@ pub fn spawnList(background: Bool, generation: Int, list: escaping fn(Int, Strin
 /// Reads a file preview in a background Task and posts it to the Inbox when background is true, otherwise applies it synchronously.
 pub fn spawnPreview(background: Bool, generation: Int, read: escaping fn(Int, String) -> Msg, file: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
     if background {
-        let _ = task.spawn(previewTask(read, generation, file, inbox))
+        let loader = Loader { call: read }
+        let _ = task.spawn(previewTask(loader, generation, file, inbox))
     } else {
         apply(read(generation, file))
     }

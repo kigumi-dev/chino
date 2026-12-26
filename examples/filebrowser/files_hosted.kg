@@ -1,24 +1,99 @@
 import {Files} from std/fs
 import {Path} from std/path
 
-/// Lists directory entries for the filebrowser loader.
+/// Maximum bytes loaded for a file preview.
+pub const previewLimit: usize = 64 * 1024
+
+fn decodePreview(buffer: Array[u8], truncated: Bool) -> String {
+    let bytes = Bytes.fromArray(&buffer)
+    let mut i: usize = 0
+    for i < bytes.len() {
+        if (bytes.get(i) || 1) == 0 {
+            return "binary file".clone()
+        }
+        i += 1
+    }
+    if truncated {
+        let mut drop: usize = 0
+        for drop < 4 && drop < bytes.len() {
+            let candidate = bytes.slice(0, bytes.len() - drop) || bytes
+            match String.fromBytes(candidate) {
+                Ok(text) -> return text + "\n… (truncated)"
+                Err(_) -> {}
+            }
+            drop += 1
+        }
+        "binary file".clone()
+    } else {
+        match String.fromBytes(bytes) {
+            Ok(text) -> text
+            Err(_) -> "binary file".clone()
+        }
+    }
+}
+
+/// Lists directory entries for the filebrowser loader, bounded to maxEntries entries with a trailing more row.
 pub fn loadEntries(files: Files, generation: Int, dir: String) -> Msg {
-    let p = Path.fromString(dir.clone()) || return Msg.Failed(generation, path: dir, why: "bad path")
-    let items = files.list(p) || return Msg.Failed(generation, path: dir, why: "cannot list")
+    let p = match Path.fromString(dir.clone()) {
+        Ok(path) -> path
+        Err(e) -> return Msg.Failed(generation, path: dir, why: e.message())
+    }
+    let mut items = match files.list(p) {
+        Ok(items) -> items
+        Err(e) -> return Msg.Failed(generation, path: dir, why: e.message())
+    }
+    let truncated = items.len() > maxEntries
+    let limit = if truncated {
+        maxEntries - 1
+    } else {
+        items.len()
+    }
     let mut out = Array.empty[Entry]()
-    for it in items {
+    let mut count: usize = 0
+    for count < limit {
+        let it = items.takeAt(0) || return Msg.Failed(generation, path: dir, why: "directory entry vanished")
         let name = it.fileName()
+        let is_dir = match files.isDir(it) {
+            Ok(value) -> value
+            Err(e) -> return Msg.Failed(generation, path: dir, why: e.message())
+        }
         out.push(Entry {
             name: name
-            dir: files.isDir(it) || false
+            dir: is_dir
+        })
+        count += 1
+    }
+    if truncated {
+        out.push(Entry {
+            name: moreLabel.clone()
+            dir: false
         })
     }
     Msg.Listed(generation, path: dir, entries: out)
 }
 
-/// Reads a file for the preview pane.
+/// Reads a bounded, binary-sniffed preview for the preview pane.
 pub fn loadPreview(files: Files, generation: Int, file: String) -> Msg {
-    let p = Path.fromString(file.clone()) || return Msg.Failed(generation, path: file, why: "bad path")
-    let text = files.read(p) || return Msg.Failed(generation, path: file, why: "cannot read")
-    Msg.Previewed(generation, path: file, text: text)
+    let p = match Path.fromString(file.clone()) {
+        Ok(path) -> path
+        Err(e) -> return Msg.Failed(generation, path: file, why: e.message())
+    }
+    let mut handle = match files.open(p) {
+        Ok(value) -> value
+        Err(e) -> return Msg.Failed(generation, path: file, why: e.message())
+    }
+    let mut buffer = Array.empty[u8]()
+    let read_count = match handle.read(&mut buffer, previewLimit + 1) {
+        Ok(n) -> n
+        Err(e) -> return Msg.Failed(generation, path: file, why: e.message())
+    }
+    match handle.close() {
+        Ok(_) -> {}
+        Err(e) -> return Msg.Failed(generation, path: file, why: e.message())
+    }
+    let truncated = read_count > previewLimit
+    if truncated {
+        buffer.truncate(previewLimit)
+    }
+    Msg.Previewed(generation, path: file, text: decodePreview(buffer, truncated))
 }

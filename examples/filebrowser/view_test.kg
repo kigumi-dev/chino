@@ -1,4 +1,6 @@
+import sync from std/sync
 import test from std/test
+import time from std/time
 import ui from github.com/kigumi-dev/chino
 import testing from github.com/kigumi-dev/chino/testing
 
@@ -47,4 +49,170 @@ test "filebrowser navigates into a directory and previews a file" {
     test.expectEq(text.contains("guide contents"), true)?
     test.expectEq(text.contains("previewed /root/docs/guide.md"), true)?
     app.close()
+}
+
+fn waitForStatus(app: testing.Harness, rt: ui.Runtime, want: &String) -> Bool {
+    for _ in 0..1000 {
+        rt.drainNow()
+        let _ = app.render()
+        if app.dump().contains(want) {
+            return true
+        }
+        time.sleep(time.Duration.millis(1))
+    }
+    false
+}
+
+fn manyEntries(generation: Int, dir: String) -> Msg {
+    let mut entries = Array.empty[Entry]()
+    for i in 0..(maxEntries + 5) {
+        entries.push(Entry {
+            name: "f${i}".clone()
+            dir: false
+        })
+    }
+    Msg.Listed(generation, path: dir, entries: entries)
+}
+
+test "filebrowser caps entries, normalizes paths and navigates to parent" {
+    let rt = ui.Runtime.new(() => {}, None)
+    let createView = setupWith("//root//".clone(), testList, testRead, false)
+    let app = testing.Harness.new(createView(rt))
+    let docs = app.findButton("docs".clone()).expect("docs entry")
+    test.expectEq(app.click(&docs), true)?
+    test.expectEq(app.dump().contains("guide.md"), true)?
+    let field = app.findField("".clone()).expect("path field")
+    test.expectEq(app.typeText(&field, "/root//docs/".clone()), true)?
+    test.expectEq(app.submit(&field), true)?
+    test.expectEq(app.dump().contains("loaded /root/docs"), true)?
+    let parent = app.findButton("..".clone()).expect("parent entry")
+    test.expectEq(app.click(&parent), true)?
+    test.expectEq(app.dump().contains("readme.txt"), true)?
+    app.close()
+
+    let many = testing.Harness.new(setupWith("/many".clone(), manyEntries, testRead, false)(rt))
+    let text = many.dump()
+    test.expectEq(text.contains("f0"), true)?
+    test.expectEq(text.contains("f${maxEntries - 2}"), true)?
+    test.expectEq(text.contains("f${maxEntries - 1}"), false)?
+    test.expectEq(text.contains(moreLabel.clone()), true)?
+    many.close()
+}
+
+test "filebrowser preview decoding detects binaries and truncation" {
+    let mut hello = Array.empty[u8]()
+    "hello".bytes().appendTo(&mut hello)
+    test.expectEq(decodePreview(hello, false), "hello")?
+    test.expectEq(decodePreview(Array.of(104, 0), false), "binary file")?
+    test.expectEq(decodePreview(Array.of(255), false), "binary file")?
+    let truncated = decodePreview(Array.of(104, 105), true)
+    test.expectEq(truncated.contains("hi"), true)?
+    test.expectEq(truncated.contains("truncated"), true)?
+}
+
+fn runRaceBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg, read: escaping fn(Int, String) -> Msg, release: sync.Mutex[Bool], started: sync.Mutex[Bool]) -> Void! {
+    let createView = setupWith("/root".clone(), list, read, true)
+    let app = testing.Harness.new(createView(rt))
+    test.expectEq(waitForStatus(app, rt, "loaded /root".clone()), true)?
+    let field = app.findField("".clone()).expect("path field")
+    test.expectEq(app.typeText(&field, "/slow".clone()), true)?
+    test.expectEq(app.submit(&field), true)?
+    let mut waits = 0
+    for !started.withLock((flag: &mut Bool) => *flag) && waits < 1000 {
+        time.sleep(time.Duration.millis(1))
+        waits += 1
+    }
+    test.expectEq(started.withLock((flag: &mut Bool) => *flag), true)?
+    test.expectEq(app.typeText(&field, "/root/docs".clone()), true)?
+    test.expectEq(app.submit(&field), true)?
+    test.expectEq(waitForStatus(app, rt, "loaded /root/docs".clone()), true)?
+    release.withLock((flag: &mut Bool) => {
+        *flag = true
+    })
+    for _ in 0..20 {
+        rt.drainNow()
+        let _ = app.render()
+        time.sleep(time.Duration.millis(1))
+    }
+    let after_race = app.dump()
+    test.expectEq(after_race.contains("guide.md"), true)?
+    test.expectEq(after_race.contains("stale"), false)?
+    test.expectEq(after_race.contains("loaded /root/docs"), true)?
+    test.expectEq(app.typeText(&field, "/missing".clone()), true)?
+    test.expectEq(app.submit(&field), true)?
+    test.expectEq(waitForStatus(app, rt, "no such directory: /missing".clone()), true)?
+    test.expectEq(app.typeText(&field, "/root".clone()), true)?
+    test.expectEq(app.submit(&field), true)?
+    test.expectEq(waitForStatus(app, rt, "loaded /root".clone()), true)?
+    let readme = app.findButton("readme.txt".clone()).expect("readme entry")
+    test.expectEq(app.click(&readme), true)?
+    test.expectEq(waitForStatus(app, rt, "permission denied: /root/readme.txt".clone()), true)?
+    rt.shutdown()
+    app.close()
+    Ok(())
+}
+
+test "filebrowser background tasks drop stale results and surface failures" {
+    let rt = ui.Runtime.new(() => {}, None)
+    let release = sync.Mutex.new(false)
+    let started = sync.Mutex.new(false)
+    let list = (generation: Int, dir: String) => {
+        if dir == "/slow" {
+            started.withLock((flag: &mut Bool) => {
+                *flag = true
+            })
+            for !release.withLock((flag: &mut Bool) => *flag) {}
+            Msg.Listed(generation, path: dir, entries: Array.of(Entry {
+                name: "stale".clone()
+                dir: false
+            }))
+        } else if dir == "/root" || dir == "/root/docs" {
+            testList(generation, dir)
+        } else {
+            Msg.Failed(generation, path: dir, why: "no such directory")
+        }
+    }
+    let read = (generation: Int, file: String) => {
+        if file == "/root/docs/guide.md" {
+            Msg.Previewed(generation, path: file, text: "guide contents".clone())
+        } else if file == "/root/readme.txt" {
+            Msg.Failed(generation, path: file, why: "permission denied")
+        } else {
+            Msg.Failed(generation, path: file, why: "no such file")
+        }
+    }
+    rt.run(() => runRaceBody(rt, list, read, release, started))?
+    rt.shutdown()
+}
+
+fn runBurstBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg) -> Void! {
+    let createView = setupWith("/burst0".clone(), list, testRead, true)
+    let app = testing.Harness.new(createView(rt))
+    test.expectEq(waitForStatus(app, rt, "loaded /burst0".clone()), true)?
+    let field = app.findField("".clone()).expect("path field")
+    for i in 1..=20 {
+        test.expectEq(app.typeText(&field, "/burst${i}".clone()), true)?
+        test.expectEq(app.submit(&field), true)?
+    }
+    test.expectEq(waitForStatus(app, rt, "loaded /burst20".clone()), true)?
+    test.expectEq(app.dump().contains("loaded /burst20"), true)?
+    rt.shutdown()
+    app.close()
+    Ok(())
+}
+
+test "filebrowser background bursts recover from a full inbox" {
+    let rt = ui.Runtime.new(() => {}, None)
+    let list = (generation: Int, dir: String) => {
+        if dir.startsWith("/burst") {
+            Msg.Listed(generation, path: dir, entries: Array.of(Entry {
+                name: dir.clone()
+                dir: false
+            }))
+        } else {
+            Msg.Failed(generation, path: dir, why: "missing")
+        }
+    }
+    rt.run(() => runBurstBody(rt, list))?
+    rt.shutdown()
 }

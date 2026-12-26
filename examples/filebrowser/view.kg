@@ -1,6 +1,12 @@
 import alloc from std/alloc
 import ui from github.com/kigumi-dev/chino
 
+/// Maximum number of directory entries shown before a trailing "more" row.
+pub const maxEntries: usize = 100
+
+/// Label of the trailing row shown when a directory has more than maxEntries entries.
+pub const moreLabel: String = "more entries not shown"
+
 /// One directory entry shown in the list.
 pub type Entry = {
     /// Display name of the entry.
@@ -15,18 +21,83 @@ pub type Msg =
     | Previewed(generation: Int, path: String, text: String)
     | Failed(generation: Int, path: String, why: String)
 
+/// Loader callbacks must capture only Send state so background tasks can move between workers.
+/// Safety: the filebrowser loader closures capture only Send capabilities and Mutex values.
+@unsafeGuarantee(Send, Sync)
+type Loader = resource {
+    call fn(Int, String) -> Msg
+}
+
+fn normalizePath(path: String) -> String {
+    if path.isEmpty() {
+        return "/".clone()
+    }
+    let mut out = path
+    for out.contains("//") {
+        out = out.replace("//".clone(), "/".clone())
+    }
+    for out.len() > 1 && out.endsWith("/") {
+        out = out.sliceBytes(0, out.len() - 1) || "/".clone()
+    }
+    out
+}
+
+fn parentPath(path: String) -> String {
+    let clean = normalizePath(path)
+    let bytes = clean.bytes()
+    let mut end = bytes.len()
+    for end > 1 && (bytes.get(end - 1) || 1) == 47 {
+        end -= 1
+    }
+    let mut cut = end
+    for cut > 0 && (bytes.get(cut - 1) || 1) != 47 {
+        cut -= 1
+    }
+    if cut <= 1 {
+        "/".clone()
+    } else {
+        clean.sliceBytes(0, cut - 1) || "/".clone()
+    }
+}
+
 fn joinPath(base: String, name: String) -> String {
     if base.endsWith("/") {
-        base + name
+        normalizePath(base + name)
     } else {
-        base + "/" + name
+        normalizePath(base + "/" + name)
     }
+}
+
+fn limitEntries(entries: Array[Entry]) -> Array[Entry] {
+    if entries.len() <= maxEntries {
+        return entries
+    }
+    let keep = maxEntries - 1
+    let mut out = Array.empty[Entry]()
+    let mut i: usize = 0
+    for i < keep {
+        let entry = entries.with(i, (e: &Entry) => Entry {
+            name: e.name.clone()
+            dir: e.dir
+        }).unwrapOr(Entry {
+            name: "".clone()
+            dir: false
+        })
+        out.push(entry)
+        i += 1
+    }
+    out.push(Entry {
+        name: moreLabel.clone()
+        dir: false
+    })
+    out
 }
 
 /// Creates the filebrowser view; loaders run in a Task and post through an Inbox when background is true, otherwise they apply results synchronously.
 pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: escaping fn(Int, String) -> Msg, background: Bool) -> fn(ui.Runtime) -> fn() -> ui.Element {
     (rt: ui.Runtime) => {
-        let cwd = rt.signal(initial.clone())
+        let start = normalizePath(initial)
+        let cwd = rt.signal(start.clone())
         let entries = rt.signal(Array.empty[Entry]())
         let status = rt.signal("ready")
         let preview = rt.signal("")
@@ -41,7 +112,7 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
             match m {
                 Msg.Listed(gen, p, es) -> {
                     if gen == current {
-                        entries.set(es)
+                        entries.set(limitEntries(es))
                         status.set("loaded ${p}")
                     }
                 }
@@ -60,20 +131,25 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
         }
         let inbox = rt.inbox(8, apply).expect("filebrowser inbox")
         let go = (dir: String) => {
+            let clean = normalizePath(dir)
             let gen = nextGeneration()
-            cwd.set(dir.clone())
-            status.set("loading ${dir}")
-            spawnList(background, gen, list, dir, inbox, apply)
+            cwd.set(clean.clone())
+            status.set("loading ${clean}")
+            spawnList(background, gen, list, clean, inbox, apply)
         }
         let openPreview = (file: String) => {
+            let clean = normalizePath(file)
             let gen = nextGeneration()
-            status.set("loading ${file}")
-            spawnPreview(background, gen, read, file, inbox, apply)
+            status.set("loading ${clean}")
+            spawnPreview(background, gen, read, clean, inbox, apply)
         }
-        go(initial)
+        go(start)
         () => {
             let rows = entries.with((es: &Array[Entry]) => {
                 let mut rows = Array.empty[ui.Element]()
+                rows.push(ui.keyed(ui.Key.KeyStr("..".clone()), ui.button("..".clone(), () => {
+                    go(parentPath(cwd.cloned()))
+                })))
                 for i in 0..es.len() {
                     let entry = es.with(i, (e: &Entry) => Entry {
                         name: e.name.clone()
@@ -84,14 +160,18 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
                     })
                     let name = entry.name
                     let isDir = entry.dir
-                    rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button(name.clone(), () => {
-                        let full = joinPath(cwd.cloned(), name.clone())
-                        if isDir {
-                            go(full)
-                        } else {
-                            openPreview(full)
-                        }
-                    })))
+                    if name == moreLabel {
+                        rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.text(name.clone())))
+                    } else {
+                        rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button(name.clone(), () => {
+                            let full = joinPath(cwd.cloned(), name.clone())
+                            if isDir {
+                                go(full)
+                            } else {
+                                openPreview(full)
+                            }
+                        })))
+                    }
                 }
                 rows
             })

@@ -203,8 +203,11 @@ pub(module) fn Runtime.drained(self, view: escaping fn() -> Element) -> fn() -> 
     }
 }
 
-/// Delivers every queued Inbox value to its handler now on the UI thread in registration order while suppressing handler Signal invalidations, and schedules one render when handlers leave a backlog.
+/// Delivers every queued Inbox value to its handler now on the UI thread in registration order while suppressing handler Signal invalidations, ignores calls made during a render or an active drain so recursion cannot bypass the per-inbox cap, and schedules one render when handlers leave a backlog.
 pub fn Runtime.drainNow(self) {
+    if self.draining.get() || self.rendering.get() {
+        return
+    }
     let previous = self.draining.replace(true)
     let all = self.drains.with((a: &Array[fn() -> Bool]) => a.clone())
     let mut more = false

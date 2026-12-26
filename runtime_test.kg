@@ -195,7 +195,7 @@ test "blocking pool post reaches the handler on drain and rejects after shutdown
         Err(_) -> fail test.failure("blocking pool task failed")
     }
     test.expectEq(seen.withLock((n: &mut Int) => *n), 0)?
-    rt.drainNow()
+    test.expectEq(rt.drainNow(), true)?
     test.expectEq(seen.withLock((n: &mut Int) => *n), 7)?
     rt.shutdown()
     match inbox.post(8) {
@@ -325,6 +325,8 @@ test "drainNow ignores reentrant calls from handlers" {
     let rt = Runtime.new(() => {}, None)
     let active = sync.Mutex.new(0)
     let max_active = sync.Mutex.new(0)
+    let reentrant_result = sync.Mutex.new(true)
+    let delivered = sync.Mutex.new(0)
     let inbox = openInbox(rt.inbox(2, (value: Int) => {
         let depth = active.withLock((n: &mut Int) => {
             *n = *n + 1
@@ -335,8 +337,14 @@ test "drainNow ignores reentrant calls from handlers" {
                 *m = depth
             }
         })
+        delivered.withLock((sum: &mut Int) => {
+            *sum = *sum + value
+        })
         if value == 1 {
-            rt.drainNow()
+            let drained = rt.drainNow()
+            reentrant_result.withLock((result: &mut Bool) => {
+                *result = drained
+            })
         }
         active.withLock((n: &mut Int) => {
             *n = *n - 1
@@ -348,6 +356,8 @@ test "drainNow ignores reentrant calls from handlers" {
             Err(_) -> fail test.failure("expected queued post")
         }
     }
-    rt.drainNow()
+    test.expectEq(rt.drainNow(), true)?
+    test.expectEq(reentrant_result.withLock((result: &mut Bool) => *result), false)?
     test.expectEq(max_active.withLock((m: &mut Int) => *m), 1)?
+    test.expectEq(delivered.withLock((sum: &mut Int) => *sum), 3)?
 }

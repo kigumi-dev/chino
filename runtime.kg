@@ -10,7 +10,8 @@ type WakeCallback = alias extern(C) fn(*mut u8) -> Void
 /// Hosted backends run setup, handlers and views inside an executor task, so `task.spawn` works there.
 /// Embedded loops have no executor task.
 /// Start CPU or blocking work with `task.BlockingPool` and post results through an `Inbox`.
-/// A Signal set while a view runs is suppressed, counted by `Runtime.renderViolations` and reported once through the render-violation reporter.
+/// A Signal set while a view runs is suppressed and counted by `Runtime.renderViolations`.
+/// It is reported once per Runtime lifetime through the render-violation reporter.
 /// The default reporter asserts.
 pub type Runtime = {
     /// Requests a backend render of the whole view.
@@ -36,7 +37,10 @@ fn assertRenderViolation(message: String) {
 /// A wake target lets another thread ask the backend to render.
 /// Without one, the backend renders on its own loop.
 /// A backend obtains the Waker from a `currentThreadExecutor().driver(hook)` that exists only for that Waker and is never polled.
-/// A recovered panic inside an Inbox handler leaves `draining` set, so recreate the Runtime.
+/// A recovered panic inside an Inbox handler leaves `draining` set.
+/// Later values stay queued in their Inboxes.
+/// Shutdown delivers those queued values.
+/// Recreate the Runtime for later renders.
 pub fn Runtime.new(markDirty: escaping fn() -> Void, wake: task.Waker?) -> Runtime {
     Runtime {
         markDirty: markDirty
@@ -96,7 +100,8 @@ pub fn Runtime.renderViolations(self) -> Int {
     self.render_violations.get()
 }
 
-/// Replaces the reporter called once on the first Signal set during a view.
+/// Replaces the reporter called on the first Signal set during a view.
+/// It runs at most once in the Runtime's lifetime.
 /// The default asserts with a diagnostic.
 /// Apps and tests may install a logging callback instead.
 pub fn Runtime.onRenderViolation(self, report: escaping fn(String) -> Void) {
@@ -225,7 +230,7 @@ pub fn Inbox[T: Send].post(self, value: T) -> Result[Void, PostError] {
 /// Call only from the UI thread.
 pub(module) fn Runtime.drained(self, view: escaping fn() -> Element) -> fn() -> Element {
     () => {
-        self.drainNow()
+        let _ = self.drainNow()
         let previous = self.rendering.replace(true)
         let element = view()
         let _ = self.rendering.replace(previous)
@@ -235,11 +240,15 @@ pub(module) fn Runtime.drained(self, view: escaping fn() -> Element) -> fn() -> 
 
 /// Delivers queued Inbox values to their handlers now on the UI thread in registration order.
 /// Handler Signal invalidations are suppressed.
-/// Calls made during a render or active drain return immediately so recursion cannot bypass the per-inbox cap.
+/// Returns false during a render or active drain so recursion cannot bypass the per-inbox cap.
+/// Returns true when the drain ran.
 /// Handlers that leave a backlog schedule one render.
-pub fn Runtime.drainNow(self) {
+/// A handler panic drops that value and leaves later values queued in their Inboxes.
+/// The Runtime stays in draining mode, so later drainNow calls return false.
+/// Shutdown still delivers the remaining queued values.
+pub fn Runtime.drainNow(self) -> Bool {
     if self.draining.get() || self.rendering.get() {
-        return
+        return false
     }
     let previous = self.draining.replace(true)
     let all = self.drains.with((a: &Array[fn() -> Bool]) => a.clone())
@@ -253,6 +262,7 @@ pub fn Runtime.drainNow(self) {
     if more {
         self.invalidate()
     }
+    true
 }
 
 /// Shuts down every Inbox after the event loop ends.

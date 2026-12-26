@@ -53,7 +53,7 @@ test "filebrowser navigates into a directory and previews a file" {
 
 fn waitForStatus(app: testing.Harness, rt: ui.Runtime, want: &String) -> Bool {
     for _ in 0..1000 {
-        rt.drainNow()
+        let _ = rt.drainNow()
         let _ = app.render()
         if app.dump().contains(want) {
             return true
@@ -130,7 +130,7 @@ fn runRaceBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg, read: esca
         *flag = true
     })
     for _ in 0..20 {
-        rt.drainNow()
+        let _ = rt.drainNow()
         let _ = app.render()
         time.sleep(time.Duration.millis(1))
     }

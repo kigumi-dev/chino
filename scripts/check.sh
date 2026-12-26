@@ -73,9 +73,27 @@ check_embedder_symbols() {
     fi
 }
 
-for manifest in examples/*/mod.kg; do
-    example_dir="$(dirname "$manifest")"
-    if grep -q '^Embedder ' "$manifest" || grep -Rq --include='*.kg' 'github.com/kigumi-dev/chino/embed' "$example_dir"; then
+manifest_for_package() {
+    local dir="$1"
+    while [[ -n "$dir" ]]; do
+        if [[ -f "$dir/mod.kg" ]]; then
+            printf '%s\n' "$dir/mod.kg"
+            return
+        fi
+        if [[ "$dir" == "." || "$dir" == "/" ]]; then
+            break
+        fi
+        dir="$(dirname "$dir")"
+    done
+    printf '%s\n' ""
+}
+
+for package_dir in examples/*/ tools/*/; do
+    [[ -d "$package_dir" ]] || continue
+    package_dir="${package_dir%/}"
+    manifest="$(manifest_for_package "$package_dir")"
+    [[ -n "$manifest" ]] || continue
+    if grep -q '^Embedder ' "$manifest" || grep -Rq --include='*.kg' 'github.com/kigumi-dev/chino/embed' "$package_dir"; then
         check_embedder_symbols "$manifest"
     fi
 done

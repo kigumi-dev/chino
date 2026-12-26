@@ -15,8 +15,8 @@ pub type Entry = {
     pub name String
     /// Whether the entry is a directory.
     pub dir Bool
-    /// Whether inspecting the entry failed.
-    pub unreadable Bool
+    /// Error from inspecting the entry, or None when readable.
+    pub error String?
 }
 
 /// Result produced by a loader and delivered to the UI Inbox or applied synchronously on embedded targets.
@@ -62,11 +62,14 @@ fn cloneEntries(entries: &Array[Entry]) -> Array[Entry] {
         let entry = entries.with(i, (e: &Entry) => Entry {
             name: e.name.clone()
             dir: e.dir
-            unreadable: e.unreadable
+            error: match e.error {
+                Some(reason) -> Some(reason.clone())
+                None -> None
+            }
         }).unwrapOr(Entry {
             name: "".clone()
             dir: false
-            unreadable: false
+            error: None
         })
         copied.push(entry)
     }
@@ -169,11 +172,14 @@ fn limitEntries(entries: Array[Entry]) -> Array[Entry] {
         let entry = items.with(i, (e: &Entry) => Entry {
             name: e.name.clone()
             dir: e.dir
-            unreadable: e.unreadable
+            error: match e.error {
+                Some(reason) -> Some(reason.clone())
+                None -> None
+            }
         }).unwrapOr(Entry {
             name: "".clone()
             dir: false
-            unreadable: false
+            error: None
         })
         out.push(entry)
         i += 1
@@ -181,7 +187,7 @@ fn limitEntries(entries: Array[Entry]) -> Array[Entry] {
     out.push(Entry {
         name: moreLabel.clone()
         dir: false
-        unreadable: false
+        error: None
     })
     out
 }
@@ -261,31 +267,38 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
                     let entry = es.with(i, (e: &Entry) => Entry {
                         name: e.name.clone()
                         dir: e.dir
-                        unreadable: e.unreadable
+                        error: match e.error {
+                            Some(reason) -> Some(reason.clone())
+                            None -> None
+                        }
                     }).unwrapOr(Entry {
                         name: "".clone()
                         dir: false
-                        unreadable: false
+                        error: None
                     })
                     let name = entry.name
                     let isDir = entry.dir
-                    let unreadable = entry.unreadable
-                    if name == moreLabel || unreadable {
-                        let label = if unreadable {
-                            "${name} (unreadable)"
-                        } else {
-                            name.clone()
-                        }
-                        rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.text(label)))
-                    } else {
-                        rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button(name.clone(), () => {
+                    match entry.error {
+                        Some(reason) -> {
                             let full = joinPath(cwd.cloned(), name.clone())
-                            if isDir {
-                                go(full)
+                            rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button("${name} (unreadable)", () => {
+                                status.set("${reason}: ${full}")
+                            })))
+                        }
+                        None -> {
+                            if name == moreLabel {
+                                rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.text(name.clone())))
                             } else {
-                                openPreview(full)
+                                rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button(name.clone(), () => {
+                                    let full = joinPath(cwd.cloned(), name.clone())
+                                    if isDir {
+                                        go(full)
+                                    } else {
+                                        openPreview(full)
+                                    }
+                                })))
                             }
-                        })))
+                        }
                     }
                 }
                 rows

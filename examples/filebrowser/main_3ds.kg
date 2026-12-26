@@ -3,17 +3,17 @@ fn sampleList(generation: Int, dir: String) -> Msg {
         Msg.Listed(generation, path: dir, entries: Array.of(Entry {
             name: "docs".clone()
             dir: true
-            unreadable: false
+            error: None
         }, Entry {
             name: "readme.txt".clone()
             dir: false
-            unreadable: false
+            error: None
         }))
     } else if dir == "/docs" {
         Msg.Listed(generation, path: dir, entries: Array.of(Entry {
             name: "guide.md".clone()
             dir: false
-            unreadable: false
+            error: None
         }))
     } else {
         Msg.ListFailed(generation, path: dir, why: "no such directory")

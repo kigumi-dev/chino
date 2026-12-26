@@ -67,14 +67,14 @@ pub fn loadEntries(files: Files, generation: Int, dir: String) -> Msg {
                 out.push(Entry {
                     name: name
                     dir: is_dir
-                    unreadable: false
+                    error: None
                 })
             }
-            Err(_) -> {
+            Err(e) -> {
                 out.push(Entry {
                     name: name
                     dir: false
-                    unreadable: true
+                    error: Some(e.message())
                 })
             }
         }
@@ -84,7 +84,7 @@ pub fn loadEntries(files: Files, generation: Int, dir: String) -> Msg {
         out.push(Entry {
             name: moreLabel.clone()
             dir: false
-            unreadable: false
+            error: None
         })
     }
     Msg.Listed(generation, path: dir, entries: out)

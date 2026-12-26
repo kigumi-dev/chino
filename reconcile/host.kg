@@ -11,9 +11,19 @@ pub fn withCStr[R](text: &String, f: fn(*const u8) -> R) -> R {
     }
 }
 
-/// Keep the Pin alive while the native loop holds `pin.ptr()`.
-pub fn pinState() -> ffi.Pin[alloc.Shared[State]] {
-    ffi.Pin.new(alloc.Shared.new(createState()))
+/// Pinned reconciler state owned by a backend launcher; keep it alive while the native loop runs.
+pub type PinnedState = resource {
+    pin ffi.Pin[alloc.Shared[State]]
+}
+
+/// Returns the stable state pointer passed to native callbacks.
+pub fn PinnedState.ptr(self) -> *mut u8 {
+    self.pin.ptr()
+}
+
+/// Creates the pinned state for one app loop.
+pub fn pinState() -> PinnedState {
+    PinnedState { pin: ffi.Pin.new(alloc.Shared.new(createState())) }
 }
 
 /// Installs the view builder behind the pinned state pointer.

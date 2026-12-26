@@ -9,7 +9,7 @@ type WakeCallback = alias extern(C) fn(*mut u8) -> Void
 /// Call only from the UI thread. Setup, handlers and views run inside the executor task started by `Runtime.run`, so `task.spawn` works there; start CPU or blocking work with `task.BlockingPool` and post results back through an `Inbox`. A Signal set inside a view function is suppressed and counted by `Runtime.renderViolations` instead of re-rendering every frame.
 pub type Runtime = {
     /// Requests a backend render of the whole view.
-    pub markDirty fn() -> Void
+    markDirty fn() -> Void
     wake task.Waker?
     wake_fn usize
     wake_ud usize
@@ -178,7 +178,7 @@ pub fn Inbox[T: Send].post(self, value: T) -> Result[Void, PostError] {
 
 /// Wraps `view` so queued Inbox values reach their handlers before it runs; the handlers' Signal.set calls do not schedule another render.
 /// Call only from the UI thread; a Signal set inside `view` is suppressed and counted by `Runtime.renderViolations` instead of re-rendering every frame.
-pub fn Runtime.drained(self, view: escaping fn() -> Element) -> fn() -> Element {
+pub(module) fn Runtime.drained(self, view: escaping fn() -> Element) -> fn() -> Element {
     () => {
         self.drainNow()
         let previous = self.rendering.replace(true)

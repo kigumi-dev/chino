@@ -60,6 +60,22 @@ for example in "${examples[@]}"; do
     fi
 done
 
+check_embedder_symbols() {
+    local mod="$1"
+    local want="$tmp/embed-symbols.want"
+    local got="$tmp/embed-symbols.got"
+    grep -oE 'fn kg_tk_[a-z0-9_]+' embed/bindings.kg | awk '{print $2}' | sort -u >"$want"
+    grep -oE 'symbol: "kg_tk_[a-z0-9_]+"' "$mod" | cut -d'"' -f2 | sort -u >"$got"
+    if ! diff -u "$want" "$got" >"$tmp/embed-symbols.diff"; then
+        echo "check.sh: Embedder symbols in $mod do not match embed/bindings.kg" >&2
+        cat "$tmp/embed-symbols.diff" >&2
+        exit 1
+    fi
+}
+
+check_embedder_symbols examples/embed_demo/mod.kg
+check_embedder_symbols examples/todo/mod.kg
+
 mapfile -t sources < <(find . -name '*.kg' -not -path './.git/*' | sort)
 "$KIGUMI" fmt --check "${sources[@]}"
 "$KIGUMI" check --format json .

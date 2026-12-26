@@ -3,7 +3,7 @@ import {Map} from std/map
 import ui from github.com/kigumi-dev/chino
 
 /// Kind of a live native node in the mounted tree.
-pub type LiveKind =
+pub(module) type LiveKind =
     | WindowLive
     | BoxLive
     | ScrolledLive
@@ -11,57 +11,57 @@ pub type LiveKind =
     | LeafLive
 
 /// Native node and its mounted children.
-pub type Live = {
+pub(module) type Live = {
     /// Unique node id in the node table.
-    pub mut id Int
+    pub(module) mut id Int
     /// Backend handle owned by this live node.
-    pub mut native *mut u8
+    pub(module) mut native *mut u8
     /// Native child container handle, or null for leaves.
-    pub mut container *mut u8
+    pub(module) mut container *mut u8
     /// Mounted children in native order.
-    pub mut kids Array[Live]
+    pub(module) mut kids Array[Live]
     /// Kind of native node.
-    pub mut kind LiveKind
+    pub(module) mut kind LiveKind
     /// Requested grow override; None leaves the backend default.
-    pub mut grow Bool?
+    pub(module) mut grow Bool?
 }
 
 /// Native handle and current event callbacks for a node.
-pub type NodeRec = {
+pub(module) type NodeRec = {
     /// Backend handle owned by the live tree.
-    pub mut native *mut u8
+    pub(module) mut native *mut u8
     /// Current click callback for the node.
-    pub mut on_click fn() -> Void
+    pub(module) mut on_click fn() -> Void
     /// Current text-change callback for the node.
-    pub mut on_text fn(String) -> Void
+    pub(module) mut on_text fn(String) -> Void
     /// Current bool-change callback for the node.
-    pub mut on_bool fn(Bool) -> Void
+    pub(module) mut on_bool fn(Bool) -> Void
     /// Current submit callback for the node.
-    pub mut on_submit fn(String) -> Void
+    pub(module) mut on_submit fn(String) -> Void
 }
 
 /// Monotonic node ids and their handler records.
-pub type NodeTable = {
+pub(module) type NodeTable = {
     /// Next node id to allocate.
-    pub mut next_id Int
+    pub(module) mut next_id Int
     /// Handler records keyed by node id.
-    pub mut entries Map[Int, NodeRec]
+    pub(module) mut entries Map[Int, NodeRec]
 }
 
-/// Reconciler state for one mounted app.
-pub type State = {
+/// Reconciler state for one mounted app; obtained only through `pinState`.
+pub(module) type State = {
     /// View builder installed by setView.
-    pub mut view_fn fn() -> ui.Element
+    pub(module) mut view_fn fn() -> ui.Element
     /// Predicate consulted before the window closes.
-    pub mut can_close fn() -> Bool
+    pub(module) mut can_close fn() -> Bool
     /// Previously rendered element tree, if any.
-    pub mut prev ui.Element?
+    pub(module) mut prev ui.Element?
     /// Currently mounted live tree, if any.
-    pub mut live Live?
+    pub(module) mut live Live?
     /// Node id and handler table.
-    pub mut nodes NodeTable
+    pub(module) mut nodes NodeTable
     /// Whether the host has activated this state.
-    pub mut activated Bool
+    pub(module) mut activated Bool
 }
 
 fn emptyView() -> ui.Element {
@@ -79,7 +79,7 @@ fn nullMut() -> *mut u8 {
 }
 
 /// Creates an inactive reconciler state with empty tables.
-pub fn createState() -> State {
+pub(module) fn createState() -> State {
     State {
         view_fn: emptyView
         can_close: allowClose
@@ -94,7 +94,7 @@ pub fn createState() -> State {
 }
 
 /// Allocates a node id and handler record for a native handle.
-pub fn allocNode(nodes: &mut NodeTable, native: *mut u8) -> Int {
+pub(module) fn allocNode(nodes: &mut NodeTable, native: *mut u8) -> Int {
     let id = nodes.next_id
     nodes.next_id += 1
     nodes.entries.set(id, NodeRec {
@@ -108,7 +108,7 @@ pub fn allocNode(nodes: &mut NodeTable, native: *mut u8) -> Int {
 }
 
 /// Updates click, text, and bool callbacks for a node id.
-pub fn setHandlers(nodes: &mut NodeTable, id: Int, click: escaping fn() -> Void, text: escaping fn(String) -> Void, b: escaping fn(Bool) -> Void) {
+pub(module) fn setHandlers(nodes: &mut NodeTable, id: Int, click: escaping fn() -> Void, text: escaping fn(String) -> Void, b: escaping fn(Bool) -> Void) {
     let old_submit = match nodes.entries.with(&id, (rec: &NodeRec) => rec.on_submit) {
         Some(handler) -> handler
         None -> ui.nopText
@@ -128,7 +128,7 @@ pub fn setHandlers(nodes: &mut NodeTable, id: Int, click: escaping fn() -> Void,
 }
 
 /// Updates the submit callback for a node id.
-pub fn setSubmitHandler(nodes: &mut NodeTable, id: Int, submit: escaping fn(String) -> Void) {
+pub(module) fn setSubmitHandler(nodes: &mut NodeTable, id: Int, submit: escaping fn(String) -> Void) {
     let current = nodes.entries.with(&id, (rec: &NodeRec) => NodeRec {
         native: rec.native
         on_click: rec.on_click
@@ -151,12 +151,12 @@ pub fn setSubmitHandler(nodes: &mut NodeTable, id: Int, submit: escaping fn(Stri
 }
 
 /// Removes the handler record for a node id.
-pub fn removeNode(nodes: &mut NodeTable, id: Int) {
+pub(module) fn removeNode(nodes: &mut NodeTable, id: Int) {
     nodes.entries.remove(&id)
 }
 
 /// Returns the handler record for a node, or no-ops when missing.
-pub fn getNodeRec(st: &State, node: Int) -> NodeRec {
+pub(module) fn getNodeRec(st: &State, node: Int) -> NodeRec {
     st.nodes.entries.with(&node, (rec: &NodeRec) => NodeRec {
         native: rec.native
         on_click: rec.on_click
@@ -1021,7 +1021,7 @@ fn destroyLive[B: Backend](live: Live, nodes: &mut NodeTable) {
 }
 
 /// Returns the installed view builder when activated.
-pub fn viewToRender(st: &State) -> (fn() -> ui.Element)? {
+pub(module) fn viewToRender(st: &State) -> (fn() -> ui.Element)? {
     if !st.activated {
         return None
     }
@@ -1029,12 +1029,12 @@ pub fn viewToRender(st: &State) -> (fn() -> ui.Element)? {
 }
 
 /// Normalizes a raw root element for rendering.
-pub fn rootElement(raw: ui.Element) -> ui.Element {
+pub(module) fn rootElement(raw: ui.Element) -> ui.Element {
     ui.normalizeRoot(raw)
 }
 
 /// Reconciles and applies a new element tree in one UI batch; trees deeper than 512 are rejected with a panic.
-pub fn commitRender[B: Backend](st: &mut State, ud: *mut u8, newEl: ui.Element) {
+pub(module) fn commitRender[B: Backend](st: &mut State, ud: *mut u8, newEl: ui.Element) {
     ui.checkDepth(&newEl)
     B.syncBegin()
     let oldElOpt = st.prev.take()
@@ -1084,7 +1084,7 @@ pub fn commitRender[B: Backend](st: &mut State, ud: *mut u8, newEl: ui.Element) 
 }
 
 /// Unmounts the live tree and clears reconciler state.
-pub fn destroyState[B: Backend](st: &mut State) {
+pub(module) fn destroyState[B: Backend](st: &mut State) {
     match st.live.take() {
         Some(live) -> destroyLive[B](live, &mut st.nodes)
         None -> {}

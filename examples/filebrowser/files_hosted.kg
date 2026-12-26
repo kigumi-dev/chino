@@ -36,11 +36,11 @@ fn decodePreview(buffer: Array[u8], truncated: Bool) -> String {
 pub fn loadEntries(files: Files, generation: Int, dir: String) -> Msg {
     let p = match Path.fromString(dir.clone()) {
         Ok(path) -> path
-        Err(e) -> return Msg.Failed(generation, path: dir, why: e.message())
+        Err(e) -> return Msg.ListFailed(generation, path: dir, why: e.message())
     }
     let mut items = match files.list(p) {
         Ok(items) -> items
-        Err(e) -> return Msg.Failed(generation, path: dir, why: e.message())
+        Err(e) -> return Msg.ListFailed(generation, path: dir, why: e.message())
     }
     let truncated = items.len() > maxEntries
     let limit = if truncated {
@@ -51,11 +51,11 @@ pub fn loadEntries(files: Files, generation: Int, dir: String) -> Msg {
     let mut out = Array.empty[Entry]()
     let mut count: usize = 0
     for count < limit {
-        let it = items.takeAt(0) || return Msg.Failed(generation, path: dir, why: "directory entry vanished")
+        let it = items.takeAt(0) || return Msg.ListFailed(generation, path: dir, why: "directory entry vanished")
         let name = it.fileName()
         let is_dir = match files.isDir(it) {
             Ok(value) -> value
-            Err(e) -> return Msg.Failed(generation, path: dir, why: e.message())
+            Err(e) -> return Msg.ListFailed(generation, path: dir, why: e.message())
         }
         out.push(Entry {
             name: name
@@ -76,20 +76,20 @@ pub fn loadEntries(files: Files, generation: Int, dir: String) -> Msg {
 pub fn loadPreview(files: Files, generation: Int, file: String) -> Msg {
     let p = match Path.fromString(file.clone()) {
         Ok(path) -> path
-        Err(e) -> return Msg.Failed(generation, path: file, why: e.message())
+        Err(e) -> return Msg.PreviewFailed(generation, path: file, why: e.message())
     }
     let mut handle = match files.open(p) {
         Ok(value) -> value
-        Err(e) -> return Msg.Failed(generation, path: file, why: e.message())
+        Err(e) -> return Msg.PreviewFailed(generation, path: file, why: e.message())
     }
     let mut buffer = Array.empty[u8]()
     let read_count = match handle.read(&mut buffer, previewLimit + 1) {
         Ok(n) -> n
-        Err(e) -> return Msg.Failed(generation, path: file, why: e.message())
+        Err(e) -> return Msg.PreviewFailed(generation, path: file, why: e.message())
     }
     match handle.close() {
         Ok(_) -> {}
-        Err(e) -> return Msg.Failed(generation, path: file, why: e.message())
+        Err(e) -> return Msg.PreviewFailed(generation, path: file, why: e.message())
     }
     let truncated = read_count > previewLimit
     if truncated {

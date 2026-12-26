@@ -19,7 +19,8 @@ pub type Entry = {
 pub type Msg =
     | Listed(generation: Int, path: String, entries: Array[Entry])
     | Previewed(generation: Int, path: String, text: String)
-    | Failed(generation: Int, path: String, why: String)
+    | ListFailed(generation: Int, path: String, why: String)
+    | PreviewFailed(generation: Int, path: String, why: String)
 
 /// Loader callbacks must capture only Send state so background tasks can move between workers.
 /// Safety: the filebrowser loader closures capture only Send capabilities and Mutex values.
@@ -103,29 +104,39 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
         let entries = rt.signal(Array.empty[Entry]())
         let status = rt.signal("ready")
         let preview = rt.signal("")
-        let request_gen = alloc.Local.new(0)
-        let nextGeneration = () => {
-            let gen = request_gen.get() + 1
-            let _ = request_gen.replace(gen)
+        let list_gen = alloc.Local.new(0)
+        let preview_gen = alloc.Local.new(0)
+        let nextListGeneration = () => {
+            let gen = list_gen.get() + 1
+            let _ = list_gen.replace(gen)
+            gen
+        }
+        let nextPreviewGeneration = () => {
+            let gen = preview_gen.get() + 1
+            let _ = preview_gen.replace(gen)
             gen
         }
         let apply = (m: Msg) => {
-            let current = request_gen.get()
             match m {
                 Msg.Listed(gen, p, es) -> {
-                    if gen == current {
+                    if gen == list_gen.get() {
                         entries.set(limitEntries(es))
                         status.set("loaded ${p}")
                     }
                 }
                 Msg.Previewed(gen, p, t) -> {
-                    if gen == current {
+                    if gen == preview_gen.get() {
                         preview.set(t)
                         status.set("previewed ${p}")
                     }
                 }
-                Msg.Failed(gen, p, w) -> {
-                    if gen == current {
+                Msg.ListFailed(gen, p, w) -> {
+                    if gen == list_gen.get() {
+                        status.set("${w}: ${p}")
+                    }
+                }
+                Msg.PreviewFailed(gen, p, w) -> {
+                    if gen == preview_gen.get() {
                         status.set("${w}: ${p}")
                     }
                 }
@@ -134,14 +145,15 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
         let inbox = rt.inbox(8, apply).expect("filebrowser inbox")
         let go = (dir: String) => {
             let clean = normalizePath(dir)
-            let gen = nextGeneration()
+            let gen = nextListGeneration()
+            let _ = nextPreviewGeneration()
             cwd.set(clean.clone())
             status.set("loading ${clean}")
             spawnList(background, gen, list, clean, inbox, apply)
         }
         let openPreview = (file: String) => {
             let clean = normalizePath(file)
-            let gen = nextGeneration()
+            let gen = nextPreviewGeneration()
             status.set("loading ${clean}")
             spawnPreview(background, gen, read, clean, inbox, apply)
         }

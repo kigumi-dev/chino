@@ -19,7 +19,7 @@ fn testList(generation: Int, dir: String) -> Msg {
             dir: false
         }))
     } else {
-        Msg.Failed(generation, path: dir, why: "no such directory")
+        Msg.ListFailed(generation, path: dir, why: "no such directory")
     }
 }
 
@@ -29,7 +29,7 @@ fn testRead(generation: Int, file: String) -> Msg {
     } else if file == "/root/readme.txt" {
         Msg.Previewed(generation, path: file, text: "readme contents".clone())
     } else {
-        Msg.Failed(generation, path: file, why: "no such file")
+        Msg.PreviewFailed(generation, path: file, why: "no such file")
     }
 }
 
@@ -169,19 +169,81 @@ test "filebrowser background tasks drop stale results and surface failures" {
         } else if dir == "/root" || dir == "/root/docs" {
             testList(generation, dir)
         } else {
-            Msg.Failed(generation, path: dir, why: "no such directory")
+            Msg.ListFailed(generation, path: dir, why: "no such directory")
         }
     }
     let read = (generation: Int, file: String) => {
         if file == "/root/docs/guide.md" {
             Msg.Previewed(generation, path: file, text: "guide contents".clone())
         } else if file == "/root/readme.txt" {
-            Msg.Failed(generation, path: file, why: "permission denied")
+            Msg.PreviewFailed(generation, path: file, why: "permission denied")
         } else {
-            Msg.Failed(generation, path: file, why: "no such file")
+            Msg.PreviewFailed(generation, path: file, why: "no such file")
         }
     }
     rt.run(() => runRaceBody(rt, list, read, release, started))?
+    rt.shutdown()
+}
+
+fn runPreviewDuringListBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg, read: escaping fn(Int, String) -> Msg, started: sync.Mutex[Bool], release: sync.Mutex[Bool]) -> Void! {
+    let createView = setupWith("/root".clone(), list, read, true)
+    let app = testing.Harness.new(createView(rt))
+    test.expectEq(waitForStatus(app, rt, "loaded /root".clone()), true)?
+    let field = app.findField("".clone()).expect("path field")
+    test.expectEq(app.typeText(&field, "/slow".clone()), true)?
+    test.expectEq(app.submit(&field), true)?
+    let mut waits = 0
+    for !started.withLock((flag: &mut Bool) => *flag) && waits < 1000 {
+        time.sleep(time.Duration.millis(1))
+        waits += 1
+    }
+    test.expectEq(started.withLock((flag: &mut Bool) => *flag), true)?
+    let _ = app.render()
+    let readme = app.findButton("readme.txt".clone()).expect("readme entry")
+    test.expectEq(app.click(&readme), true)?
+    test.expectEq(waitForStatus(app, rt, "previewed /slow/readme.txt".clone()), true)?
+    release.withLock((flag: &mut Bool) => {
+        *flag = true
+    })
+    test.expectEq(waitForStatus(app, rt, "loaded /slow".clone()), true)?
+    let dump = app.dump()
+    test.expectEq(dump.contains("kept"), true)?
+    test.expectEq(dump.contains("slow preview"), true)?
+    rt.shutdown()
+    app.close()
+    Ok(())
+}
+
+test "filebrowser preview does not drop an in-flight listing" {
+    let rt = ui.Runtime.new(() => {}, None)
+    let started = sync.Mutex.new(false)
+    let release = sync.Mutex.new(false)
+    let list = (generation: Int, dir: String) => {
+        if dir == "/root" {
+            testList(generation, dir)
+        } else if dir == "/slow" {
+            started.withLock((flag: &mut Bool) => {
+                *flag = true
+            })
+            for !release.withLock((flag: &mut Bool) => *flag) {
+                time.sleep(time.Duration.millis(1))
+            }
+            Msg.Listed(generation, path: dir, entries: Array.of(Entry {
+                name: "kept".clone()
+                dir: false
+            }))
+        } else {
+            Msg.ListFailed(generation, path: dir, why: "no such directory")
+        }
+    }
+    let read = (generation: Int, file: String) => {
+        if file == "/slow/readme.txt" {
+            Msg.Previewed(generation, path: file, text: "slow preview".clone())
+        } else {
+            Msg.PreviewFailed(generation, path: file, why: "no such file")
+        }
+    }
+    rt.run(() => runPreviewDuringListBody(rt, list, read, started, release))?
     rt.shutdown()
 }
 
@@ -210,7 +272,7 @@ test "filebrowser background bursts recover from a full inbox" {
                 dir: false
             }))
         } else {
-            Msg.Failed(generation, path: dir, why: "missing")
+            Msg.ListFailed(generation, path: dir, why: "missing")
         }
     }
     rt.run(() => runBurstBody(rt, list))?

@@ -13,7 +13,7 @@ fn sampleList(generation: Int, dir: String) -> Msg {
             dir: false
         }))
     } else {
-        Msg.Failed(generation, path: dir, why: "no such directory")
+        Msg.ListFailed(generation, path: dir, why: "no such directory")
     }
 }
 
@@ -23,7 +23,7 @@ fn sampleRead(generation: Int, file: String) -> Msg {
     } else if file == "/readme.txt" {
         Msg.Previewed(generation, path: file, text: "Chino filebrowser sample.".clone())
     } else {
-        Msg.Failed(generation, path: file, why: "no such file")
+        Msg.PreviewFailed(generation, path: file, why: "no such file")
     }
 }
 

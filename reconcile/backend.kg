@@ -5,7 +5,10 @@ pub type Feature =
     | SplitPane
     | MultilineText
 
-/// Native widget operations a backend provides on the UI thread, with opaque native handles that never cross threads, `boxRemove` detaching only, and `widgetFree` releasing a detached widget and any children it still holds.
+/// Native widget operations a backend provides on the UI thread.
+/// Handles are opaque native pointers that never cross threads.
+/// `boxRemove` only detaches a child.
+/// `widgetFree` releases a detached widget and any children it still holds.
 pub interface Backend {
     /// Converts a layout spacing to native pixels without touching native state.
     fn spacePx(space: ui.Space) -> i32
@@ -97,7 +100,8 @@ pub interface Backend {
     /// Enables or disables a widget owned by the caller.
     fn widgetSetEnabled(w: *mut u8, enabled: Bool)
 
-    /// Hint; asks the backend to focus an attached widget. Backends may ignore focus.
+    /// Hint; asks the backend to focus an attached widget.
+    /// Backends may ignore focus.
     fn widgetFocus(w: *mut u8)
 
     /// Hint; asks the backend to let an attached widget grow along its parent's main axis.
@@ -112,7 +116,8 @@ pub interface Backend {
     /// Sets the entry text while the handle is alive.
     fn entrySetText(entry: *mut u8, text: &String)
 
-    /// Returns a copy of the entry text, or None when unavailable; the native buffer is valid only until the next call to this method.
+    /// Returns a copy of the entry text, or None when unavailable.
+    /// The native buffer is valid only until the next call to this method.
     fn entryText(entry: *mut u8) -> String?
 
     /// Sets the placeholder text while the handle is alive.
@@ -130,7 +135,8 @@ pub interface Backend {
     /// Hint; backends may ignore `monospace`.
     fn textAreaSet(area: *mut u8, props: &ui.TextAreaProps)
 
-    /// Returns a copy of the text-area text, or None when unavailable; the native buffer is valid only until the next call to this method.
+    /// Returns a copy of the text-area text, or None when unavailable.
+    /// The native buffer is valid only until the next call to this method.
     fn textAreaText(area: *mut u8) -> String?
 
     /// Registers the UI-thread text-change callback for node.

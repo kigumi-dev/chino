@@ -83,37 +83,50 @@ done
 check_public_docs() {
     local report="$tmp/public-docs.log"
     if ! awk '
-        FNR == 1 { pending = 0; in_iface = 0 }
-        /^[[:space:]]*\/\/\// { pending = 1; next }
+        FNR == 1 { pending = 0; in_iface = 0; bare_pub = 0 }
+        /^[[:space:]]*\/\/\// { pending = 1; bare_pub = 0; next }
         /^[[:space:]]*@[A-Za-z_]/ && pending { next }
-        /^[[:space:]]*$/ { pending = 0; next }
-        /^[[:space:]]*pub[[:space:](]/ {
+        /^[[:space:]]*$/ { pending = 0; bare_pub = 0; next }
+        /^[[:space:]]*pub[[:space:]]*$/ || /^[[:space:]]*pub[[:space:](]/ {
             if (!pending) {
-                print FILENAME ":" FNR ": public item lacks a /// doc comment: " $0
+                if ($0 ~ /^[[:space:]]*pub[[:space:]]*$/) {
+                    print FILENAME ":" FNR ": bare pub lacks a /// doc comment: " $0
+                } else {
+                    print FILENAME ":" FNR ": public item lacks a /// doc comment: " $0
+                }
                 bad = 1
             }
             pending = 0
+            bare_pub = ($0 ~ /^[[:space:]]*pub[[:space:]]*$/)
             if ($0 ~ /^[[:space:]]*pub[[:space:]]+interface[[:space:]]/) {
                 in_iface = 1
             }
             next
         }
+        bare_pub && /^[[:space:]]*interface[[:space:]]/ {
+            in_iface = 1
+            bare_pub = 0
+            pending = 0
+            next
+        }
         in_iface {
-            if (/^[[:space:]]*fn[[:space:]]/) {
-                if (!pending) {
-                    print FILENAME ":" FNR ": interface item lacks a /// doc comment: " $0
-                    bad = 1
-                }
-                pending = 0
-                next
-            }
             if (/^[[:space:]]*}/) {
                 in_iface = 0
                 pending = 0
                 next
             }
+            if (/^[[:space:]]*\/\//) {
+                pending = 0
+                next
+            }
+            if (!pending) {
+                print FILENAME ":" FNR ": interface item lacks a /// doc comment: " $0
+                bad = 1
+            }
+            pending = 0
+            next
         }
-        { pending = 0 }
+        { pending = 0; bare_pub = 0 }
         END { exit bad ? 1 : 0 }
     ' "${doc_sources[@]}" >"$report"; then
         cat "$report" >&2

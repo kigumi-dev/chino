@@ -93,7 +93,9 @@ fn limitEntries(entries: Array[Entry]) -> Array[Entry] {
     out
 }
 
-/// Creates the filebrowser view; loaders run in a Task and post through an Inbox when background is true, otherwise they apply results synchronously.
+/// Creates the filebrowser view.
+/// Hosted targets run loaders in a Task and post through an Inbox when background is true.
+/// Embedded targets without worker threads apply results synchronously regardless of background.
 pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: escaping fn(Int, String) -> Msg, background: Bool) -> fn(ui.Runtime) -> fn() -> ui.Element {
     (rt: ui.Runtime) => {
         let start = normalizePath(initial)

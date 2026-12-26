@@ -1,6 +1,10 @@
 import alloc from std/alloc
 
-/// UI-thread cell with interior mutability and a Copy handle created from a Runtime; never share a Signal across threads because it is not Send so a BlockingPool closure capturing one is rejected (send values through an Inbox instead), setting or updating invalidates the view for reconciliation diffing unless suppressed during drain, and a set inside a view is suppressed, counted by `Runtime.renderViolations`, and reported once through the Runtime render-violation reporter instead of looping.
+/// UI-thread cell with interior mutability and a Copy handle created from a Runtime.
+/// A Signal is not Send, so a BlockingPool closure capturing one is rejected.
+/// Send values through an Inbox instead.
+/// Setting or updating invalidates the whole view for reconciliation diffing unless suppressed during drain.
+/// A set inside a view is suppressed, counted by `Runtime.renderViolations` and reported once through the Runtime render-violation reporter.
 pub type Signal[T] = {
     rt Runtime
     cell alloc.Local[T]
@@ -35,13 +39,17 @@ pub fn Signal[T: SignalSnapshot].cloned(self) -> T {
     self.cell.with((value: &T) => value.clone())
 }
 
-/// Replaces the value and invalidates the whole view on the UI thread, panicking if the same signal is borrowed; a set inside a view is suppressed, counted by `Runtime.renderViolations`, and reported once through the Runtime render-violation reporter.
+/// Replaces the value and invalidates the whole view on the UI thread.
+/// It panics if the same signal is borrowed.
+/// A set inside a view is suppressed, counted by `Runtime.renderViolations` and reported once through the Runtime render-violation reporter.
 pub fn Signal[T].set(self, value: T) {
     let _ = self.cell.replace(value)
     self.rt.invalidate()
 }
 
-/// Mutates the value through `f` and invalidates the whole view on the UI thread, panicking if the signal is borrowed or `f` accesses it; a set inside a view is suppressed, counted by `Runtime.renderViolations`, and reported once through the Runtime render-violation reporter.
+/// Mutates the value through `f` and invalidates the whole view on the UI thread.
+/// It panics if the signal is borrowed or `f` accesses it.
+/// A set inside a view is suppressed, counted by `Runtime.renderViolations` and reported once through the Runtime render-violation reporter.
 pub fn Signal[T].update(self, f: fn(&mut T) -> Void) {
     self.cell.withMut(f)
     self.rt.invalidate()

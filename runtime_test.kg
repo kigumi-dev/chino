@@ -234,70 +234,90 @@ test "signal set inside a view is suppressed, counted and reported once" {
     test.expectEq(after, first)?
 }
 
-async fn raceProducer(inbox: Inbox[Int], accepted: sync.Mutex[Int]) -> Int {
+fn postCounted(inbox: Inbox[Int], accepted: sync.Mutex[Int], value: Int) -> Result[Void, PostError] {
+    accepted.withLock((count: &mut Int) => match inbox.post(value) {
+        Ok(_) -> {
+            *count = *count + 1
+            Ok(())
+        }
+        Err(error) -> Err(error)
+    })
+}
+
+fn sendRaceSignal(signals: sync.Sender[Int], value: Int) {
+    signals.trySend(value).expect("race signal channel full")
+}
+
+async fn raceProducer(inbox: Inbox[Int], accepted: sync.Mutex[Int], signals: sync.Sender[Int]) -> Int {
     let mut count = 0
+    let mut started = false
     for value in 1..=4096 {
         let mut posted = false
         for !posted {
-            match inbox.post(value) {
+            match postCounted(inbox, accepted, value) {
                 Ok(_) -> {
                     count = count + 1
-                    accepted.withLock((n: &mut Int) => {
-                        *n = *n + 1
-                    })
+                    if !started && count >= 64 {
+                        sendRaceSignal(signals, 1)
+                        started = true
+                    }
                     posted = true
                 }
-                Err(PostError.Full) -> {}
-                Err(PostError.Closed) -> return count
+                Err(PostError.Full) -> {
+                    await task.yieldNow()
+                }
+                Err(PostError.Closed) -> {
+                    sendRaceSignal(signals, 2)
+                    return count
+                }
             }
         }
     }
+    sendRaceSignal(signals, 2)
     count
 }
 
-async fn racePosts(pool: task.Executor, inbox: Inbox[Int], accepted: sync.Mutex[Int], done: sync.Mutex[Bool]) {
-    let producer = pool.handoff(raceProducer(inbox, accepted))
-    let _ = await producer
-    done.withLock((d: &mut Bool) => {
-        *d = true
-    })
+async fn raceRoot(rt: Runtime, pool: task.Executor, inbox: Inbox[Int], accepted: sync.Mutex[Int], handled: sync.Mutex[Int]) -> Int! {
+    let (signals, rx) = sync.channel[Int](2)
+    let producer = pool.handoff(raceProducer(inbox, accepted, signals))
+    let mut fromProducer = rx
+    match await fromProducer.recv() {
+        Some(1) -> {}
+        _ -> fail test.failure("race producer did not reach 64 accepted posts")
+    }
+    rt.shutdown()
+    let shutdownHandled = handled.withLock((n: &mut Int) => *n)
+    let shutdownAccepted = accepted.withLock((n: &mut Int) => *n)
+    test.expectEq(shutdownHandled, shutdownAccepted)?
+    match await fromProducer.recv() {
+        Some(2) -> {}
+        _ -> fail test.failure("race producer did not finish")
+    }
+    let count = await producer
+    test.expectEq(count, accepted.withLock((n: &mut Int) => *n))?
+    Ok(count)
 }
 
 test "cross-thread post racing shutdown delivers every accepted value" {
     let rt = Runtime.new(() => {}, None)
     let handled = sync.Mutex.new(0)
     let accepted = sync.Mutex.new(0)
-    let done = sync.Mutex.new(false)
     let inbox = openInbox(rt.inbox(1024, (value: Int) => {
         let _ = value
         handled.withLock((n: &mut Int) => {
             *n = *n + 1
         })
     }))
-    let driver = task.currentThreadExecutor().driver(() => {})
     let pool = task.threadPoolExecutor(2)
-    driver.spawn(racePosts(pool, inbox, accepted, done))
-    let _ = driver.poll()
-    let mut spins = 0
-    for accepted.withLock((n: &mut Int) => *n) < 64 && spins < 1000000 {
-        spins = spins + 1
+    let count = match task.currentThreadExecutor().runToCompletion(raceRoot(rt, pool, inbox, accepted, handled)) {
+        Ok(value) -> value
+        Err(_) -> fail test.failure("race root failed")
     }
-    test.expectEq(accepted.withLock((n: &mut Int) => *n) >= 64, true)?
-    rt.shutdown()
-    test.expectEq(handled.withLock((n: &mut Int) => *n), accepted.withLock((n: &mut Int) => *n))?
+    test.expectEq(count >= 64, true)?
+    test.expectEq(handled.withLock((n: &mut Int) => *n), count)?
     match inbox.post(9999) {
         Err(PostError.Closed) -> {}
         _ -> fail test.failure("expected PostError.Closed after shutdown")
-    }
-    let mut tail = 0
-    for !done.withLock((d: &mut Bool) => *d) && tail < 1000000 {
-        let _ = driver.poll()
-        tail = tail + 1
-    }
-    test.expectEq(done.withLock((d: &mut Bool) => *d), true)?
-    match driver.close() {
-        Ok(_) -> {}
-        Err(_) -> fail test.failure("driver did not close")
     }
 }
 

@@ -1,11 +1,10 @@
 import alloc from std/alloc
 
-/// UI-thread cell with interior mutability and a Copy handle created from a Runtime.
-/// A Signal is not Send, so a BlockingPool closure capturing one is rejected.
-/// Send values through an Inbox instead.
-/// Setting or updating invalidates the whole view for reconciliation diffing unless suppressed during drain.
-/// A set inside a view is suppressed and counted by `Runtime.renderViolations`.
-/// It is reported once per Runtime lifetime through the Runtime render-violation reporter.
+/// UI-thread cell with interior mutability and a Copy handle from a Runtime.
+/// A Signal is not Send; send values through an Inbox instead.
+/// Setting or updating invalidates the whole view unless suppressed during drain.
+/// Writes inside a view are suppressed and counted by `Runtime.renderViolations`.
+/// They are reported once per Runtime lifetime.
 pub type Signal[T] = {
     rt Runtime
     cell alloc.Local[T]
@@ -41,18 +40,16 @@ pub fn Signal[T: SignalSnapshot].cloned(self) -> T {
 }
 
 /// Replaces the value and invalidates the whole view on the UI thread.
-/// It panics if the same signal is borrowed.
-/// A set inside a view is suppressed and counted by `Runtime.renderViolations`.
-/// It is reported once per Runtime lifetime through the Runtime render-violation reporter.
+/// Panics if the same signal is borrowed.
+/// View writes are suppressed and reported once per Runtime lifetime.
 pub fn Signal[T].set(self, value: T) {
     let _ = self.cell.replace(value)
     self.rt.invalidate()
 }
 
 /// Mutates the value through `f` and invalidates the whole view on the UI thread.
-/// It panics if the signal is borrowed or `f` accesses it.
-/// A set inside a view is suppressed and counted by `Runtime.renderViolations`.
-/// It is reported once per Runtime lifetime through the Runtime render-violation reporter.
+/// Panics if the signal is borrowed or `f` accesses it.
+/// View writes are suppressed and reported once per Runtime lifetime.
 pub fn Signal[T].update(self, f: fn(&mut T) -> Void) {
     self.cell.withMut(f)
     self.rt.invalidate()

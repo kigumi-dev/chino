@@ -101,11 +101,27 @@ done
 check_public_docs() {
     local report="$tmp/public-docs.log"
     if ! awk '
-        FNR == 1 { pending = 0; in_iface = 0; bare_pub = 0 }
+        function bracketDelta(s,    i, c, n) {
+            n = 0
+            for (i = 1; i <= length(s); i++) {
+                c = substr(s, i, 1)
+                if (c == "(" || c == "[") n++
+                else if (c == ")" || c == "]") n--
+            }
+            return n
+        }
+        function lineContinues(s, depth) {
+            return depth > 0 || s ~ /(->|,)[[:space:]]*$/ || s ~ /\([[:space:]]*$/
+        }
+        FNR == 1 { pending = 0; in_iface = 0; bare_pub = 0; header_open = 0; item_open = 0; depth = 0 }
         /^[[:space:]]*\/\/\// { pending = 1; bare_pub = 0; next }
         /^[[:space:]]*@[A-Za-z_]/ && pending { next }
-        /^[[:space:]]*$/ { pending = 0; bare_pub = 0; next }
-        /^[[:space:]]*pub[[:space:]]*$/ || /^[[:space:]]*pub[[:space:](]/ {
+        /^[[:space:]]*$/ {
+            if (!item_open) pending = 0
+            bare_pub = 0
+            next
+        }
+        !in_iface && ($0 ~ /^[[:space:]]*pub[[:space:]]*$/ || $0 ~ /^[[:space:]]*pub[[:space:](]/) {
             if (!pending) {
                 if ($0 ~ /^[[:space:]]*pub[[:space:]]*$/) {
                     print FILENAME ":" FNR ": bare pub lacks a /// doc comment: " $0
@@ -118,19 +134,33 @@ check_public_docs() {
             bare_pub = ($0 ~ /^[[:space:]]*pub[[:space:]]*$/)
             if ($0 ~ /^[[:space:]]*pub[[:space:]]+interface[[:space:]]/) {
                 in_iface = 1
+                header_open = ($0 !~ /\{/) ? 1 : 0
             }
             next
         }
         bare_pub && /^[[:space:]]*interface[[:space:]]/ {
             in_iface = 1
+            header_open = ($0 !~ /\{/) ? 1 : 0
             bare_pub = 0
             pending = 0
             next
         }
         in_iface {
+            if (header_open) {
+                if ($0 ~ /\{/) header_open = 0
+                pending = 0
+                next
+            }
             if (/^[[:space:]]*}/) {
                 in_iface = 0
+                item_open = 0
+                depth = 0
                 pending = 0
+                next
+            }
+            if (item_open) {
+                depth += bracketDelta($0)
+                if (!lineContinues($0, depth)) item_open = 0
                 next
             }
             if (/^[[:space:]]*\/\//) {
@@ -142,6 +172,8 @@ check_public_docs() {
                 bad = 1
             }
             pending = 0
+            depth = bracketDelta($0)
+            item_open = lineContinues($0, depth) ? 1 : 0
             next
         }
         { pending = 0; bare_pub = 0 }

@@ -101,15 +101,24 @@ pub fn loadPreview(files: Files, generation: Int, file: String) -> Msg {
         Err(e) -> return Msg.PreviewFailed(generation, path: file, why: e.message())
     }
     let mut buffer = Array.empty[u8]()
-    let read_count = match handle.read(&mut buffer, previewLimit + 1) {
-        Ok(n) -> n
-        Err(e) -> return Msg.PreviewFailed(generation, path: file, why: e.message())
+    let mut truncated = false
+    let mut at_eof = false
+    for !at_eof && !truncated {
+        let remaining = (previewLimit + 1) - buffer.len()
+        let read_count = match handle.read(&mut buffer, remaining) {
+            Ok(n) -> n
+            Err(e) -> return Msg.PreviewFailed(generation, path: file, why: e.message())
+        }
+        if read_count == 0 {
+            at_eof = true
+        } else if buffer.len() > previewLimit {
+            truncated = true
+        }
     }
     match handle.close() {
         Ok(_) -> {}
         Err(e) -> return Msg.PreviewFailed(generation, path: file, why: e.message())
     }
-    let truncated = read_count > previewLimit
     if truncated {
         buffer.truncate(previewLimit)
     }

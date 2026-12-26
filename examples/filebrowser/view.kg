@@ -25,8 +25,7 @@ pub type Msg =
     | ListFailed(generation: Int, path: String, why: String)
     | PreviewFailed(generation: Int, path: String, why: String)
 
-/// Loader callbacks must capture only Send state so background tasks can move between workers.
-/// Safety: the filebrowser loader closures capture only Send capabilities and Mutex values.
+/// Safety: filebrowser loader closures capture only Send capabilities and Mutex values.
 @unsafeGuarantee(Send, Sync)
 type Loader = resource {
     call fn(Int, String) -> Msg
@@ -84,6 +83,8 @@ async fn deliverResult(message: Msg, what: String, path: String, inbox: ui.Inbox
     }
 }
 
+/// Normalizes a POSIX path.
+/// Windows drive prefixes are not handled.
 fn normalizePath(path: String) -> String {
     if path.isEmpty() {
         return "/".clone()
@@ -98,6 +99,8 @@ fn normalizePath(path: String) -> String {
     out
 }
 
+/// Returns the parent POSIX path, with "/" staying "/".
+/// Windows drive prefixes are not handled.
 fn parentPath(path: String) -> String {
     let clean = normalizePath(path)
     let bytes = clean.bytes()
@@ -116,6 +119,8 @@ fn parentPath(path: String) -> String {
     }
 }
 
+/// Joins and normalizes POSIX paths.
+/// Windows drive prefixes are not handled.
 fn joinPath(base: String, name: String) -> String {
     if base.endsWith("/") {
         normalizePath(base + name)

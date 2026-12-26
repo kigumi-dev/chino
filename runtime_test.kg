@@ -195,10 +195,7 @@ test "blocking pool post reaches the handler on drain and rejects after shutdown
         Err(_) -> fail test.failure("blocking pool task failed")
     }
     test.expectEq(seen.withLock((n: &mut Int) => *n), 0)?
-    let view = rt.drained(() => {
-        empty()
-    })
-    let _ = view()
+    rt.drainNow()
     test.expectEq(seen.withLock((n: &mut Int) => *n), 7)?
     rt.shutdown()
     match inbox.post(8) {

@@ -1,0 +1,631 @@
+import ffi from std/ffi
+import {Map} from std/map
+
+/// Native node kind recorded by the Fake backend.
+pub type FakeKind =
+    | Window
+    | Box
+    | Scrolled
+    | Split
+    | Label
+    | Button
+    | Entry
+    | TextArea
+    | Check
+    | Status
+    | Progress
+    | Separator
+
+type FakeNode = {
+    mut kind FakeKind
+    mut parent Int
+    mut children Array[Int]
+    mut grow Bool
+    mut focused Bool
+    mut freed Bool
+    mut text String
+    mut placeholder String
+    mut checked Bool
+    mut callbackUid usize
+    mut callbackNode Int
+}
+
+type FakeModel = {
+    mut nextHandle Int
+    mut nodes Map[Int, FakeNode]
+    mut focused Int
+    mut focusDetached Int
+    mut growCalls Int
+    mut growTrueCalls Int
+    mut growFalseCalls Int
+    mut windowTitleCalls Int
+    mut boxSpacingCalls Int
+    mut boxAlignCalls Int
+    mut boxMarginCalls Int
+    mut scrolledVerticalCalls Int
+    mut lastTextArea Int
+    mut events String
+}
+
+static mut created: Int = 0
+static mut freed: Int = 0
+static mut moved: Int = 0
+static mut presented: Int = 0
+static mut splitSupportedFlag: Bool = true
+static mut multilineSupportedFlag: Bool = true
+static mut boxNewCount: Int = 0
+static mut splitNewCount: Int = 0
+static mut splitSetCount: Int = 0
+static mut splitSetUpdateCount: Int = 0
+static mut boxSetVerticalCount: Int = 0
+static mut entryNewCount: Int = 0
+static mut textAreaNewCount: Int = 0
+static mut labelTextCount: Int = 0
+static mut labelSelectableCount: Int = 0
+static mut buttonLabelCount: Int = 0
+static mut buttonStyleCount: Int = 0
+static mut widgetEnabledCount: Int = 0
+static mut placeholderCount: Int = 0
+static mut textAreaSetCount: Int = 0
+static mut checkLabelCount: Int = 0
+static mut statusTitleCount: Int = 0
+static mut statusDescriptionCount: Int = 0
+static mut progressCount: Int = 0
+static mut focusCount: Int = 0
+static mut entrySubmitCount: Int = 0
+static mut modelUid: usize = 0
+
+fn withModel[R](f: fn(&mut FakeModel) -> R) -> R {
+    unsafe {
+        if modelUid == 0 {
+            let pin = ffi.Pin.new(FakeModel {
+                nextHandle: 1
+                nodes: Map.empty[Int, FakeNode]()
+                focused: 0
+                focusDetached: 0
+                growCalls: 0
+                growTrueCalls: 0
+                growFalseCalls: 0
+                windowTitleCalls: 0
+                boxSpacingCalls: 0
+                boxAlignCalls: 0
+                boxMarginCalls: 0
+                scrolledVerticalCalls: 0
+                lastTextArea: 0
+                events: ""
+            })
+            let pointer = pin.release()
+            modelUid = ffi.ptrToInt(ffi.toConst(pointer))
+        }
+        let pointer = ffi.intToPtr[u8](modelUid)
+        let pin = ffi.Pin.reclaim[FakeModel](pointer)
+        let result = ffi.Pin.withMut(pointer, f)
+        let _ = pin.release()
+        result
+    }
+}
+
+/// Returns the Fake handle id for pointer, or 0 for null.
+pub fn handleId(pointer: *mut u8) -> Int {
+    unsafe {
+        if ffi.isNull(ffi.toConst(pointer)) {
+            0
+        } else {
+            ffi.ptrToInt(ffi.toConst(pointer)).toInt().expect("fake handle id")
+        }
+    }
+}
+
+fn pointerOf(id: Int) -> *mut u8 {
+    if id == 0 {
+        nullFakeHandle()
+    } else {
+        unsafe {
+            ffi.intToPtr[u8](id.toUsize().expect("fake handle id"))
+        }
+    }
+}
+
+fn nullFakeHandle() -> *mut u8 {
+    unsafe {
+        ffi.toMut(ffi.null[u8]())
+    }
+}
+
+fn kindName(kind: &FakeKind) -> String {
+    match kind {
+        Window -> "window"
+        Box -> "box"
+        Scrolled -> "scrolled"
+        Split -> "split"
+        Label -> "label"
+        Button -> "button"
+        Entry -> "entry"
+        TextArea -> "textArea"
+        Check -> "check"
+        Status -> "status"
+        Progress -> "progress"
+        Separator -> "separator"
+    }
+}
+
+fn removeInt(values: &mut Array[Int], value: Int) -> Bool {
+    let mut i: usize = 0
+    for i < values.len() {
+        let current = values.get(i).unwrapOr(0)
+        if current == value {
+            let _ = values.takeAt(i)
+            return true
+        }
+        i = i + 1
+    }
+    false
+}
+
+fn insertInt(values: &mut Array[Int], pos: i32, value: Int) {
+    let mut at: usize = if pos < 0 {
+        0
+    } else {
+        pos.toUsize().expect("fake insert position")
+    }
+    if at > values.len() {
+        at = values.len()
+    }
+    if !values.insertAt(at, value) {
+        values.push(value)
+    }
+}
+
+fn setParent(m: &mut FakeModel, child: Int, parent: Int) {
+    match m.nodes.take(&child) {
+        Some(node) -> {
+            let mut node = node
+            node.parent = parent
+            m.nodes.set(child, node)
+        }
+        None -> {}
+    }
+}
+
+fn detachChild(m: &mut FakeModel, child: Int) {
+    if child == 0 {
+        return
+    }
+    let oldParent = match m.nodes.with(&child, (node: &FakeNode) => node.parent) {
+        Some(parent) -> parent
+        None -> return
+    }
+    if oldParent == 0 {
+        return
+    }
+    match m.nodes.take(&oldParent) {
+        Some(parent) -> {
+            let mut parent = parent
+            let _ = removeInt(&mut parent.children, child)
+            m.nodes.set(oldParent, parent)
+        }
+        None -> {}
+    }
+    setParent(m, child, 0)
+}
+
+fn setSingleChild(m: &mut FakeModel, parent: Int, child: Int) {
+    if parent == 0 {
+        return
+    }
+    let oldKids = match m.nodes.with(&parent, (node: &FakeNode) => node.children.clone()) {
+        Some(kids) -> kids
+        None -> return
+    }
+    for i in 0..oldKids.len() {
+        let old = oldKids.get(i).unwrapOr(0)
+        if old != 0 && old != child {
+            setParent(m, old, 0)
+        }
+    }
+    if child == 0 {
+        match m.nodes.take(&parent) {
+            Some(node) -> {
+                let mut node = node
+                node.children = Array.empty[Int]()
+                m.nodes.set(parent, node)
+            }
+            None -> {}
+        }
+        return
+    }
+    detachChild(m, child)
+    match m.nodes.take(&parent) {
+        Some(node) -> {
+            let mut node = node
+            node.children = Array.of(child)
+            m.nodes.set(parent, node)
+        }
+        None -> return
+    }
+    setParent(m, child, parent)
+}
+
+fn markFreed(m: &mut FakeModel, id: Int) {
+    match m.nodes.take(&id) {
+        Some(node) -> {
+            let mut node = node
+            node.freed = true
+            m.nodes.set(id, node)
+        }
+        None -> {}
+    }
+}
+
+fn setTextById(m: &mut FakeModel, id: Int, value: &String) {
+    match m.nodes.take(&id) {
+        Some(node) -> {
+            let mut node = node
+            node.text = value.clone()
+            m.nodes.set(id, node)
+        }
+        None -> {}
+    }
+}
+
+fn setPlaceholderById(m: &mut FakeModel, id: Int, value: &String) {
+    match m.nodes.take(&id) {
+        Some(node) -> {
+            let mut node = node
+            node.placeholder = value.clone()
+            m.nodes.set(id, node)
+        }
+        None -> {}
+    }
+}
+
+fn setCheckedById(m: &mut FakeModel, id: Int, value: Bool) {
+    match m.nodes.take(&id) {
+        Some(node) -> {
+            let mut node = node
+            node.checked = value
+            m.nodes.set(id, node)
+        }
+        None -> {}
+    }
+}
+
+fn setCallback(m: &mut FakeModel, id: Int, ud: *mut u8, node: Int) {
+    let uid = unsafe {
+        if ffi.isNull(ffi.toConst(ud)) {
+            0
+        } else {
+            ffi.ptrToInt(ffi.toConst(ud))
+        }
+    }
+    match m.nodes.take(&id) {
+        Some(old) -> {
+            let mut current = old
+            current.callbackUid = uid
+            current.callbackNode = node
+            m.nodes.set(id, current)
+        }
+        None -> {}
+    }
+}
+
+fn newHandle(kind: FakeKind) -> *mut u8 {
+    let id = withModel((m: &mut FakeModel) => {
+        let next = m.nextHandle
+        m.nextHandle = next + 1
+        m.nodes.set(next, FakeNode {
+            kind: kind
+            parent: 0
+            children: Array.empty[Int]()
+            grow: false
+            focused: false
+            freed: false
+            text: ""
+            placeholder: ""
+            checked: false
+            callbackUid: 0
+            callbackNode: 0
+        })
+        next
+    })
+    unsafe {
+        created += 1
+    }
+    pointerOf(id)
+}
+
+fn dumpNode(m: &mut FakeModel, id: Int) -> String {
+    match m.nodes.with(&id, (node: &FakeNode) => {
+        let mut text = kindName(&node.kind)
+        if node.text.len() > 0 {
+            text = text + "(" + node.text.clone() + ")"
+        }
+        if node.children.len() > 0 {
+            let mut inner = ""
+            for i in 0..node.children.len() {
+                let child = node.children.get(i).unwrapOr(0)
+                if i > 0 {
+                    inner = inner + ","
+                }
+                inner = inner + dumpNode(m, child)
+            }
+            text = text + "[" + inner + "]"
+        }
+        text
+    }) {
+        Some(text) -> text
+        None -> ""
+    }
+}
+
+/// Returns the recorded tree as text, with children in native order.
+pub fn dump(root: *mut u8) -> String {
+    let id = handleId(root)
+    if id == 0 {
+        return ""
+    }
+    withModel((m: &mut FakeModel) => dumpNode(m, id))
+}
+
+fn nodeFor(handle: *mut u8) -> Int {
+    handleId(handle)
+}
+
+/// Returns the child handle ids of a Fake node in native order.
+pub fn childIdsById(id: Int) -> Array[Int] {
+    withModel((m: &mut FakeModel) => match m.nodes.with(&id, (node: &FakeNode) => node.children.clone()) {
+        Some(kids) -> kids
+        None -> Array.empty[Int]()
+    })
+}
+
+/// Returns whether the Fake node still exists with the given kind and freed state.
+pub fn nodeIs(id: Int, expected: FakeKind, freed: Bool) -> Bool {
+    withModel((m: &mut FakeModel) => match m.nodes.with(&id, (node: &FakeNode) => {
+        let same = match &node.kind {
+            Window -> match &expected {
+                Window -> true
+                _ -> false
+            }
+            Box -> match &expected {
+                Box -> true
+                _ -> false
+            }
+            Label -> match &expected {
+                Label -> true
+                _ -> false
+            }
+            _ -> false
+        }
+        same && node.freed == freed
+    }) {
+        Some(ok) -> ok
+        None -> false
+    })
+}
+
+/// Returns the text stored on a Fake node, or None when the node is gone.
+pub fn nodeText(id: Int) -> String? {
+    withModel((m: &mut FakeModel) => m.nodes.with(&id, (node: &FakeNode) => node.text.clone()))
+}
+
+/// Returns whether a handle was freed or is unknown.
+pub fn isFreedHandle(root: *mut u8) -> Bool {
+    let id = handleId(root)
+    withModel((m: &mut FakeModel) => match m.nodes.with(&id, (node: &FakeNode) => node.freed) {
+        Some(value) -> value
+        None -> true
+    })
+}
+
+/// Returns the most recently allocated text-area handle.
+pub fn lastTextArea() -> *mut u8 {
+    pointerOf(withModel((m: &mut FakeModel) => m.lastTextArea))
+}
+
+/// Overwrites the text recorded for a handle.
+pub fn setFakeText(handle: *mut u8, value: String) {
+    let id = handleId(handle)
+    let _ = withModel((m: &mut FakeModel) => {
+        setTextById(m, id, &value)
+    })
+}
+
+/// Returns the text recorded for a handle.
+pub fn fakeText(handle: *mut u8) -> String {
+    let id = handleId(handle)
+    withModel((m: &mut FakeModel) => match m.nodes.with(&id, (node: &FakeNode) => node.text.clone()) {
+        Some(text) -> text
+        None -> ""
+    })
+}
+
+/// Returns the focused node kind name, or `none`.
+pub fn focusedKind() -> String {
+    withModel((m: &mut FakeModel) => {
+        if m.focused == 0 {
+            "none"
+        } else {
+            match m.nodes.with(&m.focused, (node: &FakeNode) => kindName(&node.kind)) {
+                Some(name) -> name
+                None -> "missing"
+            }
+        }
+    })
+}
+
+/// Returns how many focus requests targeted detached handles.
+pub fn focusDetached() -> Int {
+    withModel((m: &mut FakeModel) => m.focusDetached)
+}
+
+/// Returns the recorded presentation and focus event string.
+pub fn events() -> String {
+    withModel((m: &mut FakeModel) => m.events.clone())
+}
+
+/// Clears the recorded event string.
+pub fn resetEvents() {
+    let _ = withModel((m: &mut FakeModel) => {
+        m.events = ""
+    })
+}
+
+/// Returns the number of grow setter calls.
+pub fn growCalls() -> Int {
+    withModel((m: &mut FakeModel) => m.growCalls)
+}
+
+/// Returns the number of grow-true setter calls.
+pub fn growTrueCalls() -> Int {
+    withModel((m: &mut FakeModel) => m.growTrueCalls)
+}
+
+/// Returns the number of grow-false setter calls.
+pub fn growFalseCalls() -> Int {
+    withModel((m: &mut FakeModel) => m.growFalseCalls)
+}
+
+/// Returns the number of window title setter calls.
+pub fn windowTitleCalls() -> Int {
+    withModel((m: &mut FakeModel) => m.windowTitleCalls)
+}
+
+/// Returns the number of box spacing setter calls.
+pub fn boxSpacingCalls() -> Int {
+    withModel((m: &mut FakeModel) => m.boxSpacingCalls)
+}
+
+/// Returns the number of box alignment setter calls.
+pub fn boxAlignCalls() -> Int {
+    withModel((m: &mut FakeModel) => m.boxAlignCalls)
+}
+
+/// Returns the number of box margin setter calls.
+pub fn boxMarginCalls() -> Int {
+    withModel((m: &mut FakeModel) => m.boxMarginCalls)
+}
+
+/// Returns the number of scroll orientation setter calls.
+pub fn scrolledVerticalCalls() -> Int {
+    withModel((m: &mut FakeModel) => m.scrolledVerticalCalls)
+}
+
+/// Returns the number of Fake handles allocated.
+pub fn createdCount() -> Int {
+    unsafe {
+        created
+    }
+}
+
+/// Returns the number of Fake handles freed.
+pub fn freedCount() -> Int {
+    unsafe {
+        freed
+    }
+}
+
+/// Returns the number of Fake reorder calls.
+pub fn movedCount() -> Int {
+    unsafe {
+        moved
+    }
+}
+
+/// Returns the number of Fake window presentations.
+pub fn presentedCount() -> Int {
+    unsafe {
+        presented
+    }
+}
+
+/// Returns the number of box allocations.
+pub fn boxNewCountValue() -> Int {
+    unsafe {
+        boxNewCount
+    }
+}
+
+/// Returns the number of split allocations.
+pub fn splitNewCountValue() -> Int {
+    unsafe {
+        splitNewCount
+    }
+}
+
+/// Returns the number of split update calls.
+pub fn splitSetCountValue() -> Int {
+    unsafe {
+        splitSetCount
+    }
+}
+
+/// Returns the number of split updates that wrote the position.
+pub fn splitSetUpdateCountValue() -> Int {
+    unsafe {
+        splitSetUpdateCount
+    }
+}
+
+/// Returns the number of box orientation updates.
+pub fn boxSetVerticalCountValue() -> Int {
+    unsafe {
+        boxSetVerticalCount
+    }
+}
+
+/// Returns the number of entry allocations.
+pub fn entryNewCountValue() -> Int {
+    unsafe {
+        entryNewCount
+    }
+}
+
+/// Returns the number of text-area allocations.
+pub fn textAreaNewCountValue() -> Int {
+    unsafe {
+        textAreaNewCount
+    }
+}
+
+/// Returns the number of text-area setter calls.
+pub fn textAreaSetCallCount() -> Int {
+    unsafe {
+        textAreaSetCount
+    }
+}
+
+/// Returns the number of focus calls.
+pub fn focusCallCount() -> Int {
+    unsafe {
+        focusCount
+    }
+}
+
+/// Returns the number of submit callback registrations.
+pub fn entrySubmitCallCount() -> Int {
+    unsafe {
+        entrySubmitCount
+    }
+}
+
+/// Returns the total number of counted leaf setter calls.
+pub fn leafSetterCallCount() -> Int {
+    unsafe {
+        labelTextCount + labelSelectableCount + buttonLabelCount + buttonStyleCount + widgetEnabledCount + placeholderCount + textAreaSetCount + checkLabelCount + statusTitleCount + statusDescriptionCount + progressCount
+    }
+}
+
+/// Enables or disables split-pane support for subsequent mounts.
+pub fn setSplitSupported(value: Bool) {
+    unsafe {
+        splitSupportedFlag = value
+    }
+}
+
+/// Enables or disables multiline text support for subsequent mounts.
+pub fn setMultilineSupported(value: Bool) {
+    unsafe {
+        multilineSupportedFlag = value
+    }
+}

@@ -1,0 +1,550 @@
+import ui from github.com/kigumi-dev/chino
+import reconcile from github.com/kigumi-dev/chino/reconcile
+
+/// Fake backend with distinct handles, a parent/children model and recorded native calls.
+@impl(reconcile.Backend)
+pub type Fake = {}
+
+/// Reports the configured support for structural features.
+pub fn Fake.supports(feature: reconcile.Feature) -> Bool {
+    match feature {
+        reconcile.Feature.SplitPane -> unsafe {
+            splitSupportedFlag
+        }
+        reconcile.Feature.MultilineText -> unsafe {
+            multilineSupportedFlag
+        }
+    }
+}
+
+/// Converts spacing to fixed test pixels.
+pub fn Fake.spacePx(space: ui.Space) -> i32 {
+    match space {
+        ui.Space.NoSpace -> 0
+        ui.Space.Small -> 6
+        ui.Space.Medium -> 12
+        ui.Space.Large -> 18
+    }
+}
+
+/// Recorded as a no-op batch boundary.
+pub fn Fake.syncBegin() {}
+
+/// Recorded as a no-op batch boundary.
+pub fn Fake.syncEnd() {}
+
+/// Allocates a window handle.
+pub fn Fake.windowNew() -> *mut u8 {
+    newHandle(FakeKind.Window)
+}
+
+/// Counts a window title update.
+pub fn Fake.windowSetTitle(win: *mut u8, title: &String) {
+    let _ = win
+    let _ = title
+    let _ = withModel((m: &mut FakeModel) => {
+        m.windowTitleCalls += 1
+    })
+}
+
+/// Replaces the window content in the fake tree.
+pub fn Fake.windowSetContent(win: *mut u8, child: *mut u8) {
+    let _ = withModel((m: &mut FakeModel) => {
+        setSingleChild(m, handleId(win), handleId(child))
+    })
+}
+
+/// Records a presentation.
+pub fn Fake.windowPresent(win: *mut u8) {
+    let _ = win
+    let _ = withModel((m: &mut FakeModel) => {
+        m.events = m.events + "P"
+    })
+    unsafe {
+        presented += 1
+    }
+}
+
+/// Marks the window freed.
+pub fn Fake.windowFree(win: *mut u8) {
+    let id = handleId(win)
+    let _ = withModel((m: &mut FakeModel) => {
+        markFreed(m, id)
+    })
+    unsafe {
+        freed += 1
+    }
+}
+
+/// Allocates a box handle.
+pub fn Fake.boxNew(vertical: Bool, spacing: i32) -> *mut u8 {
+    let _ = vertical
+    let _ = spacing
+    unsafe {
+        boxNewCount += 1
+    }
+    newHandle(FakeKind.Box)
+}
+
+/// Inserts a child at the requested position.
+pub fn Fake.boxInsert(box: *mut u8, child: *mut u8, pos: i32) {
+    let boxId = handleId(box)
+    let childId = handleId(child)
+    if boxId == 0 || childId == 0 {
+        return
+    }
+    let _ = withModel((m: &mut FakeModel) => {
+        detachChild(m, childId)
+        match m.nodes.take(&boxId) {
+            Some(node) -> {
+                let mut node = node
+                insertInt(&mut node.children, pos, childId)
+                m.nodes.set(boxId, node)
+            }
+            None -> {}
+        }
+        setParent(m, childId, boxId)
+    })
+}
+
+/// Detaches a child from a box.
+pub fn Fake.boxRemove(box: *mut u8, child: *mut u8) {
+    let boxId = handleId(box)
+    let childId = handleId(child)
+    if boxId == 0 || childId == 0 {
+        return
+    }
+    let _ = withModel((m: &mut FakeModel) => {
+        match m.nodes.take(&boxId) {
+            Some(node) -> {
+                let mut node = node
+                let _ = removeInt(&mut node.children, childId)
+                m.nodes.set(boxId, node)
+            }
+            None -> {}
+        }
+        setParent(m, childId, 0)
+    })
+}
+
+/// Moves a child to the requested position.
+pub fn Fake.boxReorder(box: *mut u8, child: *mut u8, pos: i32) {
+    let boxId = handleId(box)
+    let childId = handleId(child)
+    if boxId == 0 || childId == 0 {
+        return
+    }
+    let _ = withModel((m: &mut FakeModel) => {
+        match m.nodes.take(&boxId) {
+            Some(node) -> {
+                let mut node = node
+                let _ = removeInt(&mut node.children, childId)
+                insertInt(&mut node.children, pos, childId)
+                m.nodes.set(boxId, node)
+            }
+            None -> {}
+        }
+        setParent(m, childId, boxId)
+    })
+    unsafe {
+        moved += 1
+    }
+}
+
+/// Counts a spacing update.
+pub fn Fake.boxSetSpacing(box: *mut u8, spacing: i32) {
+    let _ = box
+    let _ = spacing
+    let _ = withModel((m: &mut FakeModel) => {
+        m.boxSpacingCalls += 1
+    })
+}
+
+/// Counts a box orientation update.
+pub fn Fake.boxSetVertical(box: *mut u8, vertical: Bool) {
+    let _ = box
+    let _ = vertical
+    unsafe {
+        boxSetVerticalCount += 1
+    }
+}
+
+/// Counts an alignment update.
+pub fn Fake.boxSetAlign(box: *mut u8, align: ui.Align) {
+    let _ = box
+    let _ = align
+    let _ = withModel((m: &mut FakeModel) => {
+        m.boxAlignCalls += 1
+    })
+}
+
+/// Counts a margin update.
+pub fn Fake.boxSetMargin(box: *mut u8, margin: i32) {
+    let _ = box
+    let _ = margin
+    let _ = withModel((m: &mut FakeModel) => {
+        m.boxMarginCalls += 1
+    })
+}
+
+/// Allocates a scroll container handle.
+pub fn Fake.scrolledNew(vertical: Bool) -> *mut u8 {
+    let _ = vertical
+    newHandle(FakeKind.Scrolled)
+}
+
+/// Replaces the scroll content in the fake tree.
+pub fn Fake.scrolledSetChild(scroll: *mut u8, child: *mut u8) {
+    let _ = withModel((m: &mut FakeModel) => {
+        setSingleChild(m, handleId(scroll), handleId(child))
+    })
+}
+
+/// Counts a scroll orientation update.
+pub fn Fake.scrolledSetVertical(scroll: *mut u8, vertical: Bool) {
+    let _ = scroll
+    let _ = vertical
+    let _ = withModel((m: &mut FakeModel) => {
+        m.scrolledVerticalCalls += 1
+    })
+}
+
+/// Allocates a split-pane handle.
+pub fn Fake.splitNew(vertical: Bool, fraction: f64) -> *mut u8 {
+    let _ = vertical
+    let _ = fraction
+    unsafe {
+        splitNewCount += 1
+    }
+    newHandle(FakeKind.Split)
+}
+
+/// Counts a split update and whether it wrote the position.
+pub fn Fake.splitSet(pane: *mut u8, vertical: Bool, fraction: f64, updatePosition: Bool) {
+    let _ = pane
+    let _ = vertical
+    let _ = fraction
+    unsafe {
+        splitSetCount += 1
+        if updatePosition {
+            splitSetUpdateCount += 1
+        }
+    }
+}
+
+/// Allocates a label handle.
+pub fn Fake.labelNew() -> *mut u8 {
+    newHandle(FakeKind.Label)
+}
+
+/// Stores the label text.
+pub fn Fake.labelSetText(label: *mut u8, text: &String) {
+    let id = handleId(label)
+    let _ = withModel((m: &mut FakeModel) => {
+        setTextById(m, id, text)
+    })
+    unsafe {
+        labelTextCount += 1
+    }
+}
+
+/// Counts a selectable update.
+pub fn Fake.labelSetSelectable(label: *mut u8, selectable: Bool) {
+    let _ = label
+    let _ = selectable
+    unsafe {
+        labelSelectableCount += 1
+    }
+}
+
+/// Allocates a button handle.
+pub fn Fake.buttonNew() -> *mut u8 {
+    newHandle(FakeKind.Button)
+}
+
+/// Stores the button label.
+pub fn Fake.buttonSetLabel(btn: *mut u8, text: &String) {
+    let id = handleId(btn)
+    let _ = withModel((m: &mut FakeModel) => {
+        setTextById(m, id, text)
+    })
+    unsafe {
+        buttonLabelCount += 1
+    }
+}
+
+/// Counts a style update.
+pub fn Fake.buttonSetStyle(btn: *mut u8, style: ui.ButtonStyle) {
+    let _ = btn
+    let _ = style
+    unsafe {
+        buttonStyleCount += 1
+    }
+}
+
+/// Records the click callback node for a button.
+pub fn Fake.buttonOnClick(btn: *mut u8, ud: *mut u8, node: Int) {
+    let id = handleId(btn)
+    let _ = withModel((m: &mut FakeModel) => {
+        setCallback(m, id, ud, node)
+    })
+}
+
+/// Counts an enabled update.
+pub fn Fake.widgetSetEnabled(w: *mut u8, enabled: Bool) {
+    let _ = w
+    let _ = enabled
+    unsafe {
+        widgetEnabledCount += 1
+    }
+}
+
+/// Detaches and frees a widget handle.
+pub fn Fake.widgetFree(w: *mut u8) {
+    let id = handleId(w)
+    let _ = withModel((m: &mut FakeModel) => {
+        detachChild(m, id)
+        markFreed(m, id)
+    })
+    unsafe {
+        freed += 1
+    }
+}
+
+/// Records a focus request.
+pub fn Fake.widgetFocus(w: *mut u8) {
+    let id = handleId(w)
+    let _ = withModel((m: &mut FakeModel) => {
+        m.events = m.events + "F"
+        if id == 0 {
+            m.focusDetached += 1
+        } else {
+            let parent = m.nodes.with(&id, (node: &FakeNode) => node.parent).unwrapOr(0)
+            if parent == 0 {
+                m.focusDetached += 1
+            } else {
+                let previous = m.focused
+                if previous != 0 {
+                    match m.nodes.take(&previous) {
+                        Some(node) -> {
+                            let mut node = node
+                            node.focused = false
+                            m.nodes.set(previous, node)
+                        }
+                        None -> {}
+                    }
+                }
+                match m.nodes.take(&id) {
+                    Some(node) -> {
+                        let mut node = node
+                        node.focused = true
+                        m.nodes.set(id, node)
+                    }
+                    None -> {}
+                }
+                m.focused = id
+            }
+        }
+    })
+    unsafe {
+        focusCount += 1
+    }
+}
+
+/// Records the grow flag on a widget handle.
+pub fn Fake.widgetSetGrow(w: *mut u8, grow: Bool) {
+    let id = handleId(w)
+    let _ = withModel((m: &mut FakeModel) => {
+        m.growCalls += 1
+        if grow {
+            m.growTrueCalls += 1
+        } else {
+            m.growFalseCalls += 1
+        }
+        if id != 0 {
+            match m.nodes.take(&id) {
+                Some(node) -> {
+                    let mut node = node
+                    node.grow = grow
+                    m.nodes.set(id, node)
+                }
+                None -> {}
+            }
+        }
+    })
+}
+
+/// Allocates an entry handle.
+pub fn Fake.entryNew() -> *mut u8 {
+    unsafe {
+        entryNewCount += 1
+    }
+    newHandle(FakeKind.Entry)
+}
+
+/// Stores the entry text.
+pub fn Fake.entrySetText(entry: *mut u8, text: &String) {
+    let id = handleId(entry)
+    let _ = withModel((m: &mut FakeModel) => {
+        setTextById(m, id, text)
+    })
+}
+
+/// Returns the stored entry text, or None for a missing handle.
+pub fn Fake.entryText(entry: *mut u8) -> String? {
+    let id = handleId(entry)
+    withModel((m: &mut FakeModel) => m.nodes.with(&id, (node: &FakeNode) => node.text.clone()))
+}
+
+/// Stores the entry placeholder.
+pub fn Fake.entrySetPlaceholder(entry: *mut u8, text: &String) {
+    let id = handleId(entry)
+    let _ = withModel((m: &mut FakeModel) => {
+        setPlaceholderById(m, id, text)
+    })
+    unsafe {
+        placeholderCount += 1
+    }
+}
+
+/// Records the change callback node for an entry.
+pub fn Fake.entryOnChange(entry: *mut u8, ud: *mut u8, node: Int) {
+    let id = handleId(entry)
+    let _ = withModel((m: &mut FakeModel) => {
+        setCallback(m, id, ud, node)
+    })
+}
+
+/// Records the submit callback node for an entry.
+pub fn Fake.entryOnSubmit(entry: *mut u8, ud: *mut u8, node: Int) {
+    let id = handleId(entry)
+    let _ = withModel((m: &mut FakeModel) => {
+        setCallback(m, id, ud, node)
+    })
+    unsafe {
+        entrySubmitCount += 1
+    }
+}
+
+/// Allocates a multiline text-area handle.
+pub fn Fake.textAreaNew() -> *mut u8 {
+    unsafe {
+        textAreaNewCount += 1
+    }
+    let area = newHandle(FakeKind.TextArea)
+    let id = handleId(area)
+    let _ = withModel((m: &mut FakeModel) => {
+        m.lastTextArea = id
+    })
+    area
+}
+
+/// Stores the text-area text.
+pub fn Fake.textAreaSet(area: *mut u8, props: &ui.TextAreaProps) {
+    let id = handleId(area)
+    let _ = withModel((m: &mut FakeModel) => {
+        setTextById(m, id, &props.value)
+    })
+    unsafe {
+        textAreaSetCount += 1
+    }
+}
+
+/// Returns the stored text-area text, or None for a missing handle.
+pub fn Fake.textAreaText(area: *mut u8) -> String? {
+    let id = handleId(area)
+    withModel((m: &mut FakeModel) => m.nodes.with(&id, (node: &FakeNode) => node.text.clone()))
+}
+
+/// Records the change callback node for a text area.
+pub fn Fake.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
+    let id = handleId(area)
+    let _ = withModel((m: &mut FakeModel) => {
+        setCallback(m, id, ud, node)
+    })
+}
+
+/// Allocates a checkbox handle in the initial state.
+pub fn Fake.checkNew(checked: Bool) -> *mut u8 {
+    let check = newHandle(FakeKind.Check)
+    let id = handleId(check)
+    let _ = withModel((m: &mut FakeModel) => {
+        setCheckedById(m, id, checked)
+    })
+    check
+}
+
+/// Counts a checkbox label update.
+pub fn Fake.checkSetLabel(check: *mut u8, text: &String) {
+    let id = handleId(check)
+    let _ = withModel((m: &mut FakeModel) => {
+        setTextById(m, id, text)
+    })
+    unsafe {
+        checkLabelCount += 1
+    }
+}
+
+/// Returns the stored checkbox state.
+pub fn Fake.checkActive(check: *mut u8) -> Bool {
+    let id = handleId(check)
+    withModel((m: &mut FakeModel) => m.nodes.with(&id, (node: &FakeNode) => node.checked).unwrapOr(false))
+}
+
+/// Stores the checkbox state.
+pub fn Fake.checkSetActive(check: *mut u8, checked: Bool) {
+    let id = handleId(check)
+    let _ = withModel((m: &mut FakeModel) => {
+        setCheckedById(m, id, checked)
+    })
+}
+
+/// Records the toggle callback node for a checkbox.
+pub fn Fake.checkOnToggle(check: *mut u8, ud: *mut u8, node: Int) {
+    let id = handleId(check)
+    let _ = withModel((m: &mut FakeModel) => {
+        setCallback(m, id, ud, node)
+    })
+}
+
+/// Allocates a status-page handle.
+pub fn Fake.statusNew() -> *mut u8 {
+    newHandle(FakeKind.Status)
+}
+
+/// Counts a status title update.
+pub fn Fake.statusSetTitle(page: *mut u8, text: &String) {
+    let _ = page
+    let _ = text
+    unsafe {
+        statusTitleCount += 1
+    }
+}
+
+/// Counts a status description update.
+pub fn Fake.statusSetDescription(page: *mut u8, text: &String) {
+    let _ = page
+    let _ = text
+    unsafe {
+        statusDescriptionCount += 1
+    }
+}
+
+/// Allocates a progress-bar handle.
+pub fn Fake.progressNew() -> *mut u8 {
+    newHandle(FakeKind.Progress)
+}
+
+/// Counts a progress fraction update.
+pub fn Fake.progressSetFraction(bar: *mut u8, fraction: f64) {
+    let _ = bar
+    let _ = fraction
+    unsafe {
+        progressCount += 1
+    }
+}
+
+/// Allocates a separator handle.
+pub fn Fake.separatorNew() -> *mut u8 {
+    newHandle(FakeKind.Separator)
+}

@@ -1,0 +1,219 @@
+import alloc from std/alloc
+import ffi from std/ffi
+import ui from github.com/kigumi-dev/chino
+import reconcile from github.com/kigumi-dev/chino/reconcile
+
+/// Owns a mounted Fake-backed reconciler tree; close it to unmount and release state.
+/// To reach a `Host` from a test, add `pub fn testHost() -> Host { host }` and `fn main() {}` to a test-only subpackage's `main.kg`, then import it; `host` is only in scope in an entry file.
+pub type Harness = {
+    cell alloc.Local[reconcile.State]
+}
+
+/// A matched Fake node whose events can be dispatched to the mounted tree.
+pub type Control = {
+    cell alloc.Local[reconcile.State]
+    handle *mut u8
+    node Int
+}
+
+fn nullMut() -> *mut u8 {
+    unsafe {
+        ffi.toMut(ffi.null[u8]())
+    }
+}
+
+fn renderHarness(cell: alloc.Local[reconcile.State]) -> Bool {
+    let activated = cell.with((st: &reconcile.State) => st.activated)
+    if !activated {
+        return false
+    }
+    let vf = cell.with((st: &reconcile.State) => st.view_fn)
+    let el = reconcile.rootElement((vf)())
+    cell.withMut(move (st: &mut reconcile.State) => reconcile.commitRender[Fake](st, nullMut(), el))
+    true
+}
+
+fn rootOf(cell: alloc.Local[reconcile.State]) -> *mut u8 {
+    cell.with((st: &reconcile.State) => match &st.live {
+        Some(live) -> live.native
+        None -> nullMut()
+    })
+}
+
+fn findButtonIn(m: &mut FakeModel, id: Int, label: &String) -> Int? {
+    let info = match m.nodes.with(&id, (node: &FakeNode) => (match &node.kind {
+        FakeKind.Button -> true
+        _ -> false
+    }, node.freed, node.text.clone(), node.children.clone())) {
+        Some((is_button, freed, text, children)) -> Some((is_button, freed, text, children))
+        None -> None
+    }
+    match info {
+        Some((is_button, freed, text, children)) -> {
+            if !freed && is_button && text.equals(label) {
+                return Some(id)
+            }
+            for child in children {
+                match findButtonIn(m, child, label) {
+                    Some(found) -> return Some(found)
+                    None -> {}
+                }
+            }
+            None
+        }
+        None -> None
+    }
+}
+
+fn findFieldIn(m: &mut FakeModel, id: Int, placeholder: &String) -> Int? {
+    let info = match m.nodes.with(&id, (node: &FakeNode) => (match &node.kind {
+        FakeKind.Entry -> true
+        FakeKind.TextArea -> true
+        _ -> false
+    }, node.freed, node.placeholder.clone(), node.children.clone())) {
+        Some((is_field, freed, placeholderText, children)) -> Some((is_field, freed, placeholderText, children))
+        None -> None
+    }
+    match info {
+        Some((is_field, freed, placeholderText, children)) -> {
+            if !freed && is_field && (placeholder.len() == 0 || placeholderText.equals(placeholder)) {
+                return Some(id)
+            }
+            for child in children {
+                match findFieldIn(m, child, placeholder) {
+                    Some(found) -> return Some(found)
+                    None -> {}
+                }
+            }
+            None
+        }
+        None -> None
+    }
+}
+
+fn controlFor(cell: alloc.Local[reconcile.State], id: Int) -> Control? {
+    let callback = withModel((m: &mut FakeModel) => match m.nodes.with(&id, (node: &FakeNode) => node.callbackNode) {
+        Some(node) -> node
+        None -> 0
+    })
+    Some(Control {
+        cell: cell
+        handle: pointerOf(id)
+        node: callback
+    })
+}
+
+/// Creates a harness, installs the view and renders the initial tree.
+pub fn Harness.new(view: escaping fn() -> ui.Element) -> Harness {
+    let mut state = reconcile.createState()
+    state.activated = true
+    state.view_fn = view
+    let cell = alloc.Local.new(state)
+    let _ = renderHarness(cell)
+    Harness { cell: cell }
+}
+
+/// Re-renders the current view through the Fake backend.
+pub fn Harness.render(self) -> Bool {
+    renderHarness(self.cell)
+}
+
+/// Returns the mounted tree as recorded by the Fake backend.
+pub fn Harness.dump(self) -> String {
+    dump(rootOf(self.cell))
+}
+
+/// Unmounts the tree and releases the harness state.
+pub fn Harness.close(self) {
+    self.cell.withMut((st: &mut reconcile.State) => reconcile.destroyState[Fake](st))
+}
+
+/// Finds an attached button whose label matches exactly.
+pub fn Harness.findButton(self, label: &String) -> Control? {
+    let root = handleId(rootOf(self.cell))
+    if root == 0 {
+        return None
+    }
+    let found = withModel((m: &mut FakeModel) => findButtonIn(m, root, label))
+    match found {
+        Some(id) -> controlFor(self.cell, id)
+        None -> None
+    }
+}
+
+/// Finds the first attached entry or text area, optionally matching its placeholder text.
+pub fn Harness.findField(self, placeholder: &String) -> Control? {
+    let root = handleId(rootOf(self.cell))
+    if root == 0 {
+        return None
+    }
+    let found = withModel((m: &mut FakeModel) => findFieldIn(m, root, placeholder))
+    match found {
+        Some(id) -> controlFor(self.cell, id)
+        None -> None
+    }
+}
+
+/// Clicks the matched button and renders the resulting tree.
+pub fn Control.click(self) -> Bool {
+    if self.node == 0 {
+        return false
+    }
+    self.cell.with((st: &reconcile.State) => {
+        let rec = reconcile.getNodeRec(st, self.node)
+        (rec.on_click)()
+    })
+    let _ = renderHarness(self.cell)
+    true
+}
+
+/// Replaces the field text, fires the change callback and renders the resulting tree.
+pub fn Control.typeText(self, text: &String) -> Bool {
+    let id = handleId(self.handle)
+    let _ = withModel((m: &mut FakeModel) => {
+        setTextById(m, id, text)
+    })
+    let value = text.clone()
+    self.cell.with(move (st: &reconcile.State) => {
+        let rec = reconcile.getNodeRec(st, self.node)
+        (rec.on_text)(value)
+    })
+    let _ = renderHarness(self.cell)
+    true
+}
+
+/// Fires the submit callback with the field's current text and renders the resulting tree.
+pub fn Control.submit(self) -> Bool {
+    if self.node == 0 {
+        return false
+    }
+    let id = handleId(self.handle)
+    let current = withModel((m: &mut FakeModel) => match m.nodes.with(&id, (node: &FakeNode) => node.text.clone()) {
+        Some(text) -> text
+        None -> ""
+    })
+    self.cell.with(move (st: &reconcile.State) => {
+        let rec = reconcile.getNodeRec(st, self.node)
+        (rec.on_submit)(current)
+    })
+    let _ = renderHarness(self.cell)
+    true
+}
+
+/// Types into a matched field.
+pub fn Harness.typeText(self, field: &Control, text: &String) -> Bool {
+    let _ = self
+    field.typeText(text)
+}
+
+/// Submits a matched field with its current text.
+pub fn Harness.submit(self, field: &Control) -> Bool {
+    let _ = self
+    field.submit()
+}
+
+/// Clicks a matched button.
+pub fn Harness.click(self, button: &Control) -> Bool {
+    let _ = self
+    button.click()
+}

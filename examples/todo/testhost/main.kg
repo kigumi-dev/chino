@@ -1,0 +1,8 @@
+import {Host} from std/os
+
+/// Returns the process Host for tests; `host` is only in scope in the entry file.
+pub fn testHost() -> Host {
+    host
+}
+
+fn main() {}

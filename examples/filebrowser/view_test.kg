@@ -282,21 +282,23 @@ test "filebrowser preview does not drop an in-flight listing" {
     rt.shutdown()
 }
 
-test "filebrowser full inbox retries are bounded and report an error" {
-    let rt = ui.Runtime.new(() => {}, None)
+fn filledInbox(rt: ui.Runtime) -> ui.Inbox[Msg] {
     let full = rt.inbox(1, (m: Msg) => {
         let _ = m
     }).expect("full inbox")
-    match full.post(Msg.Previewed(0, "/queued".clone(), "queued".clone())) {
-        Ok(_) -> {}
-        Err(_) -> fail test.failure("expected to fill the inbox")
-    }
-    let reported = sync.Mutex.new("".clone())
-    let errors = rt.inbox(1, (message: String) => {
-        reported.withLock((text: &mut String) => {
-            *text = message
-        })
-    }).expect("error inbox")
+    full.post(Msg.Previewed(0, "/queued".clone(), "queued".clone())).expect("expected to fill the inbox")
+    full
+}
+
+fn emptyListLoader() -> Loader {
+    Loader { call: (generation: Int, dir: String) => Msg.Listed(generation, path: dir, entries: Array.empty[Entry]()) }
+}
+
+test "filebrowser full inbox retries are bounded and report an error" {
+    let rt = ui.Runtime.new(() => {}, None)
+    let status = rt.signal("ready".clone())
+    let (last_error, errors) = installErrorChannel(rt, status)
+    let full = filledInbox(rt)
     let calls = sync.Mutex.new(0)
     let loader = Loader { call: (generation: Int, dir: String) => {
         calls.withLock((n: &mut Int) => {
@@ -308,12 +310,34 @@ test "filebrowser full inbox retries are bounded and report an error" {
             unreadable: false
         }))
     } }
-    let _ = task.threadPoolExecutor(2).runToCompletion(listTask(loader, 1, "/full".clone(), full, errors))
+    let _ = task.threadPoolExecutor(2).runToCompletion(listTask(loader, 1, "/full".clone(), full, last_error, errors))
     test.expectEq(calls.withLock((n: &mut Int) => *n), 1)?
     test.expectEq(rt.drainNow(), true)?
-    let text = reported.withLock((message: &mut String) => message.clone())
+    let text = status.cloned()
     test.expectEq(text.contains("inbox stayed full"), true)?
     test.expectEq(text.contains("/full"), true)?
+    rt.shutdown()
+}
+
+test "filebrowser consecutive exhaustion errors surface through the slot" {
+    let rt = ui.Runtime.new(() => {}, None)
+    let status = rt.signal("ready".clone())
+    let (last_error, errors) = installErrorChannel(rt, status)
+    let exhaust = (generation: Int, path: String) => {
+        let _ = task.threadPoolExecutor(2).runToCompletion(listTask(emptyListLoader(), generation, path, filledInbox(rt), last_error, errors))
+    }
+    exhaust(1, "/first".clone())
+    test.expectEq(rt.drainNow(), true)?
+    test.expectEq(status.cloned().contains("/first"), true)?
+    exhaust(2, "/second".clone())
+    test.expectEq(rt.drainNow(), true)?
+    test.expectEq(status.cloned().contains("/second"), true)?
+    exhaust(3, "/third".clone())
+    exhaust(4, "/fourth".clone())
+    test.expectEq(rt.drainNow(), true)?
+    let latest = status.cloned()
+    test.expectEq(latest.contains("/fourth"), true)?
+    test.expectEq(latest.contains("/third"), false)?
     rt.shutdown()
 }
 

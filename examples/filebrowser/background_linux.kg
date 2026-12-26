@@ -1,35 +1,35 @@
 import task from std/task
 import ui from github.com/kigumi-dev/chino
 
-async fn listTask(loader: Loader, generation: Int, dir: String, inbox: ui.Inbox[Msg], errors: ui.Inbox[String]) {
+async fn listTask(loader: Loader, generation: Int, dir: String, inbox: ui.Inbox[Msg], last_error: ErrorSlot, errors: ui.Inbox[Int]) {
     let message = (loader.call)(generation, dir.clone())
-    await deliverResult(message, "listing".clone(), dir, inbox, errors)
+    await deliverResult(message, "listing".clone(), dir, inbox, last_error, errors)
 }
 
-async fn previewTask(loader: Loader, generation: Int, file: String, inbox: ui.Inbox[Msg], errors: ui.Inbox[String]) {
+async fn previewTask(loader: Loader, generation: Int, file: String, inbox: ui.Inbox[Msg], last_error: ErrorSlot, errors: ui.Inbox[Int]) {
     let message = (loader.call)(generation, file.clone())
-    await deliverResult(message, "preview".clone(), file, inbox, errors)
+    await deliverResult(message, "preview".clone(), file, inbox, last_error, errors)
 }
 
 /// Loads directory entries in a background Task and posts them to the Inbox when background is true.
-/// A full Inbox retries the post, then reports a status error through errors.
+/// A full Inbox retries the post, then reports a status error through the error wake.
 /// Otherwise applies results synchronously.
-pub fn spawnList(background: Bool, generation: Int, list: escaping fn(Int, String) -> Msg, dir: String, inbox: ui.Inbox[Msg], errors: ui.Inbox[String], apply: escaping fn(Msg) -> Void) {
+pub fn spawnList(background: Bool, generation: Int, list: escaping fn(Int, String) -> Msg, dir: String, inbox: ui.Inbox[Msg], last_error: ErrorSlot, errors: ui.Inbox[Int], apply: escaping fn(Msg) -> Void) {
     if background {
         let loader = Loader { call: list }
-        let _ = task.spawn(listTask(loader, generation, dir, inbox, errors))
+        let _ = task.spawn(listTask(loader, generation, dir, inbox, last_error, errors))
     } else {
         apply(list(generation, dir))
     }
 }
 
 /// Reads a file preview in a background Task and posts it to the Inbox when background is true.
-/// A full Inbox retries the post, then reports a status error through errors.
+/// A full Inbox retries the post, then reports a status error through the error wake.
 /// Otherwise applies results synchronously.
-pub fn spawnPreview(background: Bool, generation: Int, read: escaping fn(Int, String) -> Msg, file: String, inbox: ui.Inbox[Msg], errors: ui.Inbox[String], apply: escaping fn(Msg) -> Void) {
+pub fn spawnPreview(background: Bool, generation: Int, read: escaping fn(Int, String) -> Msg, file: String, inbox: ui.Inbox[Msg], last_error: ErrorSlot, errors: ui.Inbox[Int], apply: escaping fn(Msg) -> Void) {
     if background {
         let loader = Loader { call: read }
-        let _ = task.spawn(previewTask(loader, generation, file, inbox, errors))
+        let _ = task.spawn(previewTask(loader, generation, file, inbox, last_error, errors))
     } else {
         apply(read(generation, file))
     }

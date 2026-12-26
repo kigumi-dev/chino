@@ -15,6 +15,7 @@ pub type Runtime = {
     wake_ud usize
     drains alloc.Local[Array[fn() -> Bool]]
     draining alloc.Local[Bool]
+    closed sync.Mutex[Bool]
 }
 
 /// Creates a Runtime with a render callback and an optional wake target for inbox posts.
@@ -29,6 +30,7 @@ pub fn Runtime.new(markDirty: escaping fn() -> Void, wake: task.Waker?) -> Runti
         wake_ud: 0
         drains: alloc.Local.new(Array.empty[fn() -> Bool]())
         draining: alloc.Local.new(false)
+        closed: sync.Mutex.new(false)
     }
 }
 
@@ -41,6 +43,7 @@ pub fn Runtime.newWake(markDirty: escaping fn() -> Void, wakeFn: usize, wakeUd: 
         wake_ud: wakeUd
         drains: alloc.Local.new(Array.empty[fn() -> Bool]())
         draining: alloc.Local.new(false)
+        closed: sync.Mutex.new(false)
     }
 }
 
@@ -55,7 +58,7 @@ pub fn Runtime.invalidate(self) {
 /// Why an inbox could not be created.
 pub type InboxError = | InvalidCapacity
 
-/// The sending side of a bounded queue that any thread may post to; the UI thread hands each value to the handler in FIFO order before the next render.
+/// The sending side of a bounded queue that any thread may post to; the UI thread hands each value to the handler in FIFO order before the next render. Shutdown delivers queued values before closing the queue.
 /// Start work with `task.spawn` from setup or handlers, or with `task.BlockingPool.run` for CPU or blocking work, then post the result here; handlers run on the UI thread and may set Signals.
 pub type Inbox[T] = {
     tx sync.Sender[T]
@@ -63,6 +66,7 @@ pub type Inbox[T] = {
     wake_fn usize
     wake_ud usize
     queued sync.Mutex[Int]
+    closed sync.Mutex[Bool]
 }
 
 /// Creates an Inbox holding up to `capacity` values (1 through sync.maxCapacity); fails before allocation when outside that range. Call only from the UI thread.
@@ -111,25 +115,29 @@ pub fn Runtime.inbox[T: Send](self, capacity: usize, handler: escaping fn(T) -> 
         wake_fn: self.wake_fn
         wake_ud: self.wake_ud
         queued: queued
+        closed: self.closed
     })
 }
 
-/// Why an Inbox refused a value.
+/// Why an Inbox refused a value; `Closed` applies from the moment shutdown starts until the Runtime is gone.
 pub type PostError =
     | Full
     | Closed
 
-/// Queues `value` and wakes the UI thread; any thread may call this. Returns Err(Full) when the queue is full or Err(Closed) after shutdown.
+/// Queues `value` and wakes the UI thread; any thread may call this. Returns Err(Full) when the queue is full or Err(Closed) once shutdown begins.
 pub fn Inbox[T: Send].post(self, value: T) -> Result[Void, PostError] {
-    let outcome = self.queued.withLock(move (queued_count: &mut Int) => {
-        match self.tx.trySend(value) {
+    let outcome: Result[Void, PostError] = self.closed.withLock(move (closed: &mut Bool) => {
+        if *closed {
+            return Err(PostError.Closed)
+        }
+        self.queued.withLock(move (queued_count: &mut Int) => match self.tx.trySend(value) {
             Ok(_) -> {
                 *queued_count = *queued_count + 1
                 Ok(())
             }
             Err(sync.TrySendError.Full(_)) -> Err(PostError.Full)
             Err(sync.TrySendError.Closed(_)) -> Err(PostError.Closed)
-        }
+        })
     })
     match outcome {
         Ok(_) -> {
@@ -176,7 +184,25 @@ fn Runtime.drain(self) {
     }
 }
 
-/// Closes every Inbox after the event loop ends: later posts return Err(Closed) and values still queued are discarded. Call only from the UI thread.
+/// Shuts down every Inbox after the event loop ends: new posts return Err(Closed), values already queued are delivered to their handlers in registration order, and queued values are never discarded; handlers cannot post new values during shutdown. Call only from the UI thread.
 pub fn Runtime.shutdown(self) {
+    self.closed.withLock((closed: &mut Bool) => {
+        *closed = true
+    })
+    let previous = self.draining.replace(true)
+    let all = self.drains.with((a: &Array[fn() -> Bool]) => a.clone())
+    let mut more = true
+    for more {
+        more = false
+        let mut i: usize = 0
+        for i < all.len() {
+            let drain = all[i]
+            if drain() {
+                more = true
+            }
+            i = i + 1
+        }
+    }
+    let _ = self.draining.replace(previous)
     self.drains.withMut((a: &mut Array[fn() -> Bool]) => a.clear())
 }

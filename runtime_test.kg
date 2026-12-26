@@ -1,4 +1,5 @@
 import sync from std/sync
+import task from std/task
 import test from std/test
 
 fn openInbox[T: Send](result: Result[Inbox[T], InboxError]) -> Inbox[T] {
@@ -127,4 +128,81 @@ test "runtime drains inboxes in registration order before the view" {
     let _ = view()
     let got = log.withLock((text: &mut String) => text.clone())
     test.expectEq(got, "abv")?
+}
+
+test "shutdown drains queued values before closing" {
+    let log = sync.Mutex.new("".clone())
+    let rejected = sync.Mutex.new(false)
+    let rt = Runtime.new(() => {}, None)
+    let first = openInbox(rt.inbox(4, (value: Int) => {
+        log.withLock((text: &mut String) => {
+            *text = text + "${value},"
+        })
+    }))
+    let second = openInbox(rt.inbox(4, (value: Int) => {
+        log.withLock((text: &mut String) => {
+            *text = text + "${value},"
+        })
+        match first.post(99) {
+            Err(PostError.Closed) -> rejected.withLock((flag: &mut Bool) => {
+                *flag = true
+            })
+            _ -> {}
+        }
+    }))
+    for value in 1..=2 {
+        match first.post(value) {
+            Ok(_) -> {}
+            Err(_) -> fail test.failure("expected queued first post")
+        }
+    }
+    match second.post(3) {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("expected queued second post")
+    }
+    rt.shutdown()
+    let got = log.withLock((text: &mut String) => text.clone())
+    test.expectEq(got, "1,2,3,")?
+    test.expectEq(rejected.withLock((flag: &mut Bool) => *flag), true)?
+    match first.post(4) {
+        Err(PostError.Closed) -> {}
+        _ -> fail test.failure("expected PostError.Closed after shutdown")
+    }
+}
+
+async fn postFromBlockingPool(inbox: Inbox[Int]) -> Void! {
+    let pool = task.BlockingPool.new(1)
+    let future = match pool.run(move () => inbox.post(7)) {
+        Ok(value) -> value
+        Err(_) -> fail test.failure("blocking pool refused the post")
+    }
+    match await future {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("post from blocking pool failed")
+    }
+}
+
+test "blocking pool post reaches the handler on drain and rejects after shutdown" {
+    let seen = sync.Mutex.new(0)
+    let rt = Runtime.new(() => {}, None)
+    let inbox = openInbox(rt.inbox(1, (value: Int) => {
+        seen.withLock((n: &mut Int) => {
+            *n = *n + value
+        })
+    }))
+    match task.threadPoolExecutor(2).runToCompletion(postFromBlockingPool(inbox)) {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("blocking pool task failed")
+    }
+    test.expectEq(seen.withLock((n: &mut Int) => *n), 0)?
+    let view = rt.drained(() => {
+        empty()
+    })
+    let _ = view()
+    test.expectEq(seen.withLock((n: &mut Int) => *n), 7)?
+    rt.shutdown()
+    match inbox.post(8) {
+        Err(PostError.Closed) -> {}
+        _ -> fail test.failure("expected PostError.Closed after shutdown")
+    }
 }

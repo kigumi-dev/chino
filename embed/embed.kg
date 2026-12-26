@@ -42,13 +42,7 @@ export(C) {
 
     /// Native export that dispatches a native event to the reconciler.
     pub fn kg_chino_tk_event(ud: *mut u8, node: i64, kind: i32, iparam: i64, text: *const u8) {
-        if kind == 1 {
-            reconcile.dispatchText(ud, node, text)
-        } else if kind == 3 {
-            reconcile.dispatchSubmit(ud, node, text)
-        } else {
-            reconcile.dispatch(ud, node, kind, iparam)
-        }
+        reconcile.dispatchEvent(ud, node, kind, iparam, text)
     }
 
     /// Native export that reports whether the window may close.

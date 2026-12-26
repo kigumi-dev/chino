@@ -95,13 +95,36 @@ pub fn dispatchSubmit(ud: *mut u8, node: Int, text: *const u8) {
     (rec.on_submit)(decodeText(text))
 }
 
-/// Event kinds sent by native shims: 0 click, 2 toggle.
+/// Native event kind for a button click.
+pub const EventClick: i32 = 0
+
+/// Native event kind for a text change carrying text in the event's text pointer.
+pub const EventText: i32 = 1
+
+/// Native event kind for a checkbox toggle carrying the new state in iparam.
+pub const EventToggle: i32 = 2
+
+/// Native event kind for a submit carrying text in the event's text pointer.
+pub const EventSubmit: i32 = 3
+
+/// Dispatches a native event: 0 click, 1 text, 2 toggle, 3 submit.
 pub fn dispatch(ud: *mut u8, node: Int, kind: i32, iparam: i64) {
     let rec = dispatchRec(ud, node)
     match kind {
         0 -> (rec.on_click)()
         2 -> (rec.on_bool)(iparam != 0)
         _ -> {}
+    }
+}
+
+/// Dispatches a native event by kind: click and toggle use iparam, text and submit use text.
+pub fn dispatchEvent(ud: *mut u8, node: Int, kind: i32, iparam: i64, text: *const u8) {
+    if kind == EventText {
+        dispatchText(ud, node, text)
+    } else if kind == EventSubmit {
+        dispatchSubmit(ud, node, text)
+    } else {
+        dispatch(ud, node, kind, iparam)
     }
 }
 

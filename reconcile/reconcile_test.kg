@@ -959,13 +959,13 @@ test "dispatch text, submit and toggle reach the newest handlers" {
     test.expectEq(activate[testing.Fake](ud), true)?
     let checkbox_node = nextNodeId(ud) - 1
     let field_node = nextNodeId(ud) - 2
-    dispatchText(ud, field_node, ffi.null[u8]())
-    dispatchSubmit(ud, field_node, ffi.null[u8]())
+    dispatchEvent(ud, field_node, EventText, 0, ffi.null[u8]())
+    dispatchEvent(ud, field_node, EventSubmit, 0, ffi.null[u8]())
     test.expectEq(text_seen.withLock((seen: &mut String) => seen.clone()), "")?
     test.expectEq(submit_seen.withLock((seen: &mut String) => seen.clone()), "")?
-    dispatch(ud, checkbox_node, 2, 1)
+    dispatchEvent(ud, checkbox_node, EventToggle, 1, ffi.null[u8]())
     test.expectEq(toggle_seen.withLock((seen: &mut Int) => *seen), 1)?
-    dispatch(ud, checkbox_node, 2, 0)
+    dispatchEvent(ud, checkbox_node, EventToggle, 0, ffi.null[u8]())
     test.expectEq(toggle_seen.withLock((seen: &mut Int) => *seen), 0)?
     teardown[testing.Fake](ud)
     let _ = &pin

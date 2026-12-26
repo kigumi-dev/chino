@@ -1,17 +1,19 @@
 import ui from github.com/kigumi-dev/chino
 
 /// Loads entries synchronously on targets without worker threads.
-/// Embedded targets ignore background.
-pub fn spawnList(background: Bool, generation: Int, list: escaping fn(Int, String) -> Msg, dir: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
+/// Embedded targets ignore background, inbox and errors.
+pub fn spawnList(background: Bool, generation: Int, list: escaping fn(Int, String) -> Msg, dir: String, inbox: ui.Inbox[Msg], errors: ui.Inbox[String], apply: escaping fn(Msg) -> Void) {
     let _ = background
     let _ = inbox
+    let _ = errors
     apply(list(generation, dir))
 }
 
 /// Reads a preview synchronously on targets without worker threads.
-/// Embedded targets ignore background.
-pub fn spawnPreview(background: Bool, generation: Int, read: escaping fn(Int, String) -> Msg, file: String, inbox: ui.Inbox[Msg], apply: escaping fn(Msg) -> Void) {
+/// Embedded targets ignore background, inbox and errors.
+pub fn spawnPreview(background: Bool, generation: Int, read: escaping fn(Int, String) -> Msg, file: String, inbox: ui.Inbox[Msg], errors: ui.Inbox[String], apply: escaping fn(Msg) -> Void) {
     let _ = background
     let _ = inbox
+    let _ = errors
     apply(read(generation, file))
 }

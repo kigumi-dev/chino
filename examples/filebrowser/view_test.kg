@@ -1,4 +1,5 @@
 import sync from std/sync
+import task from std/task
 import test from std/test
 import time from std/time
 import ui from github.com/kigumi-dev/chino
@@ -247,6 +248,40 @@ test "filebrowser preview does not drop an in-flight listing" {
     rt.shutdown()
 }
 
+test "filebrowser full inbox retries are bounded and report an error" {
+    let rt = ui.Runtime.new(() => {}, None)
+    let full = rt.inbox(1, (m: Msg) => {
+        let _ = m
+    }).expect("full inbox")
+    match full.post(Msg.Previewed(0, "/queued".clone(), "queued".clone())) {
+        Ok(_) -> {}
+        Err(_) -> fail test.failure("expected to fill the inbox")
+    }
+    let reported = sync.Mutex.new("".clone())
+    let errors = rt.inbox(1, (message: String) => {
+        reported.withLock((text: &mut String) => {
+            *text = message
+        })
+    }).expect("error inbox")
+    let calls = sync.Mutex.new(0)
+    let loader = Loader { call: (generation: Int, dir: String) => {
+        calls.withLock((n: &mut Int) => {
+            *n = *n + 1
+        })
+        Msg.Listed(generation, path: dir, entries: Array.of(Entry {
+            name: "item".clone()
+            dir: false
+        }))
+    } }
+    let _ = task.threadPoolExecutor(2).runToCompletion(listTask(loader, 1, "/full".clone(), full, errors))
+    test.expectEq(calls.withLock((n: &mut Int) => *n), 1)?
+    test.expectEq(rt.drainNow(), true)?
+    let text = reported.withLock((message: &mut String) => message.clone())
+    test.expectEq(text.contains("inbox stayed full"), true)?
+    test.expectEq(text.contains("/full"), true)?
+    rt.shutdown()
+}
+
 fn runBurstBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg) -> Void! {
     let createView = setupWith("/burst0".clone(), list, testRead, true)
     let app = testing.Harness.new(createView(rt))
@@ -255,6 +290,8 @@ fn runBurstBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg) -> Void! 
     for i in 1..=20 {
         test.expectEq(app.typeText(&field, "/burst${i}".clone()), true)?
         test.expectEq(app.submit(&field), true)?
+        let _ = rt.drainNow()
+        let _ = app.render()
     }
     test.expectEq(waitForStatus(app, rt, "loaded /burst20".clone()), true)?
     test.expectEq(app.dump().contains("loaded /burst20"), true)?
@@ -263,7 +300,7 @@ fn runBurstBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg) -> Void! 
     Ok(())
 }
 
-test "filebrowser background bursts recover from a full inbox" {
+test "filebrowser background bursts settle on the latest path" {
     let rt = ui.Runtime.new(() => {}, None)
     let list = (generation: Int, dir: String) => {
         if dir.startsWith("/burst") {

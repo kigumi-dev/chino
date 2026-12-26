@@ -1,4 +1,5 @@
 import alloc from std/alloc
+import task from std/task
 import ui from github.com/kigumi-dev/chino
 
 /// Maximum number of directory entries shown before a trailing "more" row.
@@ -27,6 +28,56 @@ pub type Msg =
 @unsafeGuarantee(Send, Sync)
 type Loader = resource {
     call fn(Int, String) -> Msg
+}
+
+const maxPostRetries: usize = 50
+
+fn cloneEntries(entries: &Array[Entry]) -> Array[Entry] {
+    let mut copied = Array.empty[Entry]()
+    for i in 0..entries.len() {
+        let entry = entries.with(i, (e: &Entry) => Entry {
+            name: e.name.clone()
+            dir: e.dir
+        }).unwrapOr(Entry {
+            name: "".clone()
+            dir: false
+        })
+        copied.push(entry)
+    }
+    copied
+}
+
+fn cloneMsg(message: &Msg) -> Msg {
+    match message {
+        Msg.Listed(gen, path, entries) -> Msg.Listed(gen, path.clone(), cloneEntries(entries))
+        Msg.Previewed(gen, path, text) -> Msg.Previewed(gen, path.clone(), text.clone())
+        Msg.ListFailed(gen, path, why) -> Msg.ListFailed(gen, path.clone(), why.clone())
+        Msg.PreviewFailed(gen, path, why) -> Msg.PreviewFailed(gen, path.clone(), why.clone())
+    }
+}
+
+async fn deliverResult(message: Msg, what: String, path: String, inbox: ui.Inbox[Msg], errors: ui.Inbox[String]) {
+    let mut retries: usize = 0
+    let mut done = false
+    for !done {
+        match inbox.post(cloneMsg(&message)) {
+            Ok(_) -> {
+                done = true
+            }
+            Err(ui.PostError.Closed) -> {
+                done = true
+            }
+            Err(ui.PostError.Full) -> {
+                if retries >= maxPostRetries {
+                    let _ = errors.post("${what} inbox stayed full: ${path}")
+                    done = true
+                } else {
+                    retries += 1
+                    await task.yieldNow()
+                }
+            }
+        }
+    }
 }
 
 fn normalizePath(path: String) -> String {
@@ -143,19 +194,22 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
             }
         }
         let inbox = rt.inbox(8, apply).expect("filebrowser inbox")
+        let errors = rt.inbox(1, (message: String) => {
+            status.set(message)
+        }).expect("filebrowser error inbox")
         let go = (dir: String) => {
             let clean = normalizePath(dir)
             let gen = nextListGeneration()
             let _ = nextPreviewGeneration()
             cwd.set(clean.clone())
             status.set("loading ${clean}")
-            spawnList(background, gen, list, clean, inbox, apply)
+            spawnList(background, gen, list, clean, inbox, errors, apply)
         }
         let openPreview = (file: String) => {
             let clean = normalizePath(file)
             let gen = nextPreviewGeneration()
             status.set("loading ${clean}")
-            spawnPreview(background, gen, read, clean, inbox, apply)
+            spawnPreview(background, gen, read, clean, inbox, errors, apply)
         }
         go(start)
         () => {

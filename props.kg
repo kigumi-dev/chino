@@ -77,6 +77,7 @@ pub fn ScrolledProps.default() -> ScrolledProps {
 }
 
 /// Two-pane split layout properties.
+/// Split position is a ratio, so pixel widths must be converted to a fraction of the pane extent.
 pub type SplitProps = {
     /// Whether the panes split vertically.
     pub vertical Bool
@@ -104,6 +105,7 @@ pub fn ListProps.default() -> ListProps {
 }
 
 /// Read-only text properties.
+/// Use `text(value)` for a plain label without overriding other fields.
 pub type LabelProps = {
     /// Displayed text.
     pub text String
@@ -120,6 +122,7 @@ pub fn LabelProps.default() -> LabelProps {
 }
 
 /// Button label, style and click callback.
+/// Start from `ButtonProps.default()` when overriding only a few fields.
 pub type ButtonProps = {
     /// Button label text.
     pub label String
@@ -173,6 +176,7 @@ pub fn TextFieldProps.default() -> TextFieldProps {
 }
 
 /// Multiline text input properties.
+/// Use `preview(text)` for read-only monospace output.
 pub type TextAreaProps = {
     /// Current multiline text value.
     pub value String

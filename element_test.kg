@@ -213,6 +213,18 @@ test "text, button and input helpers populate props" {
     }
 }
 
+test "styled button overload sets enabled and style" {
+    let btn = button("save".clone(), false, ButtonStyle.Suggested, () => {})
+    match &btn.node {
+        Button(p) -> {
+            test.expectEq(p.label.clone(), "save")?
+            test.expectEq(p.enabled, false)?
+            test.expectEq(p.style == ButtonStyle.Suggested, true)?
+        }
+        _ -> fail test.failure("expected Button")
+    }
+}
+
 test "input submit overload sets both callbacks" {
     let changed = sync.Mutex.new("".clone())
     let submitted = sync.Mutex.new("".clone())

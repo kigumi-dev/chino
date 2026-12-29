@@ -1,5 +1,5 @@
 /// Kind and payload of one UI element.
-pub type Node =
+pub(module) type Node =
     | Window(WindowProps, Array[Element])
     | Column(BoxProps, Array[Element])
     | Row(BoxProps, Array[Element])
@@ -17,13 +17,14 @@ pub type Node =
     | Fragment(Array[Element])
 
 /// UI element with a reconciliation key and layout flags.
+/// Create elements with the constructors in this package instead of building this record directly.
 pub type Element = {
     /// Stable reconciliation key for matching siblings.
-    pub key Key?
+    pub(module) key Key?
     /// Whether the element expands along its parent main axis; None leaves the backend default.
-    pub grow Bool?
+    pub(module) grow Bool?
     /// Backend-independent node payload.
-    pub node Node
+    pub(module) node Node
 }
 
 /// Creates a window element with children.
@@ -103,6 +104,17 @@ pub fn button(label: String, on_click: escaping fn() -> Void) -> Element {
     button(ButtonProps {
         ..ButtonProps.default()
         label: label
+        on_click: on_click
+    })
+}
+
+/// Creates a styled button with an explicit enabled state.
+pub fn button(label: String, enabled: Bool, style: ButtonStyle, on_click: escaping fn() -> Void) -> Element {
+    button(ButtonProps {
+        ..ButtonProps.default()
+        label: label
+        enabled: enabled
+        style: style
         on_click: on_click
     })
 }

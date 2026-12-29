@@ -5,6 +5,7 @@ import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
 /// Launcher options for this backend; fields the toolkit does not expose are ignored.
+/// Start from `RunOptions.default()` and override only the options to change.
 pub type RunOptions = {
     /// Default window title used when the view root is not a Window.
     pub title String

@@ -2,7 +2,6 @@ import {Path} from std/path
 import sync from std/sync
 import task from std/task
 import test from std/test
-import time from std/time
 import ui from github.com/kigumi-dev/chino
 import testing from github.com/kigumi-dev/chino/testing
 
@@ -65,13 +64,12 @@ test "filebrowser navigates into a directory and previews a file" {
 }
 
 fn waitForStatus(app: testing.Harness, rt: ui.Runtime, want: &String) -> Bool {
-    for _ in 0..1000 {
+    for _ in 0..100000 {
         let _ = rt.drainNow()
         let _ = app.render()
         if app.dump().contains(want) {
             return true
         }
-        time.sleep(time.Duration.millis(1))
     }
     false
 }
@@ -154,8 +152,9 @@ fn runRaceBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg, read: esca
     test.expectEq(app.typeText(&field, "/slow".clone()), true)?
     test.expectEq(app.submit(&field), true)?
     let mut waits = 0
-    for !started.withLock((flag: &mut Bool) => *flag) && waits < 1000 {
-        time.sleep(time.Duration.millis(1))
+    for !started.withLock((flag: &mut Bool) => *flag) && waits < 100000 {
+        let _ = rt.drainNow()
+        let _ = app.render()
         waits += 1
     }
     test.expectEq(started.withLock((flag: &mut Bool) => *flag), true)?
@@ -165,10 +164,9 @@ fn runRaceBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg, read: esca
     release.withLock((flag: &mut Bool) => {
         *flag = true
     })
-    for _ in 0..20 {
+    for _ in 0..200 {
         let _ = rt.drainNow()
         let _ = app.render()
-        time.sleep(time.Duration.millis(1))
     }
     let after_race = app.dump()
     test.expectEq(after_race.contains("guide.md"), true)?
@@ -222,21 +220,10 @@ test "filebrowser background tasks drop stale results and surface failures" {
     rt.shutdown()
 }
 
-fn stepForStatus(app: testing.Harness, rt: ui.Runtime, want: &String) -> Bool {
-    for _ in 0..100000 {
-        let _ = rt.drainNow()
-        let _ = app.render()
-        if app.dump().contains(want) {
-            return true
-        }
-    }
-    false
-}
-
 fn runPreviewDuringListBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Msg, read: escaping fn(Int, String) -> Msg, gate: sync.Mutex[Bool]) -> Void! {
     let createView = setupWith("/root".clone(), list, read, true)
     let app = testing.Harness.new(createView(rt))
-    test.expectEq(stepForStatus(app, rt, "loaded /root".clone()), true)?
+    test.expectEq(waitForStatus(app, rt, "loaded /root".clone()), true)?
     let field = app.findField("".clone()).expect("path field")
     let held_ok = gate.withLock((_held: &mut Bool) => {
         if !app.typeText(&field, "/slow".clone()) {
@@ -253,10 +240,10 @@ fn runPreviewDuringListBody(rt: ui.Runtime, list: escaping fn(Int, String) -> Ms
         if !app.click(&readme) {
             return false
         }
-        stepForStatus(app, rt, "previewed /slow/readme.txt".clone())
+        waitForStatus(app, rt, "previewed /slow/readme.txt".clone())
     })
     test.expectEq(held_ok, true)?
-    test.expectEq(stepForStatus(app, rt, "loaded /slow".clone()), true)?
+    test.expectEq(waitForStatus(app, rt, "loaded /slow".clone()), true)?
     let dump = app.dump()
     test.expectEq(dump.contains("kept"), true)?
     test.expectEq(dump.contains("slow preview"), true)?

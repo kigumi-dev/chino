@@ -248,7 +248,7 @@ fn sendRaceSignal(signals: sync.Sender[Int], value: Int) {
     signals.trySend(value).expect("race signal channel full")
 }
 
-async fn raceProducer(inbox: Inbox[Int], accepted: sync.Mutex[Int], signals: sync.Sender[Int]) -> Int {
+fn raceProducerBlocking(inbox: Inbox[Int], accepted: sync.Mutex[Int], signals: sync.Sender[Int]) -> Int {
     let mut count = 0
     let mut started = false
     for value in 1..=4096 {
@@ -263,9 +263,7 @@ async fn raceProducer(inbox: Inbox[Int], accepted: sync.Mutex[Int], signals: syn
                     }
                     posted = true
                 }
-                Err(PostError.Full) -> {
-                    await task.yieldNow()
-                }
+                Err(PostError.Full) -> {}
                 Err(PostError.Closed) -> {
                     sendRaceSignal(signals, 2)
                     return count
@@ -277,6 +275,18 @@ async fn raceProducer(inbox: Inbox[Int], accepted: sync.Mutex[Int], signals: syn
     count
 }
 
+async fn raceProducer(inbox: Inbox[Int], accepted: sync.Mutex[Int], signals: sync.Sender[Int]) -> Int {
+    let result = sync.Mutex.new(0)
+    let pool = task.BlockingPool.new(1)
+    let _ = pool.run(move () => {
+        let count = raceProducerBlocking(inbox, accepted, signals)
+        result.withLock((value: &mut Int) => {
+            *value = count
+        })
+    }).expect("race blocking pool")
+    result.withLockIfAvailable((value: &mut Int) => *value).expect("race result")
+}
+
 async fn raceRoot(rt: Runtime, pool: task.Executor, inbox: Inbox[Int], accepted: sync.Mutex[Int], handled: sync.Mutex[Int]) -> Int! {
     let (signals, rx) = sync.channel[Int](2)
     let producer = pool.handoff(raceProducer(inbox, accepted, signals))
@@ -286,15 +296,21 @@ async fn raceRoot(rt: Runtime, pool: task.Executor, inbox: Inbox[Int], accepted:
         _ -> fail test.failure("race producer did not reach 64 accepted posts")
     }
     rt.shutdown()
-    let shutdownHandled = handled.withLock((n: &mut Int) => *n)
-    let shutdownAccepted = accepted.withLock((n: &mut Int) => *n)
+    let counts_pool = task.BlockingPool.new(1)
+    let counts = counts_pool.run(move () => {
+        let handled_count = handled.withLock((n: &mut Int) => *n)
+        let accepted_count = accepted.withLock((n: &mut Int) => *n)
+        (handled_count, accepted_count)
+    }).expect("race counts pool")
+    let (shutdownHandled, shutdownAccepted) = await counts
     test.expectEq(shutdownHandled, shutdownAccepted)?
     match await fromProducer.recv() {
         Some(2) -> {}
         _ -> fail test.failure("race producer did not finish")
     }
     let count = await producer
-    test.expectEq(count, accepted.withLock((n: &mut Int) => *n))?
+    let finalAccepted = accepted.withLockIfAvailable((n: &mut Int) => *n).expect("accepted lock")
+    test.expectEq(count, finalAccepted)?
     Ok(count)
 }
 

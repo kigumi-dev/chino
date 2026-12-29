@@ -3,6 +3,7 @@ import ffi from std/ffi
 import {Mutex} from std/sync
 import task from std/task
 import test from std/test
+import time from std/time
 import ui from github.com/kigumi-dev/chino
 import testing from github.com/kigumi-dev/chino/testing
 
@@ -740,7 +741,7 @@ fn inboxRuntime() -> ui.Runtime {
     }, None)
 }
 
-async fn postAll(ib: ui.Inbox[Int], values: Array[Int]) -> Int {
+fn postAllBlocking(ib: ui.Inbox[Int], values: Array[Int]) -> Int {
     let mut accepted = 0
     for v in values {
         match ib.post(v) {
@@ -751,6 +752,18 @@ async fn postAll(ib: ui.Inbox[Int], values: Array[Int]) -> Int {
         }
     }
     accepted
+}
+
+async fn postAll(ib: ui.Inbox[Int], values: Array[Int]) -> Int {
+    let result = Mutex.new(0)
+    let pool = task.BlockingPool.new(1)
+    let _ = pool.run(move () => {
+        let accepted = postAllBlocking(ib, values)
+        result.withLock((value: &mut Int) => {
+            *value = accepted
+        })
+    }).expect("postAll blocking pool")
+    result.withLockIfAvailable((value: &mut Int) => *value).expect("postAll result")
 }
 
 fn postAccepted(ib: ui.Inbox[Int], value: Int) -> Bool {
@@ -1157,10 +1170,13 @@ test "stress keeps 1000 keyed children ordered without leaking handles" {
 
 async fn postOnceFromHandler(inbox: ui.Inbox[Int], done: Mutex[Bool]) {
     await task.yieldNow()
-    let _ = inbox.post(7)
-    done.withLock((w: &mut Bool) => {
-        *w = true
-    })
+    let pool = task.BlockingPool.new(1)
+    let _ = pool.run(move () => {
+        let _ = inbox.post(7)
+        done.withLock((w: &mut Bool) => {
+            *w = true
+        })
+    }).expect("postOnce blocking pool")
 }
 
 test "handler can spawn a task that posts to an inbox inside Runtime.run" {
@@ -1210,8 +1226,12 @@ test "handler can spawn a task that posts to an inbox inside Runtime.run" {
     })
 }
 
-async fn stressProducer(ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[Int], outstanding: Mutex[Int], peak: Mutex[Int], closed: Mutex[Bool]) {
+fn stressProducerBlocking(ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[Int], outstanding: Mutex[Int], peak: Mutex[Int], closed: Mutex[Bool], finished: Mutex[Bool]) {
+    let mut stopped = false
     for v in 1..=10000 {
+        if stopped {
+            break
+        }
         let mut posted = false
         for !posted {
             match ib.post(v) {
@@ -1234,25 +1254,27 @@ async fn stressProducer(ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[In
                     fulls.withLock((n: &mut Int) => {
                         *n = *n + 1
                     })
-                    await task.yieldNow()
+                    time.sleep(time.Duration.millis(1))
                 }
                 Err(ui.PostError.Closed) -> {
                     closed.withLock((w: &mut Bool) => {
                         *w = true
                     })
-                    return
+                    stopped = true
+                    posted = true
                 }
             }
         }
     }
-}
-
-async fn stressJob(pool: task.Executor, ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[Int], outstanding: Mutex[Int], peak: Mutex[Int], closed: Mutex[Bool], finished: Mutex[Bool]) {
-    let t = pool.handoff(stressProducer(ib, fulls, accepted, outstanding, peak, closed))
-    await t
     finished.withLock((w: &mut Bool) => {
         *w = true
     })
+}
+
+async fn stressJob(ib: ui.Inbox[Int], fulls: Mutex[Int], accepted: Mutex[Int], outstanding: Mutex[Int], peak: Mutex[Int], closed: Mutex[Bool], finished: Mutex[Bool]) {
+    let pool = task.BlockingPool.new(1)
+    let future = pool.run(move () => stressProducerBlocking(ib, fulls, accepted, outstanding, peak, closed, finished)).expect("stress blocking pool")
+    await future
 }
 
 test "stress 10000 inbox posts from a background task lose no messages" {
@@ -1295,8 +1317,7 @@ test "stress 10000 inbox posts from a background task lose no messages" {
 
     let ex = task.currentThreadExecutor()
     let d = ex.driver(() => {})
-    let pool = task.threadPoolExecutor(2)
-    d.spawn(stressJob(pool, inbox, fulls, accepted, outstanding, peak, closed, finished))
+    d.spawn(stressJob(inbox, fulls, accepted, outstanding, peak, closed, finished))
     let mut renders = 0
     for !finished.withLock((w: &mut Bool) => *w) && renders < 200000 {
         let _ = d.poll()

@@ -257,9 +257,17 @@ pub fn Runtime.drainNow(self) -> Bool {
 /// Queued values are still delivered in registration order.
 /// Call only from the UI thread.
 pub fn Runtime.shutdown(self) {
-    self.closed.withLock((closed: &mut Bool) => {
-        *closed = true
-    })
+    let mut marked = false
+    for !marked {
+        match self.closed.withLockIfAvailable((closed: &mut Bool) => {
+            *closed = true
+        }) {
+            Some(_) -> {
+                marked = true
+            }
+            None -> {}
+        }
+    }
     let previous = self.draining.replace(true)
     let all = self.drains.with((a: &Array[fn() -> Bool]) => a.clone())
     let mut more = true

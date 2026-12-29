@@ -14,6 +14,9 @@ pub fn Fake.supports(feature: reconcile.Feature) -> Bool {
         reconcile.Feature.MultilineText -> unsafe {
             multilineSupportedFlag
         }
+        reconcile.Feature.Dialog -> unsafe {
+            dialogSupportedFlag
+        }
     }
 }
 
@@ -541,6 +544,115 @@ pub fn Fake.progressSetFraction(bar: *mut u8, fraction: f64) {
     let _ = fraction
     unsafe {
         progressCount += 1
+    }
+}
+
+/// Allocates a dialog handle for a kind.
+pub fn Fake.dialogNew(kind: ui.DialogKind) -> *mut u8 {
+    let dialog = newHandle(FakeKind.Dialog)
+    let id = handleId(dialog)
+    let code = match kind {
+        ui.DialogKind.Alert -> 0
+        ui.DialogKind.Confirm -> 1
+        ui.DialogKind.Sheet -> 2
+    }
+    let _ = withModel((m: &mut FakeModel) => {
+        match m.nodes.take(&id) {
+            Some(node) -> {
+                let mut node = node
+                node.dialogKind = code
+                m.nodes.set(id, node)
+            }
+            None -> {}
+        }
+    })
+    dialog
+}
+
+/// Stores dialog title, message, kind and button labels.
+pub fn Fake.dialogSet(dialog: *mut u8, props: &ui.DialogProps) {
+    let id = handleId(dialog)
+    let code = match props.kind {
+        ui.DialogKind.Alert -> 0
+        ui.DialogKind.Confirm -> 1
+        ui.DialogKind.Sheet -> 2
+    }
+    let _ = withModel((m: &mut FakeModel) => {
+        match m.nodes.take(&id) {
+            Some(node) -> {
+                let mut node = node
+                node.text = props.title.clone()
+                node.dialogMessage = props.message.clone()
+                node.dialogConfirmLabel = props.confirm_label.clone()
+                node.dialogCancelLabel = props.cancel_label.clone()
+                node.dialogKind = code
+                m.nodes.set(id, node)
+            }
+            None -> {}
+        }
+    })
+}
+
+/// Records the dialog result callback node.
+pub fn Fake.dialogOnResult(dialog: *mut u8, ud: *mut u8, node: Int) {
+    let id = handleId(dialog)
+    let _ = withModel((m: &mut FakeModel) => {
+        let open = m.nodes.with(&id, (n: &FakeNode) => n.dialogOpen).unwrapOr(false)
+        setCallback(m, id, ud, node)
+        match m.nodes.take(&id) {
+            Some(node) -> {
+                let mut node = node
+                node.dialogHasResult = true
+                m.nodes.set(id, node)
+            }
+            None -> {}
+        }
+        if open {
+            m.activeDialogNode = node
+        }
+    })
+}
+
+/// Records dialog open state and tracks the active dialog.
+pub fn Fake.dialogSetOpen(dialog: *mut u8, open: Bool) {
+    let id = handleId(dialog)
+    let _ = withModel((m: &mut FakeModel) => {
+        m.dialogOpenCalls += 1
+        let hasResult = m.nodes.with(&id, (node: &FakeNode) => node.dialogHasResult).unwrapOr(false)
+        let node = m.nodes.with(&id, (node: &FakeNode) => node.callbackNode).unwrapOr(-1)
+        if open {
+            if hasResult {
+                m.activeDialogNode = node
+            } else {
+                m.activeDialogNode = -1
+            }
+        } else if hasResult && m.activeDialogNode == node {
+            m.activeDialogNode = -1
+        }
+        match m.nodes.take(&id) {
+            Some(node) -> {
+                let mut node = node
+                node.dialogOpen = open
+                m.nodes.set(id, node)
+            }
+            None -> {}
+        }
+    })
+}
+
+/// Dismisses and frees a dialog handle.
+pub fn Fake.dialogFree(dialog: *mut u8) {
+    let id = handleId(dialog)
+    let _ = withModel((m: &mut FakeModel) => {
+        let hasResult = m.nodes.with(&id, (node: &FakeNode) => node.dialogHasResult).unwrapOr(false)
+        let node = m.nodes.with(&id, (node: &FakeNode) => node.callbackNode).unwrapOr(-1)
+        if hasResult && m.activeDialogNode == node {
+            m.activeDialogNode = -1
+        }
+        markFreed(m, id)
+    })
+    unsafe {
+        freed += 1
     }
 }
 

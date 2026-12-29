@@ -25,6 +25,7 @@ static GMutex g_schedule_lock;
 static bool g_closed = false;
 static int g_window_width = 800;
 static int g_window_height = 600;
+static GtkWidget *g_main_window = NULL;
 
 static inline bool syncing(void) {
     return g_sync_depth > 0;
@@ -147,6 +148,9 @@ void *kg_adw_window_new(void) {
     g_object_set_data(G_OBJECT(win), "chino-toolbar", toolbar);
     g_object_ref_sink(win);
     g_signal_connect(win, "close-request", G_CALLBACK(window_close_request), NULL);
+    if (!g_main_window) {
+        g_main_window = win;
+    }
     return win;
 }
 
@@ -178,6 +182,9 @@ void kg_adw_window_present(void *win) {
 void kg_adw_window_free(void *win) {
     if (!win) {
         return;
+    }
+    if (g_main_window == win) {
+        g_main_window = NULL;
     }
     gtk_window_destroy(GTK_WINDOW(win));
     g_object_unref(win);
@@ -1031,4 +1038,213 @@ void *kg_adw_separator_new(void) {
     GtkWidget *sep = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
     g_object_ref_sink(sep);
     return sep;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Modal dialogs                                                              */
+/* ------------------------------------------------------------------------- */
+
+typedef struct {
+    AdwDialog *dialog;
+    AdwAlertDialog *alert;
+    GtkWidget *message;
+    GtkWidget *confirm;
+    GtkWidget *cancel;
+    void *ud;
+    int64_t node;
+    int kind;
+    bool open;
+} AdwDialogState;
+
+static void adw_dialog_emit(AdwDialogState *st, int32_t result) {
+    if (!st || !st->open) {
+        return;
+    }
+    st->open = false;
+    if (st->dialog) {
+        adw_dialog_force_close(st->dialog);
+    }
+    void *ud = st->ud;
+    int64_t node = st->node;
+    if (ud && node >= 0) {
+        kg_chino_adw_event(ud, node, 4, result, NULL);
+    }
+}
+
+static void adw_dialog_on_response(AdwAlertDialog *self, const char *response, gpointer data) {
+    (void)self;
+    AdwDialogState *st = (AdwDialogState *)data;
+    bool confirmed = response && strcmp(response, "confirm") == 0;
+    adw_dialog_emit(st, confirmed ? 1 : 0);
+}
+
+static void adw_dialog_on_closed(AdwDialog *self, gpointer data) {
+    (void)self;
+    AdwDialogState *st = (AdwDialogState *)data;
+    if (st && st->open) {
+        st->open = false;
+        void *ud = st->ud;
+        int64_t node = st->node;
+        if (ud && node >= 0) {
+            kg_chino_adw_event(ud, node, 4, 0, NULL);
+        }
+    }
+}
+
+static void adw_sheet_on_confirm(GtkButton *button, gpointer data) {
+    (void)button;
+    adw_dialog_emit((AdwDialogState *)data, 1);
+}
+
+static void adw_sheet_on_cancel(GtkButton *button, gpointer data) {
+    (void)button;
+    adw_dialog_emit((AdwDialogState *)data, 0);
+}
+
+void *kg_adw_dialog_new(int32_t kind) {
+    if (!g_app) {
+        return NULL;
+    }
+    AdwDialogState *st = g_new0(AdwDialogState, 1);
+    st->kind = kind;
+    if (kind == 0 || kind == 1) {
+        AdwAlertDialog *alert = ADW_ALERT_DIALOG(adw_alert_dialog_new("", ""));
+        st->dialog = ADW_DIALOG(alert);
+        st->alert = alert;
+        g_object_ref_sink(st->dialog);
+        adw_alert_dialog_add_response(alert, "confirm", "Confirm");
+        adw_alert_dialog_set_response_appearance(alert, "confirm", ADW_RESPONSE_SUGGESTED);
+        if (kind == 1) {
+            adw_alert_dialog_add_response(alert, "cancel", "Cancel");
+            adw_alert_dialog_set_close_response(alert, "cancel");
+        } else {
+            adw_alert_dialog_set_close_response(alert, "confirm");
+        }
+        adw_alert_dialog_set_default_response(alert, "confirm");
+        g_signal_connect(alert, "response", G_CALLBACK(adw_dialog_on_response), st);
+        g_signal_connect(st->dialog, "closed", G_CALLBACK(adw_dialog_on_closed), st);
+    } else {
+        AdwDialog *dialog = adw_dialog_new();
+        st->dialog = dialog;
+        g_object_ref_sink(dialog);
+        gtk_window_set_title(GTK_WINDOW(dialog), "");
+        GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+        gtk_widget_set_margin_start(box, 18);
+        gtk_widget_set_margin_end(box, 18);
+        gtk_widget_set_margin_top(box, 18);
+        gtk_widget_set_margin_bottom(box, 18);
+        GtkWidget *message = gtk_label_new("");
+        gtk_label_set_wrap(GTK_LABEL(message), TRUE);
+        GtkWidget *buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+        gtk_widget_set_halign(buttons, GTK_ALIGN_END);
+        GtkWidget *cancel = gtk_button_new_with_label("Cancel");
+        GtkWidget *confirm = gtk_button_new_with_label("Confirm");
+        gtk_widget_add_css_class(confirm, "suggested-action");
+        g_signal_connect(cancel, "clicked", G_CALLBACK(adw_sheet_on_cancel), st);
+        g_signal_connect(confirm, "clicked", G_CALLBACK(adw_sheet_on_confirm), st);
+        gtk_box_append(GTK_BOX(buttons), cancel);
+        gtk_box_append(GTK_BOX(buttons), confirm);
+        gtk_box_append(GTK_BOX(box), message);
+        gtk_box_append(GTK_BOX(box), buttons);
+        adw_dialog_set_child(dialog, box);
+        st->message = message;
+        st->confirm = confirm;
+        st->cancel = cancel;
+        g_signal_connect(dialog, "closed", G_CALLBACK(adw_dialog_on_closed), st);
+    }
+    g_object_set_data_full(G_OBJECT(st->dialog), "chino-dialog", st, g_free);
+    return st->dialog;
+}
+
+void kg_adw_dialog_set(void *dialog, const char *title, const char *message, const char *confirm_label, const char *cancel_label) {
+    if (!dialog) {
+        return;
+    }
+    AdwDialogState *st = g_object_get_data(G_OBJECT(dialog), "chino-dialog");
+    if (!st) {
+        return;
+    }
+    const char *heading = title ? title : "";
+    const char *body = message ? message : "";
+    const char *confirm = (confirm_label && *confirm_label) ? confirm_label : "Confirm";
+    const char *cancel = (cancel_label && *cancel_label) ? cancel_label : "Cancel";
+    if (st->alert) {
+        adw_alert_dialog_set_heading(st->alert, heading);
+        adw_alert_dialog_set_body(st->alert, body);
+        adw_alert_dialog_set_response_label(st->alert, "confirm", confirm);
+        if (st->kind == 1) {
+            adw_alert_dialog_set_response_label(st->alert, "cancel", cancel);
+        }
+    } else {
+        adw_dialog_set_title(st->dialog, heading);
+        if (st->message) {
+            gtk_label_set_text(GTK_LABEL(st->message), body);
+            gtk_widget_set_visible(st->message, body[0] != '\0');
+        }
+        if (st->confirm) {
+            gtk_button_set_label(GTK_BUTTON(st->confirm), confirm);
+        }
+        if (st->cancel) {
+            gtk_button_set_label(GTK_BUTTON(st->cancel), cancel);
+        }
+    }
+}
+
+void kg_adw_dialog_on_result(void *dialog, void *ud, int64_t node) {
+    if (!dialog) {
+        return;
+    }
+    AdwDialogState *st = g_object_get_data(G_OBJECT(dialog), "chino-dialog");
+    if (!st) {
+        return;
+    }
+    st->ud = ud;
+    st->node = node;
+}
+
+void kg_adw_dialog_set_open(void *dialog, int32_t open) {
+    if (!dialog) {
+        return;
+    }
+    AdwDialogState *st = g_object_get_data(G_OBJECT(dialog), "chino-dialog");
+    if (!st || st->open == (open != 0)) {
+        return;
+    }
+    if (open) {
+        GtkWindow *parent = NULL;
+        if (g_app) {
+            parent = gtk_application_get_active_window(GTK_APPLICATION(g_app));
+            if (!parent) {
+                GList *windows = gtk_application_get_windows(GTK_APPLICATION(g_app));
+                if (windows) {
+                    parent = GTK_WINDOW(windows->data);
+                }
+            }
+        }
+        if (!parent && g_main_window) {
+            parent = GTK_WINDOW(g_main_window);
+        }
+        if (!parent) {
+            return;
+        }
+        st->open = true;
+        adw_dialog_present(st->dialog, GTK_WIDGET(parent));
+    } else {
+        st->open = false;
+        adw_dialog_force_close(st->dialog);
+    }
+}
+
+void kg_adw_dialog_free(void *dialog) {
+    if (!dialog) {
+        return;
+    }
+    AdwDialogState *st = g_object_get_data(G_OBJECT(dialog), "chino-dialog");
+    if (st) {
+        st->open = false;
+        st->ud = NULL;
+        st->node = 0;
+    }
+    adw_dialog_force_close(ADW_DIALOG(dialog));
+    g_object_unref(dialog);
 }

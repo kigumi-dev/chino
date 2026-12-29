@@ -95,10 +95,12 @@ fn clampI32(v: Int) -> i32 {
 @impl(reconcile.Backend)
 pub type Embedded = {}
 
-/// Reports that this backend supports split panes and multiline text.
+/// Reports that this backend supports split panes and multiline text; dialogs use the reconciler fallback.
 pub fn Embedded.supports(feature: reconcile.Feature) -> Bool {
-    let _ = feature
-    true
+    match feature {
+        reconcile.Feature.Dialog -> false
+        _ -> true
+    }
 }
 
 /// Converts a layout spacing to native pixels without touching native state.
@@ -504,6 +506,38 @@ pub fn Embedded.progressSetFraction(bar: *mut u8, fraction: f64) {
     unsafe {
         kg_tk_progress_set_fraction(bar, fraction)
     }
+}
+
+/// Creates a null handle because this backend has no native dialogs.
+pub fn Embedded.dialogNew(kind: ui.DialogKind) -> *mut u8 {
+    let _ = kind
+    unsafe {
+        ffi.toMut(ffi.null[u8]())
+    }
+}
+
+/// Ignored by this backend.
+pub fn Embedded.dialogSet(dialog: *mut u8, props: &ui.DialogProps) {
+    let _ = dialog
+    let _ = props
+}
+
+/// Ignored by this backend.
+pub fn Embedded.dialogOnResult(dialog: *mut u8, ud: *mut u8, node: Int) {
+    let _ = dialog
+    let _ = ud
+    let _ = node
+}
+
+/// Ignored by this backend.
+pub fn Embedded.dialogSetOpen(dialog: *mut u8, open: Bool) {
+    let _ = dialog
+    let _ = open
+}
+
+/// Ignored by this backend.
+pub fn Embedded.dialogFree(dialog: *mut u8) {
+    let _ = dialog
 }
 
 /// Creates a new owned separator handle.

@@ -591,6 +591,38 @@ pub fn Win.progressSetFraction(bar: *mut u8, fraction: f64) {
     progressSetFraction(bar, fraction)
 }
 
+/// Creates a null handle because this backend has no native dialogs.
+pub fn Win.dialogNew(kind: ui.DialogKind) -> *mut u8 {
+    let _ = kind
+    unsafe {
+        ffi.toMut(ffi.null[u8]())
+    }
+}
+
+/// Ignored by this backend.
+pub fn Win.dialogSet(dialog: *mut u8, props: &ui.DialogProps) {
+    let _ = dialog
+    let _ = props
+}
+
+/// Ignored by this backend.
+pub fn Win.dialogOnResult(dialog: *mut u8, ud: *mut u8, node: Int) {
+    let _ = dialog
+    let _ = ud
+    let _ = node
+}
+
+/// Ignored by this backend.
+pub fn Win.dialogSetOpen(dialog: *mut u8, open: Bool) {
+    let _ = dialog
+    let _ = open
+}
+
+/// Ignored by this backend.
+pub fn Win.dialogFree(dialog: *mut u8) {
+    let _ = dialog
+}
+
 /// Creates a new owned separator handle.
 pub fn Win.separatorNew() -> *mut u8 {
     separatorNew()

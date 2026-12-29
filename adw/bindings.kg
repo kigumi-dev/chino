@@ -48,6 +48,12 @@ extern(C) {
     fn kg_adw_widget_set_grow(w: *mut u8, grow: i32)
     fn kg_adw_widget_free(w: *mut u8)
 
+    fn kg_adw_dialog_new(kind: i32) -> *mut u8
+    fn kg_adw_dialog_set(dialog: *mut u8, title: *const u8, message: *const u8, confirm_label: *const u8, cancel_label: *const u8)
+    fn kg_adw_dialog_on_result(dialog: *mut u8, ud: *mut u8, node: i64)
+    fn kg_adw_dialog_set_open(dialog: *mut u8, open: i32)
+    fn kg_adw_dialog_free(dialog: *mut u8)
+
     fn kg_adw_entry_new(utf8: *const u8, placeholder: *const u8) -> *mut u8
     fn kg_adw_entry_set_text(entry: *mut u8, utf8: *const u8)
     fn kg_adw_entry_text(entry: *mut u8) -> *const u8
@@ -572,6 +578,58 @@ pub fn Adw.progressNew() -> *mut u8 {
 pub fn Adw.progressSetFraction(bar: *mut u8, fraction: f64) {
     unsafe {
         kg_adw_progress_set_fraction(bar, fraction)
+    }
+}
+
+/// Creates a new owned modal dialog handle.
+pub fn Adw.dialogNew(kind: ui.DialogKind) -> *mut u8 {
+    let code: i32 = match kind {
+        ui.DialogKind.Alert -> 0
+        ui.DialogKind.Confirm -> 1
+        ui.DialogKind.Sheet -> 2
+    }
+    unsafe {
+        kg_adw_dialog_new(code)
+    }
+}
+
+/// Updates the dialog title, message and button labels.
+pub fn Adw.dialogSet(dialog: *mut u8, props: &ui.DialogProps) {
+    reconcile.withCStr(&props.title, (title: *const u8) => {
+        reconcile.withCStr(&props.message, (message: *const u8) => {
+            reconcile.withCStr(&props.confirm_label, (confirm_label: *const u8) => {
+                reconcile.withCStr(&props.cancel_label, (cancel_label: *const u8) => {
+                    unsafe {
+                        kg_adw_dialog_set(dialog, title, message, confirm_label, cancel_label)
+                    }
+                })
+            })
+        })
+    })
+}
+
+/// Registers the UI-thread confirm and cancel callback for node.
+pub fn Adw.dialogOnResult(dialog: *mut u8, ud: *mut u8, node: Int) {
+    unsafe {
+        kg_adw_dialog_on_result(dialog, ud, node)
+    }
+}
+
+/// Presents or dismisses the modal dialog.
+pub fn Adw.dialogSetOpen(dialog: *mut u8, open: Bool) {
+    unsafe {
+        kg_adw_dialog_set_open(dialog, if open {
+            1
+        } else {
+            0
+        })
+    }
+}
+
+/// Frees a dialog handle and dismisses it if presented.
+pub fn Adw.dialogFree(dialog: *mut u8) {
+    unsafe {
+        kg_adw_dialog_free(dialog)
     }
 }
 

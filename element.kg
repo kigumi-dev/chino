@@ -13,6 +13,7 @@ pub(module) type Node =
     | Checkbox(CheckboxProps)
     | StatusPage(StatusPageProps)
     | Progress(ProgressProps)
+    | Dialog(DialogProps)
     | Separator
     | Fragment(Array[Element])
 
@@ -197,6 +198,15 @@ pub fn progress(props: ProgressProps) -> Element {
         key: None
         grow: None
         node: Node.Progress(props)
+    }
+}
+
+/// Creates a modal dialog element.
+pub fn dialog(props: DialogProps) -> Element {
+    Element {
+        key: None
+        grow: None
+        node: Node.Dialog(props)
     }
 }
 

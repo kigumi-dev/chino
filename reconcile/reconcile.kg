@@ -8,6 +8,7 @@ pub(module) type LiveKind =
     | BoxLive
     | ScrolledLive
     | SplitLive
+    | DialogLive
     | LeafLive
 
 /// Native node and its mounted children.
@@ -38,6 +39,10 @@ pub(module) type NodeRec = {
     pub(module) mut on_bool fn(Bool) -> Void
     /// Current submit callback for the node.
     pub(module) mut on_submit fn(String) -> Void
+    /// Current dialog confirm callback for the node.
+    pub(module) mut on_confirm fn() -> Void
+    /// Current dialog cancel callback for the node.
+    pub(module) mut on_cancel fn() -> Void
 }
 
 /// Monotonic node ids and their handler records.
@@ -103,28 +108,35 @@ pub(module) fn allocNode(nodes: &mut NodeTable, native: *mut u8) -> Int {
         on_text: ui.nopText
         on_bool: ui.nopBool
         on_submit: ui.nopText
+        on_confirm: ui.nop
+        on_cancel: ui.nop
     })
     id
 }
 
 /// Updates click, text, and bool callbacks for a node id.
 pub(module) fn setHandlers(nodes: &mut NodeTable, id: Int, click: escaping fn() -> Void, text: escaping fn(String) -> Void, b: escaping fn(Bool) -> Void) {
-    let old_submit = match nodes.entries.with(&id, (rec: &NodeRec) => rec.on_submit) {
-        Some(handler) -> handler
-        None -> ui.nopText
+    let old = match nodes.entries.with(&id, (rec: &NodeRec) => NodeRec {
+        native: rec.native
+        on_click: rec.on_click
+        on_text: rec.on_text
+        on_bool: rec.on_bool
+        on_submit: rec.on_submit
+        on_confirm: rec.on_confirm
+        on_cancel: rec.on_cancel
+    }) {
+        Some(rec) -> rec
+        None -> return
     }
-    match nodes.entries.with(&id, (rec: &NodeRec) => rec.native) {
-        Some(native) -> {
-            nodes.entries.set(id, NodeRec {
-                native: native
-                on_click: click
-                on_text: text
-                on_bool: b
-                on_submit: old_submit
-            })
-        }
-        None -> {}
-    }
+    nodes.entries.set(id, NodeRec {
+        native: old.native
+        on_click: click
+        on_text: text
+        on_bool: b
+        on_submit: old.on_submit
+        on_confirm: old.on_confirm
+        on_cancel: old.on_cancel
+    })
 }
 
 /// Updates the submit callback for a node id.
@@ -135,6 +147,8 @@ pub(module) fn setSubmitHandler(nodes: &mut NodeTable, id: Int, submit: escaping
         on_text: rec.on_text
         on_bool: rec.on_bool
         on_submit: rec.on_submit
+        on_confirm: rec.on_confirm
+        on_cancel: rec.on_cancel
     })
     match current {
         Some(rec) -> {
@@ -144,6 +158,35 @@ pub(module) fn setSubmitHandler(nodes: &mut NodeTable, id: Int, submit: escaping
                 on_text: rec.on_text
                 on_bool: rec.on_bool
                 on_submit: submit
+                on_confirm: rec.on_confirm
+                on_cancel: rec.on_cancel
+            })
+        }
+        None -> {}
+    }
+}
+
+/// Updates the dialog confirm and cancel callbacks for a node id.
+pub(module) fn setDialogHandlers(nodes: &mut NodeTable, id: Int, confirm: escaping fn() -> Void, cancel: escaping fn() -> Void) {
+    let current = nodes.entries.with(&id, (rec: &NodeRec) => NodeRec {
+        native: rec.native
+        on_click: rec.on_click
+        on_text: rec.on_text
+        on_bool: rec.on_bool
+        on_submit: rec.on_submit
+        on_confirm: rec.on_confirm
+        on_cancel: rec.on_cancel
+    })
+    match current {
+        Some(rec) -> {
+            nodes.entries.set(id, NodeRec {
+                native: rec.native
+                on_click: rec.on_click
+                on_text: rec.on_text
+                on_bool: rec.on_bool
+                on_submit: rec.on_submit
+                on_confirm: confirm
+                on_cancel: cancel
             })
         }
         None -> {}
@@ -163,12 +206,16 @@ pub(module) fn getNodeRec(st: &State, node: Int) -> NodeRec {
         on_text: rec.on_text
         on_bool: rec.on_bool
         on_submit: rec.on_submit
+        on_confirm: rec.on_confirm
+        on_cancel: rec.on_cancel
     }).unwrapOr(NodeRec {
         native: nullMut()
         on_click: ui.nop
         on_text: ui.nopText
         on_bool: ui.nopBool
         on_submit: ui.nopText
+        on_confirm: ui.nop
+        on_cancel: ui.nop
     })
 }
 
@@ -179,12 +226,21 @@ fn applyGrow[B: Backend](native: *mut u8, value: Bool?) {
     }
 }
 
+fn isDialogLive(kind: &LiveKind) -> Bool {
+    match kind {
+        DialogLive -> true
+        _ -> false
+    }
+}
+
 fn mountAll[B: Backend](container: *mut u8, kids: Array[Live]) -> Array[Live] {
     for i in 0..kids.len() {
         let pos = i.toI32().expect("native child index")
         let _ = kids.with(i, (kid: &Live) => {
-            B.boxInsert(container, kid.native, pos)
-            applyGrow[B](kid.native, kid.grow)
+            if !isDialogLive(&kid.kind) {
+                B.boxInsert(container, kid.native, pos)
+                applyGrow[B](kid.native, kid.grow)
+            }
         })
     }
     kids
@@ -366,6 +422,22 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, f
             let bar = B.progressNew()
             B.progressSetFraction(bar, props.fraction)
             newLeaf(nodes, bar)
+        }
+        ui.Node.Dialog(props) -> {
+            let dialog = B.dialogNew(props.kind)
+            B.dialogSet(dialog, props)
+            let id = allocNode(nodes, dialog)
+            setDialogHandlers(nodes, id, props.on_confirm, props.on_cancel)
+            B.dialogOnResult(dialog, ud, id)
+            B.dialogSetOpen(dialog, props.open)
+            Live {
+                id: id
+                native: dialog
+                container: nullMut()
+                kids: Array.empty[Live]()
+                kind: DialogLive
+                grow: None
+            }
         }
         ui.Node.Separator -> {
             let sep = B.separatorNew()
@@ -627,7 +699,9 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
         let taken = slots.withMut(i, (cell: &mut Live?) => cell.take())
         match taken {
             Some(Some(kid)) -> {
-                B.boxRemove(container, kid.native)
+                if !isDialogLive(&kid.kind) {
+                    B.boxRemove(container, kid.native)
+                }
                 destroyLive[B](kid, nodes)
             }
             _ -> {}
@@ -637,6 +711,7 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
     let mut newKids = Array.empty[Live]()
     let mut targetIds = Array.empty[Int]()
     let mut nativeHandles = Array.empty[*mut u8]()
+    let mut dialogKids = Array.empty[Bool]()
     let mut freshCount: usize = 0
     let mut i: usize = 0
     for i < newLen {
@@ -659,6 +734,7 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
                             updateNode[B](ud, oldEl, childEl, oldKid, nodes, focuses)
                         }
                         nativeHandles.push(kid.native)
+                        dialogKids.push(isDialogLive(&kid.kind))
                         newKids.push(kid)
                         targetIds.push(oldIdx)
                     }
@@ -667,6 +743,7 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
                         let freshId = oldLen + freshCount
                         freshCount = freshCount + 1
                         nativeHandles.push(kid.native)
+                        dialogKids.push(isDialogLive(&kid.kind))
                         newKids.push(kid)
                         targetIds.push(freshId.toInt().expect("fresh id"))
                     }
@@ -677,6 +754,7 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
                 let freshId = oldLen + freshCount
                 freshCount = freshCount + 1
                 nativeHandles.push(kid.native)
+                dialogKids.push(isDialogLive(&kid.kind))
                 newKids.push(kid)
                 targetIds.push(freshId.toInt().expect("fresh id"))
             }
@@ -690,7 +768,7 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
     let mut k: usize = 0
     for k < newLen {
         keepBefore.push(keptCount)
-        if keep.get(k).unwrapOr(false) {
+        if keep.get(k).unwrapOr(false) && !dialogKids.get(k).unwrapOr(false) {
             keptCount = keptCount + 1
         }
         k = k + 1
@@ -699,7 +777,8 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
     let mut detachIndex: usize = 0
     for detachIndex < newLen {
         let itemId = targetIds[detachIndex]
-        if itemId < oldLimit && !keep[detachIndex] {
+        let isDialog = dialogKids.get(detachIndex).unwrapOr(false)
+        if !isDialog && itemId < oldLimit && !keep[detachIndex] {
             B.boxRemove(container, nativeHandles[detachIndex])
         }
         detachIndex = detachIndex + 1
@@ -710,6 +789,9 @@ fn reconcileChildren[B: Backend](ud: *mut u8, oldChildren: &Array[ui.Element], n
         let itemId = targetIds[orderIndex]
         let isFresh = itemId >= oldLimit
         if !isFresh && keep[orderIndex] {
+            continue
+        }
+        if dialogKids.get(orderIndex).unwrapOr(false) {
             continue
         }
         let pos = keepBefore[orderIndex].toI32().expect("insert position")
@@ -963,22 +1045,41 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                 _ -> kindMismatch()
             }
         }
+        ui.Node.Dialog(props) -> {
+            match &oldEl.node {
+                ui.Node.Dialog(oldProps) -> {
+                    if props.kind != oldProps.kind {
+                        destroyLive[B](live, nodes)
+                        return createNode[B](ud, newEl, nodes, focuses)
+                    }
+                    B.dialogSet(live.native, props)
+                    if props.open != oldProps.open {
+                        B.dialogSetOpen(live.native, props.open)
+                    }
+                }
+                _ -> kindMismatch()
+            }
+            setDialogHandlers(nodes, live.id, props.on_confirm, props.on_cancel)
+        }
         ui.Node.Separator -> {}
     }
     if oldEl.grow != newEl.grow {
-        match newEl.grow {
-            Some(flag) -> B.widgetSetGrow(live.native, flag)
-            None -> {
-                let default_grow = match live.kind {
-                    ScrolledLive -> true
-                    SplitLive -> true
-                    _ -> false
-                }
-                match oldEl.grow {
-                    Some(previous) -> if previous != default_grow {
-                        B.widgetSetGrow(live.native, default_grow)
+        match live.kind {
+            DialogLive -> {}
+            _ -> match newEl.grow {
+                Some(flag) -> B.widgetSetGrow(live.native, flag)
+                None -> {
+                    let default_grow = match live.kind {
+                        ScrolledLive -> true
+                        SplitLive -> true
+                        _ -> false
                     }
-                    None -> {}
+                    match oldEl.grow {
+                        Some(previous) -> if previous != default_grow {
+                            B.widgetSetGrow(live.native, default_grow)
+                        }
+                        None -> {}
+                    }
                 }
             }
         }
@@ -994,7 +1095,9 @@ fn destroyLive[B: Backend](live: Live, nodes: &mut NodeTable) {
     let container = live.container
     let kids = move live.kids
     for kid in kids {
-        B.boxRemove(container, kid.native)
+        if !isDialogLive(&kid.kind) {
+            B.boxRemove(container, kid.native)
+        }
         destroyLive[B](kid, nodes)
     }
     match kind {
@@ -1014,6 +1117,10 @@ fn destroyLive[B: Backend](live: Live, nodes: &mut NodeTable) {
         BoxLive -> {
             B.widgetFree(native)
         }
+        DialogLive -> {
+            B.dialogSetOpen(native, false)
+            B.dialogFree(native)
+        }
         LeafLive -> {
             B.widgetFree(native)
         }
@@ -1028,13 +1135,137 @@ pub(module) fn viewToRender(st: &State) -> (fn() -> ui.Element)? {
     Some(st.view_fn)
 }
 
+fn expandChildren(children: Array[ui.Element]) -> Array[ui.Element] {
+    let mut out = Array.empty[ui.Element]()
+    for child in children {
+        out.push(expandDialogs(child))
+    }
+    out
+}
+
+fn dialogFallback(key: ui.Key?, grow: Bool?, props: ui.DialogProps) -> ui.Element {
+    if !props.open {
+        return ui.Element {
+            key: key
+            grow: grow
+            node: ui.Node.Fragment(Array.empty[ui.Element]())
+        }
+    }
+    let mut body = Array.empty[ui.Element]()
+    if !props.title.isEmpty() {
+        body.push(ui.text(props.title.clone()))
+    }
+    if !props.message.isEmpty() {
+        body.push(ui.text(props.message.clone()))
+    }
+    let confirmLabel: String = if props.confirm_label.isEmpty() {
+        "Confirm"
+    } else {
+        props.confirm_label.clone()
+    }
+    let cancelLabel: String = if props.cancel_label.isEmpty() {
+        "Cancel"
+    } else {
+        props.cancel_label.clone()
+    }
+    let mut buttons = Array.empty[ui.Element]()
+    let showCancel = match props.kind {
+        ui.DialogKind.Alert -> false
+        _ -> true
+    }
+    if showCancel {
+        buttons.push(ui.button(ui.ButtonProps {
+            ..ui.ButtonProps.default()
+            label: cancelLabel
+            on_click: props.on_cancel
+        }))
+    }
+    buttons.push(ui.button(ui.ButtonProps {
+        ..ui.ButtonProps.default()
+        label: confirmLabel
+        style: ui.ButtonStyle.Suggested
+        on_click: props.on_confirm
+    }))
+    body.push(ui.row(ui.BoxProps {
+        ..ui.BoxProps.default()
+        spacing: ui.Space.Small
+        align: ui.Align.End
+    }, ...buttons))
+    let inner = ui.column(ui.BoxProps {
+        ..ui.BoxProps.default()
+        spacing: ui.Space.Small
+        margin: ui.Space.Medium
+    }, ...body)
+    ui.Element {
+        key: key
+        grow: grow
+        node: move inner.node
+    }
+}
+
+fn expandDialogs(el: ui.Element) -> ui.Element {
+    let ui.Element {
+        key: key
+        grow: grow
+        node: node
+    } = el
+    match node {
+        ui.Node.Window(props, children) -> ui.Element {
+            key: key
+            grow: grow
+            node: ui.Node.Window(props, expandChildren(children))
+        }
+        ui.Node.Column(props, children) -> ui.Element {
+            key: key
+            grow: grow
+            node: ui.Node.Column(props, expandChildren(children))
+        }
+        ui.Node.Row(props, children) -> ui.Element {
+            key: key
+            grow: grow
+            node: ui.Node.Row(props, expandChildren(children))
+        }
+        ui.Node.Scrolled(props, children) -> ui.Element {
+            key: key
+            grow: grow
+            node: ui.Node.Scrolled(props, expandChildren(children))
+        }
+        ui.Node.Split(props, children) -> ui.Element {
+            key: key
+            grow: grow
+            node: ui.Node.Split(props, expandChildren(children))
+        }
+        ui.Node.List(props, children) -> ui.Element {
+            key: key
+            grow: grow
+            node: ui.Node.List(props, expandChildren(children))
+        }
+        ui.Node.Fragment(children) -> ui.Element {
+            key: key
+            grow: grow
+            node: ui.Node.Fragment(expandChildren(children))
+        }
+        ui.Node.Dialog(props) -> dialogFallback(key, grow, props)
+        node -> ui.Element {
+            key: key
+            grow: grow
+            node: node
+        }
+    }
+}
+
 /// Normalizes a raw root element for rendering.
 pub(module) fn rootElement(raw: ui.Element) -> ui.Element {
     ui.normalizeRoot(raw)
 }
 
 /// Reconciles and applies a new element tree in one UI batch; trees deeper than 512 are rejected with a panic.
-pub(module) fn commitRender[B: Backend](st: &mut State, ud: *mut u8, newEl: ui.Element) {
+pub(module) fn commitRender[B: Backend](st: &mut State, ud: *mut u8, rawEl: ui.Element) {
+    let newEl = if !B.supports(Feature.Dialog) {
+        ui.normalizeRoot(expandDialogs(rawEl))
+    } else {
+        rawEl
+    }
     ui.checkDepth(&newEl)
     B.syncBegin()
     let oldElOpt = st.prev.take()

@@ -117,12 +117,20 @@ pub const EventToggle: i32 = 2
 /// Native event kind for a submit carrying text in the event's text pointer.
 pub const EventSubmit: i32 = 3
 
-/// Dispatches a native event: 0 click, 1 text, 2 toggle, 3 submit.
+/// Native event kind for a dialog result; iparam is nonzero on confirm.
+pub const EventDialog: i32 = 4
+
+/// Dispatches a native event: 0 click, 1 text, 2 toggle, 3 submit, 4 dialog result.
 pub fn dispatch(ud: *mut u8, node: Int, kind: i32, iparam: i64) {
     let rec = dispatchRec(ud, node)
     match kind {
         0 -> (rec.on_click)()
         2 -> (rec.on_bool)(iparam != 0)
+        4 -> if iparam != 0 {
+            (rec.on_confirm)()
+        } else {
+            (rec.on_cancel)()
+        }
         _ -> {}
     }
 }

@@ -15,10 +15,42 @@ test "fake backend drives todo add select remove and final tree" {
     test.expectEq(app.click(&select), true)?
     let remove = app.findButton("Remove Second task".clone()).expect("second task remove")
     test.expectEq(app.click(&remove), true)?
+    test.expectEq(app.dialogOpen(), true)?
+    test.expectEq(app.dump().contains("Remove Second task"), true)?
+    test.expectEq(app.cancelDialog(), true)?
+    test.expectEq(app.dialogOpen(), false)?
+    test.expectEq(app.dump().contains("Remove Second task"), true)?
+    let remove_again = app.findButton("Remove Second task".clone()).expect("second task remove")
+    test.expectEq(app.click(&remove_again), true)?
+    test.expectEq(app.confirmDialog(), true)?
+    test.expectEq(app.dialogOpen(), false)?
     let text = app.dump()
     test.expectEq(text.contains("● First task"), true)?
     test.expectEq(text.contains("Selected: First task"), true)?
     test.expectEq(text.contains("Second task"), false)?
     test.expectEq(testhost.testHost().cwd().isEmpty(), false)?
     app.close()
+}
+
+test "todo fallback dialog buttons keep and remove the task" {
+    testing.setDialogSupported(false)
+    let rt = ui.Runtime.new(() => {}, None)
+    let app = testing.Harness.new(setupWith(rt, false))
+    let field = app.findField("Add a task".clone()).expect("todo field")
+    test.expectEq(app.typeText(&field, "Fallback task".clone()), true)?
+    test.expectEq(app.submit(&field), true)?
+    let remove = app.findButton("Remove Fallback task".clone()).expect("task remove")
+    test.expectEq(app.click(&remove), true)?
+    test.expectEq(app.dialogOpen(), false)?
+    test.expectEq(app.dump().contains("Remove task?"), true)?
+    let cancel = app.findButton("Cancel".clone()).expect("fallback cancel")
+    test.expectEq(app.click(&cancel), true)?
+    test.expectEq(app.dump().contains("Remove Fallback task"), true)?
+    let remove_again = app.findButton("Remove Fallback task".clone()).expect("task remove")
+    test.expectEq(app.click(&remove_again), true)?
+    let confirm = app.findButton("Remove".clone()).expect("fallback confirm")
+    test.expectEq(app.click(&confirm), true)?
+    test.expectEq(app.dump().contains("Remove Fallback task"), false)?
+    app.close()
+    testing.setDialogSupported(true)
 }

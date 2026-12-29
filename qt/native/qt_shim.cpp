@@ -7,6 +7,7 @@
 #include <QByteArray>
 #include <QCheckBox>
 #include <QCloseEvent>
+#include <QDialog>
 #include <QFont>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -46,6 +47,14 @@ struct QtHandle {
     int32_t buttonStyle = -1;
     int32_t align = 3;
     double splitFraction = 0.35;
+    QLabel* dialogTitle = nullptr;
+    QLabel* dialogMessage = nullptr;
+    QPushButton* dialogConfirm = nullptr;
+    QPushButton* dialogCancel = nullptr;
+    void* dialogUd = nullptr;
+    int64_t dialogNode = 0;
+    bool dialogOpen = false;
+    int32_t dialogKind = 0;
 };
 
 static QtHandle* H(void* p) {
@@ -76,6 +85,15 @@ protected:
     }
 };
 
+struct QtHandle;
+
+class ChinoDialog : public QDialog {
+public:
+    QtHandle* handle = nullptr;
+protected:
+    void closeEvent(QCloseEvent* event) override;
+};
+
 // argv storage must stay alive for the lifetime of QApplication.
 static int g_argc = 1;
 static char g_arg0[] = "chino";
@@ -100,6 +118,17 @@ static void emitEvent(void* ud, int64_t node, int32_t kind, int64_t iparam, cons
         return;
     }
     kg_chino_qt_event(ud, node, kind, iparam, text);
+}
+
+void ChinoDialog::closeEvent(QCloseEvent* event) {
+    if (handle && handle->dialogOpen) {
+        handle->dialogOpen = false;
+        hide();
+        emitEvent(handle->dialogUd, handle->dialogNode, 4, 0, nullptr);
+        event->ignore();
+        return;
+    }
+    QDialog::closeEvent(event);
 }
 
 // ---------------------------------------------------------------------------
@@ -1050,4 +1079,149 @@ extern "C" void* kg_qt_separator_new(void) {
     line->setFrameShadow(QFrame::Sunken);
     h->widget = line;
     return h;
+}
+
+// ---------------------------------------------------------------------------
+// Modal dialogs (QDialog).
+// ---------------------------------------------------------------------------
+extern "C" void* kg_qt_dialog_new(int32_t kind) {
+    auto* h = new QtHandle();
+    auto* dialog = new ChinoDialog();
+    dialog->handle = h;
+    dialog->setModal(true);
+    h->widget = dialog;
+    h->dialogKind = kind;
+
+    auto* layout = new QVBoxLayout(dialog);
+    auto* title = new QLabel();
+    QFont titleFont = title->font();
+    titleFont.setBold(true);
+    title->setFont(titleFont);
+    auto* message = new QLabel();
+    message->setWordWrap(true);
+    auto* buttons = new QHBoxLayout();
+    buttons->addStretch(1);
+    auto* cancel = new QPushButton();
+    auto* confirm = new QPushButton();
+    confirm->setDefault(true);
+    buttons->addWidget(cancel);
+    buttons->addWidget(confirm);
+    layout->addWidget(title);
+    layout->addWidget(message);
+    layout->addLayout(buttons);
+    h->dialogTitle = title;
+    h->dialogMessage = message;
+    h->dialogConfirm = confirm;
+    h->dialogCancel = cancel;
+
+    QObject::connect(cancel, &QPushButton::clicked, [h]() {
+        if (!h->dialogOpen) {
+            return;
+        }
+        h->dialogOpen = false;
+        if (h->widget) {
+            h->widget->hide();
+        }
+        emitEvent(h->dialogUd, h->dialogNode, 4, 0, nullptr);
+    });
+    QObject::connect(confirm, &QPushButton::clicked, [h]() {
+        if (!h->dialogOpen) {
+            return;
+        }
+        h->dialogOpen = false;
+        if (h->widget) {
+            h->widget->hide();
+        }
+        emitEvent(h->dialogUd, h->dialogNode, 4, 1, nullptr);
+    });
+    QObject::connect(dialog, &QDialog::rejected, [h]() {
+        if (!h->dialogOpen) {
+            return;
+        }
+        h->dialogOpen = false;
+        if (h->widget) {
+            h->widget->hide();
+        }
+        emitEvent(h->dialogUd, h->dialogNode, 4, 0, nullptr);
+    });
+    return h;
+}
+
+extern "C" void kg_qt_dialog_set(void* dialog, const char* title, const char* message, const char* confirm_label, const char* cancel_label) {
+    auto* h = H(dialog);
+    if (!h) {
+        return;
+    }
+    const QString titleText = fromUtf8(title);
+    const QString messageText = fromUtf8(message);
+    const QString confirmText = (confirm_label && *confirm_label) ? fromUtf8(confirm_label) : QStringLiteral("Confirm");
+    const QString cancelText = (cancel_label && *cancel_label) ? fromUtf8(cancel_label) : QStringLiteral("Cancel");
+    if (h->dialogTitle) {
+        if (h->dialogTitle->text() != titleText) {
+            h->dialogTitle->setText(titleText);
+        }
+        h->dialogTitle->setVisible(!titleText.isEmpty());
+    }
+    if (h->dialogMessage) {
+        if (h->dialogMessage->text() != messageText) {
+            h->dialogMessage->setText(messageText);
+        }
+        h->dialogMessage->setVisible(!messageText.isEmpty());
+    }
+    if (h->widget) {
+        h->widget->setWindowTitle(titleText);
+    }
+    if (h->dialogConfirm) {
+        h->dialogConfirm->setText(mnemonicText(confirm_label ? confirm_label : "Confirm"));
+        h->dialogConfirm->setVisible(true);
+    }
+    if (h->dialogCancel) {
+        h->dialogCancel->setText(mnemonicText(cancel_label ? cancel_label : "Cancel"));
+        h->dialogCancel->setVisible(h->dialogKind != 0);
+    }
+}
+
+extern "C" void kg_qt_dialog_on_result(void* dialog, void* ud, int64_t node) {
+    auto* h = H(dialog);
+    if (!h) {
+        return;
+    }
+    h->dialogUd = ud;
+    h->dialogNode = node;
+}
+
+extern "C" void kg_qt_dialog_set_open(void* dialog, int32_t open) {
+    auto* h = H(dialog);
+    if (!h || !h->widget) {
+        return;
+    }
+    const bool wantOpen = open != 0;
+    if (wantOpen == h->dialogOpen) {
+        return;
+    }
+    h->dialogOpen = wantOpen;
+    if (wantOpen) {
+        if (QWidget* parent = QApplication::activeWindow()) {
+            if (parent != h->widget) {
+                h->widget->setParent(parent, Qt::Dialog);
+            }
+        }
+        h->widget->show();
+        h->widget->raise();
+        h->widget->activateWindow();
+    } else {
+        h->widget->hide();
+    }
+}
+
+extern "C" void kg_qt_dialog_free(void* dialog) {
+    auto* h = H(dialog);
+    if (!h) {
+        return;
+    }
+    h->dialogOpen = false;
+    h->dialogUd = nullptr;
+    h->dialogNode = 0;
+    delete h->widget;
+    delete h;
 }

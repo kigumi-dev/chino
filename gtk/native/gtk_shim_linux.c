@@ -24,6 +24,7 @@ static GMutex g_schedule_lock;
 static bool g_closed = false;
 static int g_window_width = 800;
 static int g_window_height = 600;
+static GtkWidget *g_main_window = NULL;
 
 static inline bool syncing(void) {
     return g_sync_depth > 0;
@@ -142,6 +143,9 @@ void *kg_gtk_window_new(void) {
     gtk_window_set_default_size(GTK_WINDOW(win), g_window_width, g_window_height);
     g_object_ref_sink(win);
     g_signal_connect(win, "close-request", G_CALLBACK(window_close_request), NULL);
+    if (!g_main_window) {
+        g_main_window = win;
+    }
     return win;
 }
 
@@ -169,6 +173,9 @@ void kg_gtk_window_present(void *win) {
 void kg_gtk_window_free(void *win) {
     if (!win) {
         return;
+    }
+    if (g_main_window == win) {
+        g_main_window = NULL;
     }
     gtk_window_destroy(GTK_WINDOW(win));
     g_object_unref(win);
@@ -1030,4 +1037,189 @@ void *kg_gtk_separator_new(void) {
     GtkWidget *sep = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
     g_object_ref_sink(sep);
     return sep;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Modal dialogs                                                              */
+/* ------------------------------------------------------------------------- */
+
+typedef struct {
+    GtkWidget *window;
+    GtkWidget *title;
+    GtkWidget *message;
+    GtkWidget *confirm;
+    GtkWidget *cancel;
+    void *ud;
+    int64_t node;
+    int kind;
+    bool open;
+} GtkDialogState;
+
+static void dialog_set_label_text(GtkWidget *label, const char *text) {
+    const char *value = text ? text : "";
+    gtk_label_set_text(GTK_LABEL(label), value);
+    gtk_widget_set_visible(label, value[0] != '\0');
+}
+
+static void dialog_emit(GtkDialogState *st, int32_t result) {
+    if (!st || !st->open) {
+        return;
+    }
+    st->open = false;
+    gtk_widget_set_visible(st->window, FALSE);
+    void *ud = st->ud;
+    int64_t node = st->node;
+    if (ud && node >= 0) {
+        kg_chino_gtk_event(ud, node, 4, result, NULL);
+    }
+}
+
+static void dialog_on_confirm(GtkButton *button, gpointer data) {
+    (void)button;
+    dialog_emit((GtkDialogState *)data, 1);
+}
+
+static void dialog_on_cancel(GtkButton *button, gpointer data) {
+    (void)button;
+    dialog_emit((GtkDialogState *)data, 0);
+}
+
+static gboolean dialog_close_request(GtkWindow *win, gpointer data) {
+    (void)win;
+    dialog_emit((GtkDialogState *)data, 0);
+    return TRUE;
+}
+
+static gboolean dialog_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode, GdkModifierType state, gpointer data) {
+    (void)controller;
+    (void)keycode;
+    (void)state;
+    if (keyval == GDK_KEY_Escape) {
+        dialog_emit((GtkDialogState *)data, 0);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+void *kg_gtk_dialog_new(int32_t kind) {
+    if (!g_app) {
+        return NULL;
+    }
+    GtkDialogState *st = g_new0(GtkDialogState, 1);
+    st->kind = kind;
+    GtkWidget *win = gtk_window_new();
+    gtk_window_set_modal(GTK_WINDOW(win), TRUE);
+    g_object_ref_sink(win);
+    g_signal_connect(win, "close-request", G_CALLBACK(dialog_close_request), st);
+    GtkEventController *keys = gtk_event_controller_key_new();
+    g_signal_connect(keys, "key-pressed", G_CALLBACK(dialog_key_pressed), st);
+    gtk_widget_add_controller(win, keys);
+
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_set_margin_start(box, 18);
+    gtk_widget_set_margin_end(box, 18);
+    gtk_widget_set_margin_top(box, 18);
+    gtk_widget_set_margin_bottom(box, 18);
+
+    GtkWidget *title = gtk_label_new("");
+    gtk_widget_add_css_class(title, "title-3");
+    GtkWidget *message = gtk_label_new("");
+    gtk_label_set_wrap(GTK_LABEL(message), TRUE);
+    gtk_label_set_justify(GTK_LABEL(message), GTK_JUSTIFY_CENTER);
+
+    GtkWidget *buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_widget_set_halign(buttons, GTK_ALIGN_END);
+    GtkWidget *cancel = gtk_button_new_with_label("Cancel");
+    GtkWidget *confirm = gtk_button_new_with_label("Confirm");
+    gtk_widget_add_css_class(confirm, "suggested-action");
+    g_signal_connect(cancel, "clicked", G_CALLBACK(dialog_on_cancel), st);
+    g_signal_connect(confirm, "clicked", G_CALLBACK(dialog_on_confirm), st);
+    if (kind != 0) {
+        gtk_box_append(GTK_BOX(buttons), cancel);
+    }
+    gtk_box_append(GTK_BOX(buttons), confirm);
+
+    gtk_box_append(GTK_BOX(box), title);
+    gtk_box_append(GTK_BOX(box), message);
+    gtk_box_append(GTK_BOX(box), buttons);
+    gtk_window_set_child(GTK_WINDOW(win), box);
+    gtk_window_set_default_widget(GTK_WINDOW(win), confirm);
+
+    st->window = win;
+    st->title = title;
+    st->message = message;
+    st->confirm = confirm;
+    st->cancel = cancel;
+    g_object_set_data_full(G_OBJECT(win), "chino-dialog", st, g_free);
+    return win;
+}
+
+void kg_gtk_dialog_set(void *dialog, const char *title, const char *message, const char *confirm_label, const char *cancel_label) {
+    if (!dialog) {
+        return;
+    }
+    GtkDialogState *st = g_object_get_data(G_OBJECT(dialog), "chino-dialog");
+    if (!st) {
+        return;
+    }
+    dialog_set_label_text(st->title, title);
+    dialog_set_label_text(st->message, message);
+    gtk_window_set_title(GTK_WINDOW(dialog), title ? title : "");
+    const char *confirm = (confirm_label && *confirm_label) ? confirm_label : "Confirm";
+    const char *cancel = (cancel_label && *cancel_label) ? cancel_label : "Cancel";
+    gtk_button_set_label(GTK_BUTTON(st->confirm), confirm);
+    gtk_button_set_label(GTK_BUTTON(st->cancel), cancel);
+}
+
+void kg_gtk_dialog_on_result(void *dialog, void *ud, int64_t node) {
+    if (!dialog) {
+        return;
+    }
+    GtkDialogState *st = g_object_get_data(G_OBJECT(dialog), "chino-dialog");
+    if (!st) {
+        return;
+    }
+    st->ud = ud;
+    st->node = node;
+}
+
+void kg_gtk_dialog_set_open(void *dialog, int32_t open) {
+    if (!dialog) {
+        return;
+    }
+    GtkDialogState *st = g_object_get_data(G_OBJECT(dialog), "chino-dialog");
+    if (!st || st->open == (open != 0)) {
+        return;
+    }
+    if (open) {
+        if (g_app) {
+            GtkWindow *parent = gtk_application_get_active_window(GTK_APPLICATION(g_app));
+            if (!parent && g_main_window) {
+                parent = GTK_WINDOW(g_main_window);
+            }
+            if (parent && parent != GTK_WINDOW(dialog)) {
+                gtk_window_set_transient_for(GTK_WINDOW(dialog), parent);
+            }
+        }
+        st->open = true;
+        gtk_window_present(GTK_WINDOW(dialog));
+        gtk_window_set_focus(GTK_WINDOW(dialog), st->confirm);
+    } else {
+        st->open = false;
+        gtk_widget_set_visible(GTK_WIDGET(dialog), FALSE);
+    }
+}
+
+void kg_gtk_dialog_free(void *dialog) {
+    if (!dialog) {
+        return;
+    }
+    GtkDialogState *st = g_object_get_data(G_OBJECT(dialog), "chino-dialog");
+    if (st) {
+        st->open = false;
+        st->ud = NULL;
+        st->node = 0;
+    }
+    gtk_window_destroy(GTK_WINDOW(dialog));
+    g_object_unref(dialog);
 }

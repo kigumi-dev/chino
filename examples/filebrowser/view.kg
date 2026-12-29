@@ -202,6 +202,7 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
         let entries = rt.signal(Array.empty[Entry]())
         let status = rt.signal("ready")
         let preview = rt.signal("")
+        let pending_leave = rt.signal("".clone())
         let list_gen = alloc.Local.new(0)
         let preview_gen = alloc.Local.new(0)
         let nextListGeneration = () => {
@@ -260,8 +261,12 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
         () => {
             let rows = entries.with((es: &Array[Entry]) => {
                 let mut rows = Array.empty[ui.Element]()
-                rows.push(ui.keyed(ui.Key.KeyStr("..".clone()), ui.button("..".clone(), () => {
-                    go(parentPath(cwd.cloned()))
+                rows.push(ui.keyed(ui.Key.KeyStr("..".clone()), ui.button(ui.ButtonProps {
+                    ..ui.ButtonProps.default()
+                    label: ".."
+                    on_click: () => {
+                        pending_leave.set(parentPath(cwd.cloned()))
+                    }
                 })))
                 for i in 0..es.len() {
                     let entry = es.with(i, (e: &Entry) => Entry {
@@ -281,20 +286,31 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
                     match entry.error {
                         Some(reason) -> {
                             let full = joinPath(cwd.cloned(), name.clone())
-                            rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button("${name} (unreadable)", () => {
-                                status.set("${reason}: ${full}")
+                            rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button(ui.ButtonProps {
+                                ..ui.ButtonProps.default()
+                                label: "${name} (unreadable)"
+                                on_click: () => {
+                                    status.set("${reason}: ${full}")
+                                }
                             })))
                         }
                         None -> {
                             if name == moreLabel {
-                                rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.text(name.clone())))
+                                rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.label(ui.LabelProps {
+                                    ..ui.LabelProps.default()
+                                    text: name.clone()
+                                })))
                             } else {
-                                rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button(name.clone(), () => {
-                                    let full = joinPath(cwd.cloned(), name.clone())
-                                    if isDir {
-                                        go(full)
-                                    } else {
-                                        openPreview(full)
+                                rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button(ui.ButtonProps {
+                                    ..ui.ButtonProps.default()
+                                    label: name.clone()
+                                    on_click: () => {
+                                        let full = joinPath(cwd.cloned(), name.clone())
+                                        if isDir {
+                                            go(full)
+                                        } else {
+                                            openPreview(full)
+                                        }
                                     }
                                 })))
                             }
@@ -303,19 +319,58 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
                 }
                 rows
             })
-            ui.window(ui.WindowProps { title: "chino filebrowser" }, ui.column(ui.BoxProps {
+            let pending_target = pending_leave.get()
+            ui.window(ui.WindowProps {
+                ..ui.WindowProps.default()
+                title: "chino filebrowser"
+            }, ui.column(ui.BoxProps {
                 ..ui.BoxProps.default()
                 spacing: ui.Space.Small
                 margin: ui.Space.Medium
-            }, ui.input(cwd.cloned(), (value: String) => {
-                cwd.set(value)
-            }, (value: String) => {
-                go(value)
+            }, ui.textField(ui.TextFieldProps {
+                ..ui.TextFieldProps.default()
+                value: cwd.cloned()
+                on_change: (value: String) => {
+                    cwd.set(value)
+                }
+                on_submit: (value: String) => {
+                    go(value)
+                }
             }), ui.grow(ui.split(ui.SplitProps {
                 ..ui.SplitProps.default()
                 vertical: false
                 fraction: 0.4
-            }, ui.scrolled(ui.ScrolledProps.default(), ui.list(ui.ListProps.default(), ...rows)), ui.preview(preview.cloned()))), ui.text(status.cloned())))
+            }, ui.scrolled(ui.ScrolledProps.default(), ui.list(ui.ListProps.default(), ...rows)), ui.textArea(ui.TextAreaProps {
+                ..ui.TextAreaProps.default()
+                value: preview.cloned()
+                editable: false
+                monospace: true
+            }))), ui.label(ui.LabelProps {
+                ..ui.LabelProps.default()
+                text: status.cloned()
+            })), ui.dialog(ui.DialogProps {
+                ..ui.DialogProps.default()
+                kind: ui.DialogKind.Confirm
+                title: "Leave directory?"
+                message: if pending_target.isEmpty() {
+                    "".clone()
+                } else {
+                    "Go to ${pending_target}?"
+                }
+                confirm_label: "Leave"
+                cancel_label: "Stay"
+                open: !pending_target.isEmpty()
+                on_confirm: () => {
+                    let target = pending_leave.get()
+                    pending_leave.set("".clone())
+                    if !target.isEmpty() {
+                        go(target)
+                    }
+                }
+                on_cancel: () => {
+                    pending_leave.set("".clone())
+                }
+            }))
         }
     }
 }

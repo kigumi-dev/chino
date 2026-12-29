@@ -541,11 +541,21 @@ test "grow calls only for growing children and on prop change" {
 }
 
 fn containerView(title: String, spacing: ui.Space, align: ui.Align, margin: ui.Space, vertical: Bool, listSpacing: ui.Space) -> ui.Element {
-    rootElement(ui.window(ui.WindowProps { title: title }, ui.column(ui.BoxProps {
+    rootElement(ui.window(ui.WindowProps {
+        ..ui.WindowProps.default()
+        title: title
+    }, ui.column(ui.BoxProps {
+        ..ui.BoxProps.default()
         spacing: spacing
         align: align
         margin: margin
-    }, ui.scrolled(ui.ScrolledProps { vertical: vertical }, ui.label(ui.LabelProps.default())), ui.list(ui.ListProps { spacing: listSpacing }, ui.label(ui.LabelProps.default())))))
+    }, ui.scrolled(ui.ScrolledProps {
+        ..ui.ScrolledProps.default()
+        vertical: vertical
+    }, ui.label(ui.LabelProps.default())), ui.list(ui.ListProps {
+        ..ui.ListProps.default()
+        spacing: listSpacing
+    }, ui.label(ui.LabelProps.default())))))
 }
 
 test "container props only update when changed" {
@@ -628,9 +638,13 @@ fn leafView(labelText: String) -> ui.Element {
         checked: true
         enabled: false
     }), ui.statusPage(ui.StatusPageProps {
+        ..ui.StatusPageProps.default()
         title: "title"
         description: "description"
-    }), ui.progress(ui.ProgressProps { fraction: 0.5 }), ui.separator())
+    }), ui.progress(ui.ProgressProps {
+        ..ui.ProgressProps.default()
+        fraction: 0.5
+    }), ui.separator())
 }
 
 test "unchanged leaf props do not call native setters" {
@@ -1004,6 +1018,7 @@ test "split fraction changes update the pane position" {
     test.expectEq(splitSetCalls() - before_calls, 1)?
     test.expectEq(testing.splitSetUpdateCountValue() - before_updates, 1)?
     commitRender[testing.Fake](&mut st, testNullMut(), rootElement(ui.split(ui.SplitProps {
+        ..ui.SplitProps.default()
         vertical: true
         fraction: 0.6
     }, ui.label(ui.LabelProps.default()), ui.label(ui.LabelProps.default()))))
@@ -1403,4 +1418,140 @@ test "rev random reorder 4" {
 
 test "rev random reorder 5" {
     test.expectEq(randomCase(424242, 7, 70), true)?
+}
+
+static mut dialogConfirmCalls: Int = 0
+static mut dialogCancelCalls: Int = 0
+
+fn bumpDialogConfirm() {
+    unsafe {
+        dialogConfirmCalls += 1
+    }
+}
+
+fn bumpDialogCancel() {
+    unsafe {
+        dialogCancelCalls += 1
+    }
+}
+
+fn dialogView(open: Bool, title: String, confirm_label: String, cancel_label: String) -> ui.Element {
+    rootElement(ui.window(ui.WindowProps.default(), ui.dialog(ui.DialogProps {
+        ..ui.DialogProps.default()
+        kind: ui.DialogKind.Confirm
+        title: title
+        message: "Really delete?"
+        confirm_label: confirm_label
+        cancel_label: cancel_label
+        open: open
+        on_confirm: bumpDialogConfirm
+        on_cancel: bumpDialogCancel
+    })))
+}
+
+test "native dialog updates props and dispatches confirm and cancel" {
+    let mut st = createState()
+    let openCallsBefore = testing.dialogOpenCallCount()
+    commitRender[testing.Fake](&mut st, testNullMut(), dialogView(true, "Delete?".clone(), "Delete".clone(), "Cancel".clone()))
+    let node = testing.activeDialogNode()
+    test.expectEq(node != 0, true)?
+    let rec = getNodeRec(&st, node)
+    let handle_id = handleId(rec.native)
+    let (title, message, confirm, cancel) = testing.dialogText(handle_id)
+    test.expectEq(title, "Delete?")?
+    test.expectEq(message, "Really delete?")?
+    test.expectEq(confirm, "Delete")?
+    test.expectEq(cancel, "Cancel")?
+    test.expectEq(testing.dialogKind(handle_id), 1)?
+    test.expectEq(testing.dialogHandleOpen(rec.native), true)?
+
+    let createdBefore = testing.createdCount()
+    commitRender[testing.Fake](&mut st, testNullMut(), dialogView(false, "Updated?".clone(), "Yes".clone(), "No".clone()))
+    test.expectEq(testing.createdCount(), createdBefore)?
+    test.expectEq(testing.dialogHandleOpen(rec.native), false)?
+    test.expectEq(testing.dialogIsOpen(), false)?
+    let (title2, _, confirm2, cancel2) = testing.dialogText(handle_id)
+    test.expectEq(title2, "Updated?")?
+    test.expectEq(confirm2, "Yes")?
+    test.expectEq(cancel2, "No")?
+    test.expectEq(testing.dialogOpenCallCount() - openCallsBefore, 2)?
+
+    commitRender[testing.Fake](&mut st, testNullMut(), dialogView(true, "Updated?".clone(), "Yes".clone(), "No".clone()))
+    test.expectEq(testing.activeDialogNode(), node)?
+    test.expectEq(testing.dialogHandleOpen(rec.native), true)?
+    test.expectEq(testing.dialogOpenCallCount() - openCallsBefore, 3)?
+    let confirm_before = unsafe {
+        dialogConfirmCalls
+    }
+    let cancel_before = unsafe {
+        dialogCancelCalls
+    }
+    (getNodeRec(&st, node).on_confirm)()
+    (getNodeRec(&st, node).on_cancel)()
+    test.expectEq(unsafe {
+        dialogConfirmCalls
+    }, confirm_before + 1)?
+    test.expectEq(unsafe {
+        dialogCancelCalls
+    }, cancel_before + 1)?
+
+    commitRender[testing.Fake](&mut st, testNullMut(), rootElement(ui.window(ui.WindowProps.default())))
+    test.expectEq(testing.dialogIsOpen(), false)?
+    test.expectEq(fakeFreed(rec.native), true)?
+    destroyState[testing.Fake](&mut st)
+}
+
+test "dialog fallback renders buttons and dispatches callbacks without native dialogs" {
+    testing.setDialogSupported(false)
+    let open = Mutex.new(true)
+    let confirmed = Mutex.new(0)
+    let cancelled = Mutex.new(0)
+    let app = testing.Harness.new(() => {
+        let visible = open.withLock((flag: &mut Bool) => *flag)
+        ui.window(ui.WindowProps.default(), ui.dialog(ui.DialogProps {
+            ..ui.DialogProps.default()
+            kind: ui.DialogKind.Confirm
+            title: "Leave?"
+            message: "Really leave?"
+            confirm_label: "Leave"
+            cancel_label: "Stay"
+            open: visible
+            on_confirm: () => {
+                confirmed.withLock((n: &mut Int) => {
+                    *n = *n + 1
+                })
+                open.withLock((flag: &mut Bool) => {
+                    *flag = false
+                })
+            }
+            on_cancel: () => {
+                cancelled.withLock((n: &mut Int) => {
+                    *n = *n + 1
+                })
+                open.withLock((flag: &mut Bool) => {
+                    *flag = false
+                })
+            }
+        }))
+    })
+    let openCallsBefore = testing.dialogOpenCallCount()
+    let text = app.dump()
+    test.expectEq(text.contains("Leave?"), true)?
+    test.expectEq(text.contains("Really leave?"), true)?
+    test.expectEq(text.contains("Confirm dialog"), false)?
+    test.expectEq(app.dialogOpen(), false)?
+    let stay = app.findButton("Stay".clone()).expect("fallback stay")
+    test.expectEq(app.click(&stay), true)?
+    test.expectEq(cancelled.withLock((n: &mut Int) => *n), 1)?
+    test.expectEq(app.dump().contains("Really leave?"), false)?
+    open.withLock((flag: &mut Bool) => {
+        *flag = true
+    })
+    let _ = app.render()
+    let leave = app.findButton("Leave".clone()).expect("fallback leave")
+    test.expectEq(app.click(&leave), true)?
+    test.expectEq(confirmed.withLock((n: &mut Int) => *n), 1)?
+    test.expectEq(testing.dialogOpenCallCount(), openCallsBefore)?
+    app.close()
+    testing.setDialogSupported(true)
 }

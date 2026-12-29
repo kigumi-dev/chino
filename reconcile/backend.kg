@@ -4,6 +4,7 @@ import ui from github.com/kigumi-dev/chino
 pub type Feature =
     | SplitPane
     | MultilineText
+    | Dialog
 
 /// Native widget operations a backend provides on the UI thread.
 /// Handles are opaque native pointers that never cross threads.
@@ -156,6 +157,21 @@ pub interface Backend {
 
     /// Registers the UI-thread toggle callback for node.
     fn checkOnToggle(check: *mut u8, ud: *mut u8, node: Int)
+
+    /// Creates a new owned modal dialog handle.
+    fn dialogNew(kind: ui.DialogKind) -> *mut u8
+
+    /// Updates the dialog text and button labels while the handle is alive.
+    fn dialogSet(dialog: *mut u8, props: &ui.DialogProps)
+
+    /// Registers the UI-thread confirm and cancel callback for node.
+    fn dialogOnResult(dialog: *mut u8, ud: *mut u8, node: Int)
+
+    /// Presents or dismisses the modal dialog.
+    fn dialogSetOpen(dialog: *mut u8, open: Bool)
+
+    /// Frees a dialog handle and dismisses it if presented.
+    fn dialogFree(dialog: *mut u8)
 
     /// Creates a new owned status-page handle.
     fn statusNew() -> *mut u8

@@ -110,6 +110,13 @@ test "filebrowser caps entries, normalizes paths and navigates to parent" {
     test.expectEq(app.dump().contains("loaded /root/docs"), true)?
     let parent = app.findButton("..".clone()).expect("parent entry")
     test.expectEq(app.click(&parent), true)?
+    test.expectEq(app.dialogOpen(), true)?
+    test.expectEq(app.cancelDialog(), true)?
+    test.expectEq(app.dump().contains("guide.md"), true)?
+    let parent_again = app.findButton("..".clone()).expect("parent entry")
+    test.expectEq(app.click(&parent_again), true)?
+    test.expectEq(app.confirmDialog(), true)?
+    test.expectEq(app.dialogOpen(), false)?
     test.expectEq(app.dump().contains("readme.txt"), true)?
     app.close()
 
@@ -120,6 +127,30 @@ test "filebrowser caps entries, normalizes paths and navigates to parent" {
     test.expectEq(text.contains("f099"), false)?
     test.expectEq(text.contains(moreLabel.clone()), true)?
     many.close()
+}
+
+test "filebrowser fallback dialog stays or leaves the directory" {
+    testing.setDialogSupported(false)
+    let rt = ui.Runtime.new(() => {}, None)
+    let createView = setupWith("/root".clone(), testList, testRead, false)
+    let app = testing.Harness.new(createView(rt))
+    let docs = app.findButton("docs".clone()).expect("docs entry")
+    test.expectEq(app.click(&docs), true)?
+    test.expectEq(app.dump().contains("guide.md"), true)?
+    let parent = app.findButton("..".clone()).expect("parent entry")
+    test.expectEq(app.click(&parent), true)?
+    test.expectEq(app.dialogOpen(), false)?
+    test.expectEq(app.dump().contains("Leave directory?"), true)?
+    let stay = app.findButton("Stay".clone()).expect("fallback stay")
+    test.expectEq(app.click(&stay), true)?
+    test.expectEq(app.dump().contains("guide.md"), true)?
+    let parent_again = app.findButton("..".clone()).expect("parent entry")
+    test.expectEq(app.click(&parent_again), true)?
+    let leave = app.findButton("Leave".clone()).expect("fallback leave")
+    test.expectEq(app.click(&leave), true)?
+    test.expectEq(app.dump().contains("readme.txt"), true)?
+    app.close()
+    testing.setDialogSupported(true)
 }
 
 test "filebrowser sorts listing paths by name before popping" {

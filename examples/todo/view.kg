@@ -48,6 +48,7 @@ fn setupHook(rt: ui.Runtime, background: Bool, on_seeded: escaping fn() -> Void)
     let next_id = rt.signal(1)
     let selected = rt.signal(-1)
     let draft = rt.signal("".clone())
+    let confirm_remove = rt.signal(-1)
     let inbox = rt.inbox(8, (title: String) => {
         let seeded = title == "Seeded by background task"
         addTodo(todos, next_id, selected, draft, title)
@@ -86,7 +87,7 @@ fn setupHook(rt: ui.Runtime, background: Bool, on_seeded: escaping fn() -> Void)
                     ..ui.ButtonProps.default()
                     label: "Remove " + todo.title
                     on_click: () => {
-                        removeTodo(todos, selected, id)
+                        confirm_remove.set(id)
                     }
                 }))))
             }
@@ -113,7 +114,31 @@ fn setupHook(rt: ui.Runtime, background: Bool, on_seeded: escaping fn() -> Void)
                 title
             })
         }
-        ui.window(ui.WindowProps { title: "chino todo" }, ui.column(ui.BoxProps {
+        let pending_remove = confirm_remove.get()
+        let pending_title = if pending_remove < 0 {
+            "".clone()
+        } else {
+            todos.with((items: &Array[Todo]) => {
+                let mut title = "this task".clone()
+                for i in 0..items.len() {
+                    let item = items.with(i, (todo: &Todo) => Todo {
+                        id: todo.id
+                        title: todo.title.clone()
+                    }).unwrapOr(Todo {
+                        id: 0
+                        title: "".clone()
+                    })
+                    if item.id == pending_remove {
+                        title = item.title
+                    }
+                }
+                title
+            })
+        }
+        ui.window(ui.WindowProps {
+            ..ui.WindowProps.default()
+            title: "chino todo"
+        }, ui.column(ui.BoxProps {
             ..ui.BoxProps.default()
             spacing: ui.Space.Small
             margin: ui.Space.Medium
@@ -135,7 +160,25 @@ fn setupHook(rt: ui.Runtime, background: Bool, on_seeded: escaping fn() -> Void)
         }, ui.scrolled(ui.ScrolledProps.default(), ui.list(ui.ListProps.default(), ...rows)), ui.column(ui.BoxProps {
             ..ui.BoxProps.default()
             margin: ui.Space.Medium
-        }, ui.text("Detail"), ui.text(detail))))))
+        }, ui.text("Detail"), ui.text(detail))))), ui.dialog(ui.DialogProps {
+            ..ui.DialogProps.default()
+            kind: ui.DialogKind.Confirm
+            title: "Remove task?"
+            message: "Delete \"${pending_title}\" from the list?"
+            confirm_label: "Remove"
+            cancel_label: "Cancel"
+            open: pending_remove >= 0
+            on_confirm: () => {
+                let id = confirm_remove.get()
+                confirm_remove.set(-1)
+                if id >= 0 {
+                    removeTodo(todos, selected, id)
+                }
+            }
+            on_cancel: () => {
+                confirm_remove.set(-1)
+            }
+        }))
     }
 }
 

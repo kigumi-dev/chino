@@ -22,6 +22,12 @@ pub type Align =
     | End
     | Fill
 
+/// Native modal dialog presentation kind.
+pub type DialogKind =
+    | Alert
+    | Confirm
+    | Sheet
+
 /// Does nothing.
 pub fn nop() {}
 
@@ -251,6 +257,41 @@ pub type ProgressProps = {
 /// Returns default progress properties.
 pub fn ProgressProps.default() -> ProgressProps {
     ProgressProps { fraction: 0.0 }
+}
+
+/// Native modal dialog properties.
+/// Backends without native modal dialogs render the dialog inline where it sits, without blocking the rest of the UI.
+pub type DialogProps = {
+    /// Presentation kind.
+    pub kind DialogKind
+    /// Heading text.
+    pub title String
+    /// Body message text.
+    pub message String
+    /// Confirm button label.
+    pub confirm_label String
+    /// Cancel button label.
+    pub cancel_label String
+    /// Whether the dialog is currently presented.
+    pub open Bool
+    /// Callback invoked when the user confirms.
+    pub on_confirm fn() -> Void
+    /// Callback invoked when the user cancels or dismisses the dialog.
+    pub on_cancel fn() -> Void
+}
+
+/// Returns default dialog properties.
+pub fn DialogProps.default() -> DialogProps {
+    DialogProps {
+        kind: DialogKind.Confirm
+        title: ""
+        message: ""
+        confirm_label: "Confirm"
+        cancel_label: "Cancel"
+        open: false
+        on_confirm: nop
+        on_cancel: nop
+    }
 }
 
 /// Properties for a separator element.

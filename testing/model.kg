@@ -14,6 +14,7 @@ pub type FakeKind =
     | Check
     | Status
     | Progress
+    | Dialog
     | Separator
 
 type FakeNode = {
@@ -28,6 +29,12 @@ type FakeNode = {
     mut checked Bool
     mut callbackUid usize
     mut callbackNode Int
+    mut dialogMessage String
+    mut dialogConfirmLabel String
+    mut dialogCancelLabel String
+    mut dialogOpen Bool
+    mut dialogHasResult Bool
+    mut dialogKind Int
 }
 
 type FakeModel = {
@@ -43,6 +50,8 @@ type FakeModel = {
     mut boxAlignCalls Int
     mut boxMarginCalls Int
     mut scrolledVerticalCalls Int
+    mut dialogOpenCalls Int
+    mut activeDialogNode Int
     mut lastTextArea Int
     mut events String
 }
@@ -53,6 +62,7 @@ static mut moved: Int = 0
 static mut presented: Int = 0
 static mut splitSupportedFlag: Bool = true
 static mut multilineSupportedFlag: Bool = true
+static mut dialogSupportedFlag: Bool = true
 static mut boxNewCount: Int = 0
 static mut splitNewCount: Int = 0
 static mut splitSetCount: Int = 0
@@ -91,6 +101,8 @@ fn withModel[R](f: fn(&mut FakeModel) -> R) -> R {
                 boxAlignCalls: 0
                 boxMarginCalls: 0
                 scrolledVerticalCalls: 0
+                dialogOpenCalls: 0
+                activeDialogNode: -1
                 lastTextArea: 0
                 events: ""
             })
@@ -145,6 +157,7 @@ fn kindName(kind: &FakeKind) -> String {
         Check -> "check"
         Status -> "status"
         Progress -> "progress"
+        Dialog -> "dialog"
         Separator -> "separator"
     }
 }
@@ -325,6 +338,12 @@ fn newHandle(kind: FakeKind) -> *mut u8 {
             checked: false
             callbackUid: 0
             callbackNode: 0
+            dialogMessage: ""
+            dialogConfirmLabel: ""
+            dialogCancelLabel: ""
+            dialogOpen: false
+            dialogHasResult: false
+            dialogKind: 0
         })
         next
     })
@@ -628,4 +647,47 @@ pub fn setMultilineSupported(value: Bool) {
     unsafe {
         multilineSupportedFlag = value
     }
+}
+
+/// Enables or disables native modal dialog support for subsequent mounts.
+pub fn setDialogSupported(value: Bool) {
+    unsafe {
+        dialogSupportedFlag = value
+    }
+}
+
+/// Returns whether the active native dialog is open.
+pub fn dialogIsOpen() -> Bool {
+    withModel((m: &mut FakeModel) => m.activeDialogNode >= 0)
+}
+
+/// Returns the callback node of the active native dialog, or -1.
+pub fn activeDialogNode() -> Int {
+    withModel((m: &mut FakeModel) => m.activeDialogNode)
+}
+
+/// Returns the number of native dialog open-state changes.
+pub fn dialogOpenCallCount() -> Int {
+    withModel((m: &mut FakeModel) => m.dialogOpenCalls)
+}
+
+/// Returns the recorded title, message and labels of a dialog handle.
+pub fn dialogText(id: Int) -> (String, String, String, String) {
+    withModel((m: &mut FakeModel) => match m.nodes.with(&id, (node: &FakeNode) => {
+        (node.text.clone(), node.dialogMessage.clone(), node.dialogConfirmLabel.clone(), node.dialogCancelLabel.clone())
+    }) {
+        Some(value) -> value
+        None -> ("", "", "", "")
+    })
+}
+
+/// Returns the kind code stored on a dialog handle.
+pub fn dialogKind(id: Int) -> Int {
+    withModel((m: &mut FakeModel) => m.nodes.with(&id, (node: &FakeNode) => node.dialogKind).unwrapOr(-1))
+}
+
+/// Returns whether a dialog handle is marked open.
+pub fn dialogHandleOpen(handle: *mut u8) -> Bool {
+    let id = handleId(handle)
+    withModel((m: &mut FakeModel) => m.nodes.with(&id, (node: &FakeNode) => node.dialogOpen).unwrapOr(false))
 }

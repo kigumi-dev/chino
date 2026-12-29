@@ -217,3 +217,37 @@ pub fn Harness.click(self, button: &Control) -> Bool {
     let _ = self
     button.click()
 }
+
+/// Returns whether a native dialog is currently open.
+pub fn Harness.dialogOpen(self) -> Bool {
+    let _ = self
+    dialogIsOpen()
+}
+
+/// Confirms the active native dialog and renders the resulting tree.
+pub fn Harness.confirmDialog(self) -> Bool {
+    let node = activeDialogNode()
+    if node < 0 {
+        return false
+    }
+    self.cell.with((st: &reconcile.State) => {
+        let rec = reconcile.getNodeRec(st, node)
+        (rec.on_confirm)()
+    })
+    let _ = renderHarness(self.cell)
+    true
+}
+
+/// Cancels the active native dialog and renders the resulting tree.
+pub fn Harness.cancelDialog(self) -> Bool {
+    let node = activeDialogNode()
+    if node < 0 {
+        return false
+    }
+    self.cell.with((st: &reconcile.State) => {
+        let rec = reconcile.getNodeRec(st, node)
+        (rec.on_cancel)()
+    })
+    let _ = renderHarness(self.cell)
+    true
+}

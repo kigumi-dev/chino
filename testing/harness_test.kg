@@ -1,0 +1,51 @@
+import alloc from std/alloc
+import test from std/test
+import ui from github.com/kigumi-dev/chino
+import reconcile from github.com/kigumi-dev/chino/reconcile
+
+static mut firstNodeConfirmed: Int = 0
+static mut firstNodeCancelled: Int = 0
+
+fn bumpFirstNodeConfirm() {
+    unsafe {
+        firstNodeConfirmed += 1
+    }
+}
+
+fn bumpFirstNodeCancel() {
+    unsafe {
+        firstNodeCancelled += 1
+    }
+}
+
+test "harness confirms a dialog on the first-created node id 0" {
+    let view = () => ui.dialog(ui.DialogProps {
+        ..ui.DialogProps.default()
+        kind: ui.DialogKind.Confirm
+        title: "First node"
+        message: "Confirm node zero"
+        open: true
+        on_confirm: bumpFirstNodeConfirm
+        on_cancel: bumpFirstNodeCancel
+    })
+    let element = view()
+    let mut state = reconcile.createState()
+    state.activated = true
+    state.view_fn = view
+    let cell = alloc.Local.new(state)
+    cell.withMut(move (st: &mut reconcile.State) => reconcile.commitRender[Fake](st, nullMut(), element))
+    let app = Harness { cell: cell }
+    test.expectEq(activeDialogNode(), 0)?
+    test.expectEq(dialogIsOpen(), true)?
+    let before = unsafe {
+        firstNodeConfirmed
+    }
+    test.expectEq(app.confirmDialog(), true)?
+    test.expectEq(unsafe {
+        firstNodeConfirmed
+    }, before + 1)?
+    test.expectEq(unsafe {
+        firstNodeCancelled
+    }, 0)?
+    app.close()
+}

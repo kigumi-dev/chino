@@ -1,3 +1,4 @@
+import ffi from std/ffi
 import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
 
@@ -71,4 +72,36 @@ pub fn Mac.textAreaText(area: *mut u8) -> String? {
 /// Registers the entry fallback text-change callback.
 pub fn Mac.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
     Mac.entryOnChange(area, ud, node)
+}
+
+/// Creates a null handle because this backend has no native dialogs.
+pub fn Mac.dialogNew(kind: ui.DialogKind) -> *mut u8 {
+    let _ = kind
+    unsafe {
+        ffi.toMut(ffi.null[u8]())
+    }
+}
+
+/// Ignored by this backend.
+pub fn Mac.dialogSet(dialog: *mut u8, props: &ui.DialogProps) {
+    let _ = dialog
+    let _ = props
+}
+
+/// Ignored by this backend.
+pub fn Mac.dialogOnResult(dialog: *mut u8, ud: *mut u8, node: Int) {
+    let _ = dialog
+    let _ = ud
+    let _ = node
+}
+
+/// Ignored by this backend.
+pub fn Mac.dialogSetOpen(dialog: *mut u8, open: Bool) {
+    let _ = dialog
+    let _ = open
+}
+
+/// Ignored by this backend.
+pub fn Mac.dialogFree(dialog: *mut u8) {
+    let _ = dialog
 }

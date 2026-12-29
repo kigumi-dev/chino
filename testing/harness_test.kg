@@ -1,4 +1,5 @@
 import alloc from std/alloc
+import {Mutex} from std/sync
 import test from std/test
 import ui from github.com/kigumi-dev/chino
 import reconcile from github.com/kigumi-dev/chino/reconcile
@@ -55,4 +56,49 @@ test "fake backend reports dialog feature support" {
     test.expectEq(Fake.supports(reconcile.Feature.Dialog), false)?
     setDialogSupported(true)
     test.expectEq(Fake.supports(reconcile.Feature.Dialog), true)?
+}
+
+test "harness reopens a dialog after cancel" {
+    let open = Mutex.new(true)
+    let cancelled = Mutex.new(0)
+    let confirmed = Mutex.new(0)
+    let app = Harness.new(() => {
+        let visible = open.withLock((flag: &mut Bool) => *flag)
+        ui.window(ui.WindowProps.default(), ui.dialog(ui.DialogProps {
+            ..ui.DialogProps.default()
+            kind: ui.DialogKind.Confirm
+            title: "Reopen"
+            message: "Close and open again"
+            open: visible
+            on_confirm: () => {
+                confirmed.withLock((n: &mut Int) => {
+                    *n = *n + 1
+                })
+                open.withLock((flag: &mut Bool) => {
+                    *flag = false
+                })
+            }
+            on_cancel: () => {
+                cancelled.withLock((n: &mut Int) => {
+                    *n = *n + 1
+                })
+                open.withLock((flag: &mut Bool) => {
+                    *flag = false
+                })
+            }
+        }))
+    })
+    test.expectEq(app.dialogOpen(), true)?
+    test.expectEq(app.cancelDialog(), true)?
+    test.expectEq(cancelled.withLock((n: &mut Int) => *n), 1)?
+    test.expectEq(app.dialogOpen(), false)?
+    open.withLock((flag: &mut Bool) => {
+        *flag = true
+    })
+    let _ = app.render()
+    test.expectEq(app.dialogOpen(), true)?
+    test.expectEq(app.confirmDialog(), true)?
+    test.expectEq(confirmed.withLock((n: &mut Int) => *n), 1)?
+    test.expectEq(app.dialogOpen(), false)?
+    app.close()
 }

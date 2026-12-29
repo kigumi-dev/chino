@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <vector>
 
 extern "C" {
 int32_t kg_chino_tk_activate(void* ud);
@@ -268,7 +270,7 @@ class ChinoDialog : public brls::Dialog
     }
 
     void dismiss(std::function<void(void)> cb = [] {}) override;
-    ChinoDialogHandle* owner = nullptr;
+    std::weak_ptr<ChinoDialogHandle> owner;
 };
 
 struct ChinoDialogHandle
@@ -284,32 +286,87 @@ struct ChinoDialogHandle
     ChinoDialog* active      = nullptr;
 };
 
-void sendDialogResult(ChinoDialogHandle* h, bool confirmed)
+using ChinoDialogHandlePtr = std::shared_ptr<ChinoDialogHandle>;
+
+std::vector<std::weak_ptr<ChinoDialogHandle>> g_pendingDialogs;
+
+void sendDialogResult(const ChinoDialogHandlePtr& h, bool confirmed)
 {
     if (!h || !h->open)
         return;
     h->open = false;
-    if (h->ud && h->node >= 0 && !syncing() && !g_tearing_down)
-        kg_chino_tk_event(h->ud, h->node, 4, confirmed ? 1 : 0, nullptr);
+    void* ud   = h->ud;
+    int64_t node = h->node;
+    if (ud && node >= 0 && !syncing() && !g_tearing_down)
+        kg_chino_tk_event(ud, node, 4, confirmed ? 1 : 0, nullptr);
+}
+
+void showDialog(const ChinoDialogHandlePtr& h)
+{
+    if (!h || !h->open || h->active)
+        return;
+    std::string text = h->title;
+    if (!h->message.empty())
+    {
+        if (!text.empty())
+            text += "\n\n";
+        text += h->message;
+    }
+    if (text.empty())
+        text = " ";
+
+    auto* dlg   = new ChinoDialog(text);
+    std::weak_ptr<ChinoDialogHandle> weak = h;
+    dlg->owner  = weak;
+    h->active   = dlg;
+    if (h->kind == 0)
+    {
+        dlg->addButton(h->confirmLabel, [weak]() {
+            if (auto locked = weak.lock())
+                sendDialogResult(locked, true);
+        });
+    }
+    else
+    {
+        dlg->addButton(h->cancelLabel, [weak]() {
+            if (auto locked = weak.lock())
+                sendDialogResult(locked, false);
+        });
+        dlg->addButton(h->confirmLabel, [weak]() {
+            if (auto locked = weak.lock())
+                sendDialogResult(locked, true);
+        });
+    }
+    dlg->open();
 }
 
 void ChinoDialog::dismiss(std::function<void(void)> cb)
 {
-    ChinoDialogHandle* h = owner;
-    owner                = nullptr;
-    bool cancel          = false;
-    if (h && h->active == this)
+    std::weak_ptr<ChinoDialogHandle> weak = owner;
+    owner.reset();
+    if (auto h = weak.lock())
     {
-        h->active = nullptr;
-        if (!cb && h->open)
-        {
-            h->open = false;
-            cancel  = true;
-        }
+        if (h->active == this)
+            h->active = nullptr;
     }
-    brls::Dialog::dismiss(cb);
-    if (cancel && h && h->ud && h->node >= 0 && !syncing() && !g_tearing_down)
-        kg_chino_tk_event(h->ud, h->node, 4, 0, nullptr);
+    auto wrapped = [weak, cb]() {
+        if (cb)
+            cb();
+        if (auto h = weak.lock())
+        {
+            if (h->open)
+                sendDialogResult(h, false);
+        }
+    };
+    brls::Dialog::dismiss(wrapped);
+}
+
+ChinoDialogHandlePtr lockDialogHandle(void* dialog)
+{
+    auto* holder = static_cast<ChinoDialogHandlePtr*>(dialog);
+    if (!holder || !*holder)
+        return nullptr;
+    return *holder;
 }
 
 } // namespace
@@ -411,6 +468,13 @@ void kg_tk_window_present(void* win)
         g_activity->setContentView(frame);
     }
     g_shown = frame;
+    auto pending = std::move(g_pendingDialogs);
+    g_pendingDialogs.clear();
+    for (auto& weak : pending)
+    {
+        if (auto h = weak.lock())
+            showDialog(h);
+    }
 }
 
 void kg_tk_window_free(void* win)
@@ -774,14 +838,14 @@ int32_t kg_tk_supports(int32_t feature)
 
 void* kg_tk_dialog_new(int32_t kind)
 {
-    auto* h  = new ChinoDialogHandle();
-    h->kind  = kind;
-    return h;
+    auto handle = std::make_shared<ChinoDialogHandle>();
+    handle->kind = kind;
+    return new ChinoDialogHandlePtr(handle);
 }
 
 void kg_tk_dialog_set(void* dialog, const char* title, const char* message, const char* confirm_label, const char* cancel_label)
 {
-    auto* h = static_cast<ChinoDialogHandle*>(dialog);
+    auto h = lockDialogHandle(dialog);
     if (!h)
         return;
     h->title        = str(title);
@@ -792,7 +856,7 @@ void kg_tk_dialog_set(void* dialog, const char* title, const char* message, cons
 
 void kg_tk_dialog_on_result(void* dialog, void* ud, int64_t node)
 {
-    auto* h = static_cast<ChinoDialogHandle*>(dialog);
+    auto h = lockDialogHandle(dialog);
     if (!h)
         return;
     h->ud   = ud;
@@ -801,62 +865,48 @@ void kg_tk_dialog_on_result(void* dialog, void* ud, int64_t node)
 
 void kg_tk_dialog_set_open(void* dialog, int32_t open)
 {
-    auto* h = static_cast<ChinoDialogHandle*>(dialog);
+    auto h = lockDialogHandle(dialog);
     if (!h || h->open == (open != 0))
         return;
     if (!open)
     {
+        h->open = false;
         auto* active = h->active;
         h->active    = nullptr;
-        h->open      = false;
         if (active)
         {
-            active->owner = nullptr;
+            active->owner.reset();
             active->dismiss();
         }
         return;
     }
 
-    std::string text = h->title;
-    if (!h->message.empty())
+    h->open = true;
+    if (!g_activity)
     {
-        if (!text.empty())
-            text += "\n\n";
-        text += h->message;
+        g_pendingDialogs.emplace_back(h);
+        return;
     }
-    if (text.empty())
-        text = " ";
-
-    auto* dlg   = new ChinoDialog(text);
-    dlg->owner  = h;
-    h->active   = dlg;
-    h->open     = true;
-    if (h->kind == 0)
-    {
-        dlg->addButton(h->confirmLabel, [h]() { sendDialogResult(h, true); });
-    }
-    else
-    {
-        dlg->addButton(h->cancelLabel, [h]() { sendDialogResult(h, false); });
-        dlg->addButton(h->confirmLabel, [h]() { sendDialogResult(h, true); });
-    }
-    dlg->open();
+    showDialog(h);
 }
 
 void kg_tk_dialog_free(void* dialog)
 {
-    auto* h = static_cast<ChinoDialogHandle*>(dialog);
+    auto* holder = static_cast<ChinoDialogHandlePtr*>(dialog);
+    if (!holder)
+        return;
+    ChinoDialogHandlePtr h = *holder;
+    delete holder;
     if (!h)
         return;
+    h->open = false;
     auto* active = h->active;
     h->active    = nullptr;
-    h->open      = false;
     if (active)
     {
-        active->owner = nullptr;
+        active->owner.reset();
         active->dismiss();
     }
-    delete h;
 }
 
 } // extern "C"

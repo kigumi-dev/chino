@@ -102,6 +102,7 @@ fn clampI32(v: Int) -> i32 {
 @impl(reconcile.Backend)
 pub type Embedded = {}
 
+/// Feature codes are ABI and never renumbered; supports() must not change while the app runs (reconcile asks it every render).
 fn featureCode(feature: reconcile.Feature) -> i32 {
     match feature {
         reconcile.Feature.SplitPane -> 0

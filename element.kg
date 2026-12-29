@@ -275,7 +275,10 @@ pub fn titled(view: escaping fn() -> Element, title: String) -> fn() -> Element 
             Element {
                 key: key
                 grow: grow
-                node: Node.Window(WindowProps { title: title.clone() }, Array.of(Element {
+                node: Node.Window(WindowProps {
+                    ..WindowProps.default()
+                    title: title.clone()
+                }, Array.of(Element {
                     key: None
                     grow: None
                     node: node

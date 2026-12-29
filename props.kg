@@ -45,11 +45,19 @@ pub fn nopBool(v: Bool) {
 pub type WindowProps = {
     /// Native window title text.
     pub title String
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default window properties.
 pub fn WindowProps.default() -> WindowProps {
-    WindowProps { title: "chino" }
+    WindowProps {
+        title: "chino"
+        accessible_label: ""
+        accessible_description: ""
+    }
 }
 
 /// Column and row layout properties.
@@ -60,6 +68,10 @@ pub type BoxProps = {
     pub margin Space
     /// Cross-axis child alignment.
     pub align Align
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default box properties.
@@ -68,6 +80,8 @@ pub fn BoxProps.default() -> BoxProps {
         spacing: Space.Medium
         margin: Space.NoSpace
         align: Align.Fill
+        accessible_label: ""
+        accessible_description: ""
     }
 }
 
@@ -75,11 +89,19 @@ pub fn BoxProps.default() -> BoxProps {
 pub type ScrolledProps = {
     /// Whether scrolling is vertical.
     pub vertical Bool
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default scroll properties.
 pub fn ScrolledProps.default() -> ScrolledProps {
-    ScrolledProps { vertical: true }
+    ScrolledProps {
+        vertical: true
+        accessible_label: ""
+        accessible_description: ""
+    }
 }
 
 /// Two-pane split layout properties.
@@ -89,6 +111,10 @@ pub type SplitProps = {
     pub vertical Bool
     /// First-pane fraction in 0.05 through 0.95.
     pub fraction f64
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default split properties.
@@ -96,6 +122,8 @@ pub fn SplitProps.default() -> SplitProps {
     SplitProps {
         vertical: false
         fraction: 0.35
+        accessible_label: ""
+        accessible_description: ""
     }
 }
 
@@ -103,11 +131,19 @@ pub fn SplitProps.default() -> SplitProps {
 pub type ListProps = {
     /// Gap between list items, in space steps.
     pub spacing Space
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default list properties.
 pub fn ListProps.default() -> ListProps {
-    ListProps { spacing: Space.Small }
+    ListProps {
+        spacing: Space.Small
+        accessible_label: ""
+        accessible_description: ""
+    }
 }
 
 /// Read-only text properties.
@@ -117,6 +153,10 @@ pub type LabelProps = {
     pub text String
     /// Whether the label text can be selected.
     pub selectable Bool
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default label properties.
@@ -124,6 +164,8 @@ pub fn LabelProps.default() -> LabelProps {
     LabelProps {
         text: ""
         selectable: false
+        accessible_label: ""
+        accessible_description: ""
     }
 }
 
@@ -140,6 +182,10 @@ pub type ButtonProps = {
     pub enabled Bool
     /// Whether the button asks for focus when mounted.
     pub autofocus Bool
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default button properties.
@@ -150,6 +196,8 @@ pub fn ButtonProps.default() -> ButtonProps {
         style: ButtonStyle.Default
         enabled: true
         autofocus: false
+        accessible_label: ""
+        accessible_description: ""
     }
 }
 
@@ -167,6 +215,10 @@ pub type TextFieldProps = {
     pub enabled Bool
     /// Whether the field asks for focus when mounted.
     pub autofocus Bool
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default text-field properties.
@@ -178,6 +230,8 @@ pub fn TextFieldProps.default() -> TextFieldProps {
         on_submit: nopText
         enabled: true
         autofocus: false
+        accessible_label: ""
+        accessible_description: ""
     }
 }
 
@@ -194,6 +248,10 @@ pub type TextAreaProps = {
     pub monospace Bool
     /// Whether the text area asks for focus when mounted.
     pub autofocus Bool
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default text-area properties.
@@ -204,6 +262,8 @@ pub fn TextAreaProps.default() -> TextAreaProps {
         editable: true
         monospace: false
         autofocus: false
+        accessible_label: ""
+        accessible_description: ""
     }
 }
 
@@ -219,6 +279,10 @@ pub type CheckboxProps = {
     pub enabled Bool
     /// Whether the checkbox asks for focus when mounted.
     pub autofocus Bool
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default checkbox properties.
@@ -229,6 +293,8 @@ pub fn CheckboxProps.default() -> CheckboxProps {
         on_change: nopBool
         enabled: true
         autofocus: false
+        accessible_label: ""
+        accessible_description: ""
     }
 }
 
@@ -238,6 +304,10 @@ pub type StatusPageProps = {
     pub title String
     /// Status page body text.
     pub description String
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default status-page properties.
@@ -245,6 +315,8 @@ pub fn StatusPageProps.default() -> StatusPageProps {
     StatusPageProps {
         title: ""
         description: ""
+        accessible_label: ""
+        accessible_description: ""
     }
 }
 
@@ -252,11 +324,19 @@ pub fn StatusPageProps.default() -> StatusPageProps {
 pub type ProgressProps = {
     /// Progress fill fraction in 0.0 through 1.0.
     pub fraction f64
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default progress properties.
 pub fn ProgressProps.default() -> ProgressProps {
-    ProgressProps { fraction: 0.0 }
+    ProgressProps {
+        fraction: 0.0
+        accessible_label: ""
+        accessible_description: ""
+    }
 }
 
 /// Native modal dialog properties.
@@ -278,6 +358,10 @@ pub type DialogProps = {
     pub on_confirm fn() -> Void
     /// Callback invoked when the user cancels or dismisses the dialog.
     pub on_cancel fn() -> Void
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
 }
 
 /// Returns default dialog properties.
@@ -291,14 +375,23 @@ pub fn DialogProps.default() -> DialogProps {
         open: false
         on_confirm: nop
         on_cancel: nop
+        accessible_label: ""
+        accessible_description: ""
     }
 }
 
 /// Properties for a separator element.
-pub type SeparatorProps = {}
+pub type SeparatorProps = {
+    /// Hint; accessible name where supported.
+    pub accessible_label String
+    /// Hint; accessible description where supported.
+    pub accessible_description String
+}
 
 /// Returns default separator properties.
 pub fn SeparatorProps.default() -> SeparatorProps {
     SeparatorProps {
+        accessible_label: ""
+        accessible_description: ""
     }
 }

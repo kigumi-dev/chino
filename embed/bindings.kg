@@ -508,6 +508,13 @@ pub fn Embedded.progressSetFraction(bar: *mut u8, fraction: f64) {
     }
 }
 
+/// Ignored by this backend.
+pub fn Embedded.widgetSetAccessible(w: *mut u8, label: &String, description: &String) {
+    let _ = w
+    let _ = label
+    let _ = description
+}
+
 /// Creates a null handle because this backend has no native dialogs.
 pub fn Embedded.dialogNew(kind: ui.DialogKind) -> *mut u8 {
     let _ = kind

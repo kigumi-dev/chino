@@ -278,6 +278,12 @@ pub fn NullFake.progressSetFraction(bar: *mut u8, fraction: f64) {
     let _ = fraction
 }
 
+pub fn NullFake.widgetSetAccessible(w: *mut u8, label: &String, description: &String) {
+    let _ = w
+    let _ = label
+    let _ = description
+}
+
 pub fn NullFake.dialogNew(kind: ui.DialogKind) -> *mut u8 {
     let _ = kind
     benchNull()

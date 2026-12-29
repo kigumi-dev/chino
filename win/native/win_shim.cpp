@@ -31,6 +31,7 @@
 #include <winrt/Microsoft.UI.Text.h>
 #include <winrt/Microsoft.UI.Windowing.h>
 #include <winrt/Microsoft.UI.Xaml.h>
+#include <winrt/Microsoft.UI.Xaml.Automation.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
@@ -48,6 +49,7 @@ namespace wf = winrt::Windows::Foundation;
 namespace wug = winrt::Windows::Graphics;
 namespace wu = winrt::Windows::UI;
 namespace wux = winrt::Microsoft::UI::Xaml;
+namespace wuxa = winrt::Microsoft::UI::Xaml::Automation;
 namespace wuw = winrt::Microsoft::UI::Windowing;
 namespace wuxc = winrt::Microsoft::UI::Xaml::Controls;
 namespace wuxi = winrt::Microsoft::UI::Xaml::Input;
@@ -873,6 +875,18 @@ extern "C" void kg_win_widget_focus(void* w) {
     if (auto control = el.try_as<wuxc::Control>()) {
         control.Focus(wux::FocusState::Programmatic);
     }
+}
+
+extern "C" void kg_win_widget_set_accessible(void* w, const char* label, const char* description) {
+    if (!w) {
+        return;
+    }
+    auto el = W(w)->element;
+    if (!el) {
+        return;
+    }
+    wuxa::AutomationProperties::SetName(el, ToHString(label));
+    wuxa::AutomationProperties::SetHelpText(el, ToHString(description));
 }
 
 extern "C" void kg_win_widget_free(void* w) {

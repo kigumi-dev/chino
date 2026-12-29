@@ -264,6 +264,8 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
                 rows.push(ui.keyed(ui.Key.KeyStr("..".clone()), ui.button(ui.ButtonProps {
                     ..ui.ButtonProps.default()
                     label: ".."
+                    accessible_label: "Parent directory"
+                    accessible_description: "Ask to leave the current directory"
                     on_click: () => {
                         pending_leave.set(parentPath(cwd.cloned()))
                     }
@@ -289,6 +291,8 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
                             rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button(ui.ButtonProps {
                                 ..ui.ButtonProps.default()
                                 label: "${name} (unreadable)"
+                                accessible_label: "${name} unreadable"
+                                accessible_description: "Show why this entry cannot be read"
                                 on_click: () => {
                                     status.set("${reason}: ${full}")
                                 }
@@ -299,11 +303,19 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
                                 rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.label(ui.LabelProps {
                                     ..ui.LabelProps.default()
                                     text: name.clone()
+                                    accessible_label: "More entries"
+                                    accessible_description: "Listing truncated"
                                 })))
                             } else {
                                 rows.push(ui.keyed(ui.Key.KeyStr(name.clone()), ui.button(ui.ButtonProps {
                                     ..ui.ButtonProps.default()
                                     label: name.clone()
+                                    accessible_label: name.clone()
+                                    accessible_description: if isDir {
+                                        "Open folder"
+                                    } else {
+                                        "Preview file"
+                                    }
                                     on_click: () => {
                                         let full = joinPath(cwd.cloned(), name.clone())
                                         if isDir {
@@ -323,6 +335,8 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
             ui.window(ui.WindowProps {
                 ..ui.WindowProps.default()
                 title: "chino filebrowser"
+                accessible_label: "File browser"
+                accessible_description: "Browse folders and preview files"
             }, ui.column(ui.BoxProps {
                 ..ui.BoxProps.default()
                 spacing: ui.Space.Small
@@ -330,6 +344,8 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
             }, ui.textField(ui.TextFieldProps {
                 ..ui.TextFieldProps.default()
                 value: cwd.cloned()
+                accessible_label: "Current path"
+                accessible_description: "Directory path to open"
                 on_change: (value: String) => {
                     cwd.set(value)
                 }
@@ -340,14 +356,25 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
                 ..ui.SplitProps.default()
                 vertical: false
                 fraction: 0.4
-            }, ui.scrolled(ui.ScrolledProps.default(), ui.list(ui.ListProps.default(), ...rows)), ui.textArea(ui.TextAreaProps {
+                accessible_label: "Directory and preview workspace"
+            }, ui.scrolled(ui.ScrolledProps {
+                ..ui.ScrolledProps.default()
+                accessible_label: "Directory entries"
+            }, ui.list(ui.ListProps {
+                ..ui.ListProps.default()
+                accessible_label: "Entries"
+            }, ...rows)), ui.textArea(ui.TextAreaProps {
                 ..ui.TextAreaProps.default()
                 value: preview.cloned()
                 editable: false
                 monospace: true
+                accessible_label: "Preview"
+                accessible_description: "Contents of the selected file"
             }))), ui.label(ui.LabelProps {
                 ..ui.LabelProps.default()
                 text: status.cloned()
+                accessible_label: "Status"
+                accessible_description: "Current navigation status"
             })), ui.dialog(ui.DialogProps {
                 ..ui.DialogProps.default()
                 kind: ui.DialogKind.Confirm
@@ -360,6 +387,8 @@ pub fn setupWith(initial: String, list: escaping fn(Int, String) -> Msg, read: e
                 confirm_label: "Leave"
                 cancel_label: "Stay"
                 open: !pending_target.isEmpty()
+                accessible_label: "Leave directory confirmation"
+                accessible_description: "Confirm or cancel changing the current directory"
                 on_confirm: () => {
                     let target = pending_leave.get()
                     pending_leave.set("".clone())

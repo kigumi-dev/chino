@@ -1040,6 +1040,27 @@ void *kg_gtk_separator_new(void) {
 }
 
 /* ------------------------------------------------------------------------- */
+/* Accessibility                                                              */
+/* ------------------------------------------------------------------------- */
+
+void kg_gtk_widget_set_accessible(void *w, const char *label, const char *description) {
+    if (!w || !GTK_IS_ACCESSIBLE(w)) {
+        return;
+    }
+    GtkAccessible *accessible = GTK_ACCESSIBLE(w);
+    if (label && *label) {
+        gtk_accessible_update_property(accessible, GTK_ACCESSIBLE_PROPERTY_LABEL, label, -1);
+    } else {
+        gtk_accessible_reset_property(accessible, GTK_ACCESSIBLE_PROPERTY_LABEL);
+    }
+    if (description && *description) {
+        gtk_accessible_update_property(accessible, GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, description, -1);
+    } else {
+        gtk_accessible_reset_property(accessible, GTK_ACCESSIBLE_PROPERTY_DESCRIPTION);
+    }
+}
+
+/* ------------------------------------------------------------------------- */
 /* Modal dialogs                                                              */
 /* ------------------------------------------------------------------------- */
 

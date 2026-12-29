@@ -80,12 +80,16 @@ fn setupHook(rt: ui.Runtime, background: Bool, on_seeded: escaping fn() -> Void)
                 rows.push(ui.keyed(ui.Key.KeyInt(id), ui.row(ui.BoxProps.default(), ui.button(ui.ButtonProps {
                     ..ui.ButtonProps.default()
                     label: mark + todo.title
+                    accessible_label: "Select " + todo.title
+                    accessible_description: "Show this task in the detail pane"
                     on_click: () => {
                         selected.set(id)
                     }
                 }), ui.button(ui.ButtonProps {
                     ..ui.ButtonProps.default()
                     label: "Remove " + todo.title
+                    accessible_label: "Remove " + todo.title
+                    accessible_description: "Ask to delete this task"
                     on_click: () => {
                         confirm_remove.set(id)
                     }
@@ -138,6 +142,8 @@ fn setupHook(rt: ui.Runtime, background: Bool, on_seeded: escaping fn() -> Void)
         ui.window(ui.WindowProps {
             ..ui.WindowProps.default()
             title: "chino todo"
+            accessible_label: "Todo list"
+            accessible_description: "Manage tasks and view task details"
         }, ui.column(ui.BoxProps {
             ..ui.BoxProps.default()
             spacing: ui.Space.Small
@@ -146,6 +152,8 @@ fn setupHook(rt: ui.Runtime, background: Bool, on_seeded: escaping fn() -> Void)
             ..ui.TextFieldProps.default()
             value: draft.cloned()
             placeholder: "Add a task"
+            accessible_label: "New task"
+            accessible_description: "Task title to add"
             autofocus: true
             on_change: (value: String) => {
                 draft.set(value)
@@ -157,9 +165,17 @@ fn setupHook(rt: ui.Runtime, background: Bool, on_seeded: escaping fn() -> Void)
             ..ui.SplitProps.default()
             vertical: false
             fraction: 0.55
-        }, ui.scrolled(ui.ScrolledProps.default(), ui.list(ui.ListProps.default(), ...rows)), ui.column(ui.BoxProps {
+            accessible_label: "Task workspace"
+        }, ui.scrolled(ui.ScrolledProps {
+            ..ui.ScrolledProps.default()
+            accessible_label: "Task list"
+        }, ui.list(ui.ListProps {
+            ..ui.ListProps.default()
+            accessible_label: "Tasks"
+        }, ...rows)), ui.column(ui.BoxProps {
             ..ui.BoxProps.default()
             margin: ui.Space.Medium
+            accessible_label: "Task detail"
         }, ui.text("Detail"), ui.text(detail))))), ui.dialog(ui.DialogProps {
             ..ui.DialogProps.default()
             kind: ui.DialogKind.Confirm
@@ -168,6 +184,8 @@ fn setupHook(rt: ui.Runtime, background: Bool, on_seeded: escaping fn() -> Void)
             confirm_label: "Remove"
             cancel_label: "Cancel"
             open: pending_remove >= 0
+            accessible_label: "Remove task confirmation"
+            accessible_description: "Confirm or cancel deleting the task"
             on_confirm: () => {
                 let id = confirm_remove.get()
                 confirm_remove.set(-1)

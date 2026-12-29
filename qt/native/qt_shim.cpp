@@ -1082,6 +1082,18 @@ extern "C" void* kg_qt_separator_new(void) {
 }
 
 // ---------------------------------------------------------------------------
+// Accessibility (QWidget accessible name and description).
+// ---------------------------------------------------------------------------
+extern "C" void kg_qt_widget_set_accessible(void* w, const char* label, const char* description) {
+    auto* h = H(w);
+    if (!h || !h->widget) {
+        return;
+    }
+    h->widget->setAccessibleName(fromUtf8(label));
+    h->widget->setAccessibleDescription(fromUtf8(description));
+}
+
+// ---------------------------------------------------------------------------
 // Modal dialogs (QDialog).
 // ---------------------------------------------------------------------------
 extern "C" void* kg_qt_dialog_new(int32_t kind) {

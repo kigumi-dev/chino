@@ -45,7 +45,10 @@ pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
             i = i + 1
         }
 
-        ui.window(ui.WindowProps { title: "chino widgets" }, ui.split(ui.SplitProps {
+        ui.window(ui.WindowProps {
+            ..ui.WindowProps.default()
+            title: "chino widgets"
+        }, ui.split(ui.SplitProps {
             ..ui.SplitProps.default()
             fraction: 0.4
         }, ui.column(ui.BoxProps {
@@ -70,7 +73,10 @@ pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
             on_change: (v: Bool) => {
                 notify.set(v)
             }
-        }), ui.separator(), ui.text("Volume ${n} / 10"), ui.progress(ui.ProgressProps { fraction: steps(n) }), ui.row(ui.BoxProps {
+        }), ui.separator(), ui.text("Volume ${n} / 10"), ui.progress(ui.ProgressProps {
+            ..ui.ProgressProps.default()
+            fraction: steps(n)
+        }), ui.row(ui.BoxProps {
             ..ui.BoxProps.default()
             spacing: ui.Space.Small
         }, ui.button(ui.ButtonProps {
@@ -98,11 +104,13 @@ pub fn setup(rt: ui.Runtime) -> fn() -> ui.Element {
             margin: ui.Space.Medium
         }, ui.grow(ui.scrolled(ui.ScrolledProps.default(), ui.list(ui.ListProps.default(), ...items))), ui.statusPage(if picked.get() < 0 {
             ui.StatusPageProps {
+                ..ui.StatusPageProps.default()
                 title: "Nothing playing"
                 description: "Pick a track from the list."
             }
         } else {
             ui.StatusPageProps {
+                ..ui.StatusPageProps.default()
                 title: "Track ${picked.get() + 1}"
                 description: "Now playing"
             }

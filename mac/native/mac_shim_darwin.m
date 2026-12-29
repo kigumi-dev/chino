@@ -885,6 +885,22 @@ void kg_mac_widget_free(void *w) {
     KgFreeHandle(H(w));
 }
 
+void kg_mac_widget_set_accessible(void *w, const char *label, const char *description) {
+    KgHandle *h = H(w);
+    if (!h) {
+        return;
+    }
+    NSView *target = h->widget;
+    if (!target && h->window) {
+        target = [h->window contentView];
+    }
+    if (!target) {
+        return;
+    }
+    [target setAccessibilityLabel:KgFromUTF8(label)];
+    [target setAccessibilityHelp:KgFromUTF8(description)];
+}
+
 // ---------------------------------------------------------------------------
 // TextField (NSTextField).
 // ---------------------------------------------------------------------------

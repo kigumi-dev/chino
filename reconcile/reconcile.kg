@@ -219,6 +219,12 @@ pub(module) fn getNodeRec(st: &State, node: Int) -> NodeRec {
     })
 }
 
+fn syncAccessible[B: Backend](native: *mut u8, oldLabel: &String, oldDescription: &String, newLabel: &String, newDescription: &String) {
+    if !oldLabel.equals(newLabel) || !oldDescription.equals(newDescription) {
+        B.widgetSetAccessible(native, newLabel, newDescription)
+    }
+}
+
 fn applyGrow[B: Backend](native: *mut u8, value: Bool?) {
     match value {
         Some(flag) -> B.widgetSetGrow(native, flag)
@@ -303,18 +309,21 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, f
             let root = B.boxNew(true, 0)
             B.windowSetContent(win, root)
             B.windowSetTitle(win, &props.title)
+            B.widgetSetAccessible(win, &props.accessible_label, &props.accessible_description)
             mountLive[B](ud, allocNode(nodes, win), win, root, children, nodes, WindowLive, focuses)
         }
         ui.Node.Column(props, children) -> {
             let box = B.boxNew(true, B.spacePx(props.spacing))
             B.boxSetAlign(box, props.align)
             B.boxSetMargin(box, B.spacePx(props.margin))
+            B.widgetSetAccessible(box, &props.accessible_label, &props.accessible_description)
             boxLive[B](ud, box, children, nodes, focuses)
         }
         ui.Node.Row(props, children) -> {
             let box = B.boxNew(false, B.spacePx(props.spacing))
             B.boxSetAlign(box, props.align)
             B.boxSetMargin(box, B.spacePx(props.margin))
+            B.widgetSetAccessible(box, &props.accessible_label, &props.accessible_description)
             boxLive[B](ud, box, children, nodes, focuses)
         }
         ui.Node.Scrolled(props, children) -> {
@@ -322,19 +331,23 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, f
             let inner = B.boxNew(props.vertical, 0)
             B.scrolledSetChild(scroll, inner)
             B.scrolledSetVertical(scroll, props.vertical)
+            B.widgetSetAccessible(scroll, &props.accessible_label, &props.accessible_description)
             mountLive[B](ud, allocNode(nodes, scroll), scroll, inner, children, nodes, ScrolledLive, focuses)
         }
         ui.Node.Split(props, children) -> {
             if B.supports(Feature.SplitPane) {
                 let pane = B.splitNew(props.vertical, splitFraction(props.fraction))
+                B.widgetSetAccessible(pane, &props.accessible_label, &props.accessible_description)
                 mountLive[B](ud, allocNode(nodes, pane), pane, pane, children, nodes, SplitLive, focuses)
             } else {
                 let box = B.boxNew(props.vertical, B.spacePx(ui.Space.Small))
+                B.widgetSetAccessible(box, &props.accessible_label, &props.accessible_description)
                 boxLive[B](ud, box, children, nodes, focuses)
             }
         }
         ui.Node.List(props, children) -> {
             let box = B.boxNew(true, B.spacePx(props.spacing))
+            B.widgetSetAccessible(box, &props.accessible_label, &props.accessible_description)
             boxLive[B](ud, box, children, nodes, focuses)
         }
         ui.Node.Fragment(children) -> {
@@ -346,6 +359,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, f
             let label = B.labelNew()
             B.labelSetText(label, &props.text)
             B.labelSetSelectable(label, props.selectable)
+            B.widgetSetAccessible(label, &props.accessible_label, &props.accessible_description)
             newLeaf(nodes, label)
         }
         ui.Node.Button(props) -> {
@@ -353,6 +367,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, f
             B.buttonSetLabel(btn, &props.label)
             B.buttonSetStyle(btn, props.style)
             B.widgetSetEnabled(btn, props.enabled)
+            B.widgetSetAccessible(btn, &props.accessible_label, &props.accessible_description)
             let id = allocNode(nodes, btn)
             setHandlers(nodes, id, props.on_click, ui.nopText, ui.nopBool)
             B.buttonOnClick(btn, ud, id)
@@ -366,6 +381,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, f
             B.entrySetText(entry, &props.value)
             B.entrySetPlaceholder(entry, &props.placeholder)
             B.widgetSetEnabled(entry, props.enabled)
+            B.widgetSetAccessible(entry, &props.accessible_label, &props.accessible_description)
             let id = allocNode(nodes, entry)
             setHandlers(nodes, id, ui.nop, props.on_change, ui.nopBool)
             setSubmitHandler(nodes, id, props.on_submit)
@@ -380,6 +396,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, f
             if B.supports(Feature.MultilineText) {
                 let area = B.textAreaNew()
                 B.textAreaSet(area, props)
+                B.widgetSetAccessible(area, &props.accessible_label, &props.accessible_description)
                 let id = allocNode(nodes, area)
                 setHandlers(nodes, id, ui.nop, props.on_change, ui.nopBool)
                 B.textAreaOnChange(area, ud, id)
@@ -391,6 +408,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, f
                 let entry = B.entryNew()
                 B.entrySetText(entry, &props.value)
                 B.widgetSetEnabled(entry, props.editable)
+                B.widgetSetAccessible(entry, &props.accessible_label, &props.accessible_description)
                 let id = allocNode(nodes, entry)
                 setHandlers(nodes, id, ui.nop, props.on_change, ui.nopBool)
                 B.entryOnChange(entry, ud, id)
@@ -404,6 +422,7 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, f
             let check = B.checkNew(props.checked)
             B.checkSetLabel(check, &props.label)
             B.widgetSetEnabled(check, props.enabled)
+            B.widgetSetAccessible(check, &props.accessible_label, &props.accessible_description)
             let id = allocNode(nodes, check)
             setHandlers(nodes, id, ui.nop, ui.nopText, props.on_change)
             B.checkOnToggle(check, ud, id)
@@ -416,16 +435,19 @@ fn createNode[B: Backend](ud: *mut u8, el: &ui.Element, nodes: &mut NodeTable, f
             let page = B.statusNew()
             B.statusSetTitle(page, &props.title)
             B.statusSetDescription(page, &props.description)
+            B.widgetSetAccessible(page, &props.accessible_label, &props.accessible_description)
             newLeaf(nodes, page)
         }
         ui.Node.Progress(props) -> {
             let bar = B.progressNew()
             B.progressSetFraction(bar, props.fraction)
+            B.widgetSetAccessible(bar, &props.accessible_label, &props.accessible_description)
             newLeaf(nodes, bar)
         }
         ui.Node.Dialog(props) -> {
             let dialog = B.dialogNew(props.kind)
             B.dialogSet(dialog, props)
+            B.widgetSetAccessible(dialog, &props.accessible_label, &props.accessible_description)
             let id = allocNode(nodes, dialog)
             setDialogHandlers(nodes, id, props.on_confirm, props.on_cancel)
             B.dialogOnResult(dialog, ud, id)
@@ -537,39 +559,39 @@ fn sameChildren(a: &Array[ui.Element], b: &Array[ui.Element]) -> Bool {
 fn sameNode(a: &ui.Node, b: &ui.Node) -> Bool {
     match a {
         ui.Node.Window(ap, ac) -> match b {
-            ui.Node.Window(bp, bc) -> ap.title.equals(&bp.title) && sameChildren(ac, bc)
+            ui.Node.Window(bp, bc) -> ap.title.equals(&bp.title) && ap.accessible_label.equals(&bp.accessible_label) && ap.accessible_description.equals(&bp.accessible_description) && sameChildren(ac, bc)
             _ -> false
         }
         ui.Node.Column(ap, ac) -> match b {
-            ui.Node.Column(bp, bc) -> ap.spacing == bp.spacing && ap.align == bp.align && ap.margin == bp.margin && sameChildren(ac, bc)
+            ui.Node.Column(bp, bc) -> ap.spacing == bp.spacing && ap.align == bp.align && ap.margin == bp.margin && ap.accessible_label.equals(&bp.accessible_label) && ap.accessible_description.equals(&bp.accessible_description) && sameChildren(ac, bc)
             _ -> false
         }
         ui.Node.Row(ap, ac) -> match b {
-            ui.Node.Row(bp, bc) -> ap.spacing == bp.spacing && ap.align == bp.align && ap.margin == bp.margin && sameChildren(ac, bc)
+            ui.Node.Row(bp, bc) -> ap.spacing == bp.spacing && ap.align == bp.align && ap.margin == bp.margin && ap.accessible_label.equals(&bp.accessible_label) && ap.accessible_description.equals(&bp.accessible_description) && sameChildren(ac, bc)
             _ -> false
         }
         ui.Node.Scrolled(ap, ac) -> match b {
-            ui.Node.Scrolled(bp, bc) -> ap.vertical == bp.vertical && sameChildren(ac, bc)
+            ui.Node.Scrolled(bp, bc) -> ap.vertical == bp.vertical && ap.accessible_label.equals(&bp.accessible_label) && ap.accessible_description.equals(&bp.accessible_description) && sameChildren(ac, bc)
             _ -> false
         }
         ui.Node.Split(ap, ac) -> match b {
-            ui.Node.Split(bp, bc) -> ap.vertical == bp.vertical && ap.fraction == bp.fraction && sameChildren(ac, bc)
+            ui.Node.Split(bp, bc) -> ap.vertical == bp.vertical && ap.fraction == bp.fraction && ap.accessible_label.equals(&bp.accessible_label) && ap.accessible_description.equals(&bp.accessible_description) && sameChildren(ac, bc)
             _ -> false
         }
         ui.Node.List(ap, ac) -> match b {
-            ui.Node.List(bp, bc) -> ap.spacing == bp.spacing && sameChildren(ac, bc)
+            ui.Node.List(bp, bc) -> ap.spacing == bp.spacing && ap.accessible_label.equals(&bp.accessible_label) && ap.accessible_description.equals(&bp.accessible_description) && sameChildren(ac, bc)
             _ -> false
         }
         ui.Node.Label(ap) -> match b {
-            ui.Node.Label(bp) -> ap.text.equals(&bp.text) && ap.selectable == bp.selectable
+            ui.Node.Label(bp) -> ap.text.equals(&bp.text) && ap.selectable == bp.selectable && ap.accessible_label.equals(&bp.accessible_label) && ap.accessible_description.equals(&bp.accessible_description)
             _ -> false
         }
         ui.Node.StatusPage(ap) -> match b {
-            ui.Node.StatusPage(bp) -> ap.title.equals(&bp.title) && ap.description.equals(&bp.description)
+            ui.Node.StatusPage(bp) -> ap.title.equals(&bp.title) && ap.description.equals(&bp.description) && ap.accessible_label.equals(&bp.accessible_label) && ap.accessible_description.equals(&bp.accessible_description)
             _ -> false
         }
         ui.Node.Progress(ap) -> match b {
-            ui.Node.Progress(bp) -> ap.fraction == bp.fraction
+            ui.Node.Progress(bp) -> ap.fraction == bp.fraction && ap.accessible_label.equals(&bp.accessible_label) && ap.accessible_description.equals(&bp.accessible_description)
             _ -> false
         }
         ui.Node.Separator -> match b {
@@ -830,6 +852,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                     if !props.title.equals(&oldProps.title) {
                         B.windowSetTitle(live.native, &props.title)
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
@@ -847,6 +870,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                     if props.margin != oldProps.margin {
                         B.boxSetMargin(live.native, B.spacePx(props.margin))
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
@@ -864,6 +888,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                     if props.margin != oldProps.margin {
                         B.boxSetMargin(live.native, B.spacePx(props.margin))
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
@@ -876,6 +901,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                         B.scrolledSetVertical(live.native, props.vertical)
                         B.boxSetVertical(live.container, props.vertical)
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
@@ -891,6 +917,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                             B.boxSetVertical(live.native, props.vertical)
                         }
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
@@ -902,6 +929,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                     if props.spacing != oldProps.spacing {
                         B.boxSetSpacing(live.native, B.spacePx(props.spacing))
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                     live = reconcileInto[B](ud, oldChildren, newChildren, live, nodes, focuses)
                 }
                 _ -> kindMismatch()
@@ -924,6 +952,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                     if props.selectable != oldProps.selectable {
                         B.labelSetSelectable(live.native, props.selectable)
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                 }
                 _ -> kindMismatch()
             }
@@ -940,6 +969,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                     if props.enabled != oldProps.enabled {
                         B.widgetSetEnabled(live.native, props.enabled)
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                 }
                 _ -> kindMismatch()
             }
@@ -964,6 +994,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                     if props.enabled != oldProps.enabled {
                         B.widgetSetEnabled(live.native, props.enabled)
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                 }
                 _ -> kindMismatch()
             }
@@ -1000,6 +1031,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                             B.widgetSetEnabled(live.native, props.editable)
                         }
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                 }
                 _ -> kindMismatch()
             }
@@ -1017,6 +1049,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                     if props.enabled != oldProps.enabled {
                         B.widgetSetEnabled(live.native, props.enabled)
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                 }
                 _ -> kindMismatch()
             }
@@ -1031,6 +1064,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                     if !props.description.equals(&oldProps.description) {
                         B.statusSetDescription(live.native, &props.description)
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                 }
                 _ -> kindMismatch()
             }
@@ -1041,6 +1075,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                     if props.fraction != oldProps.fraction {
                         B.progressSetFraction(live.native, props.fraction)
                     }
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                 }
                 _ -> kindMismatch()
             }
@@ -1053,6 +1088,7 @@ fn updateNode[B: Backend](ud: *mut u8, oldEl: &ui.Element, newEl: &ui.Element, o
                         return createNode[B](ud, newEl, nodes, focuses)
                     }
                     B.dialogSet(live.native, props)
+                    syncAccessible[B](live.native, &oldProps.accessible_label, &oldProps.accessible_description, &props.accessible_label, &props.accessible_description)
                     if props.open != oldProps.open {
                         B.dialogSetOpen(live.native, props.open)
                     }
@@ -1195,6 +1231,8 @@ fn dialogFallback(key: ui.Key?, grow: Bool?, props: ui.DialogProps) -> ui.Elemen
         ..ui.BoxProps.default()
         spacing: ui.Space.Small
         margin: ui.Space.Medium
+        accessible_label: props.accessible_label.clone()
+        accessible_description: props.accessible_description.clone()
     }, ...body)
     ui.Element {
         key: key

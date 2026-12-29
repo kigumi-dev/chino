@@ -74,6 +74,17 @@ pub fn Mac.textAreaOnChange(area: *mut u8, ud: *mut u8, node: Int) {
     Mac.entryOnChange(area, ud, node)
 }
 
+/// Hint; sets the AppKit accessibility label and help where supported.
+pub fn Mac.widgetSetAccessible(w: *mut u8, label: &String, description: &String) {
+    reconcile.withCStr(label, (lp: *const u8) => {
+        reconcile.withCStr(description, (dp: *const u8) => {
+            unsafe {
+                kg_mac_widget_set_accessible(w, lp, dp)
+            }
+        })
+    })
+}
+
 /// Creates a null handle because this backend has no native dialogs.
 pub fn Mac.dialogNew(kind: ui.DialogKind) -> *mut u8 {
     let _ = kind

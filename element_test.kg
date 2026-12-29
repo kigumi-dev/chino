@@ -352,7 +352,10 @@ test "grow wrapper marks the element and preserves its key" {
 }
 
 test "titled keeps an explicit window title and fills a missing one" {
-    let explicit = titled(() => window(WindowProps { title: "own" }, label(LabelProps.default())), "default")
+    let explicit = titled(() => window(WindowProps {
+        ..WindowProps.default()
+        title: "own"
+    }, label(LabelProps.default())), "default")
     match &explicit().node {
         Window(props, _) -> test.expectEq(props.title.clone(), "own")?
         _ -> fail test.failure("expected Window")

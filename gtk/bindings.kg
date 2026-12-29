@@ -46,6 +46,7 @@ extern(C) {
     fn kg_gtk_widget_set_enabled(w: *mut u8, enabled: i32)
     fn kg_gtk_widget_focus(w: *mut u8)
     fn kg_gtk_widget_set_grow(w: *mut u8, grow: i32)
+    fn kg_gtk_widget_set_accessible(w: *mut u8, utf8: *const u8, description: *const u8)
     fn kg_gtk_widget_free(w: *mut u8)
 
     fn kg_gtk_dialog_new(kind: i32) -> *mut u8
@@ -579,6 +580,17 @@ pub fn Gtk.progressSetFraction(bar: *mut u8, fraction: f64) {
     unsafe {
         kg_gtk_progress_set_fraction(bar, fraction)
     }
+}
+
+/// Ignored by this backend.
+pub fn Gtk.widgetSetAccessible(w: *mut u8, label: &String, description: &String) {
+    reconcile.withCStr(label, (lp: *const u8) => {
+        reconcile.withCStr(description, (dp: *const u8) => {
+            unsafe {
+                kg_gtk_widget_set_accessible(w, lp, dp)
+            }
+        })
+    })
 }
 
 /// Creates a new owned modal dialog handle.

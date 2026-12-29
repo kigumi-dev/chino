@@ -108,6 +108,9 @@ pub interface Backend {
     /// Hint; asks the backend to let an attached widget grow along its parent's main axis.
     fn widgetSetGrow(w: *mut u8, grow: Bool)
 
+    /// Hint; sets the accessible name and description where supported.
+    fn widgetSetAccessible(w: *mut u8, label: &String, description: &String)
+
     /// Frees a detached widget and any children it still owns.
     fn widgetFree(w: *mut u8)
 

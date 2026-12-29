@@ -591,6 +591,17 @@ pub fn Win.progressSetFraction(bar: *mut u8, fraction: f64) {
     progressSetFraction(bar, fraction)
 }
 
+/// Hint; sets the WinUI automation name and help text where supported.
+pub fn Win.widgetSetAccessible(w: *mut u8, label: &String, description: &String) {
+    reconcile.withCStr(label, (lp: *const u8) => {
+        reconcile.withCStr(description, (dp: *const u8) => {
+            unsafe {
+                kg_win_widget_set_accessible(w, lp, dp)
+            }
+        })
+    })
+}
+
 /// Creates a null handle because this backend has no native dialogs.
 pub fn Win.dialogNew(kind: ui.DialogKind) -> *mut u8 {
     let _ = kind

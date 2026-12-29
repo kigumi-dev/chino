@@ -29,6 +29,8 @@ type FakeNode = {
     mut checked Bool
     mut callbackUid usize
     mut callbackNode Int
+    mut accessibleLabel String
+    mut accessibleDescription String
     mut dialogMessage String
     mut dialogConfirmLabel String
     mut dialogCancelLabel String
@@ -50,6 +52,7 @@ type FakeModel = {
     mut boxAlignCalls Int
     mut boxMarginCalls Int
     mut scrolledVerticalCalls Int
+    mut accessibleCalls Int
     mut dialogOpenCalls Int
     mut activeDialogNode Int
     mut lastTextArea Int
@@ -101,6 +104,7 @@ fn withModel[R](f: fn(&mut FakeModel) -> R) -> R {
                 boxAlignCalls: 0
                 boxMarginCalls: 0
                 scrolledVerticalCalls: 0
+                accessibleCalls: 0
                 dialogOpenCalls: 0
                 activeDialogNode: -1
                 lastTextArea: 0
@@ -338,6 +342,8 @@ fn newHandle(kind: FakeKind) -> *mut u8 {
             checked: false
             callbackUid: 0
             callbackNode: 0
+            accessibleLabel: ""
+            accessibleDescription: ""
             dialogMessage: ""
             dialogConfirmLabel: ""
             dialogCancelLabel: ""
@@ -654,6 +660,29 @@ pub fn setDialogSupported(value: Bool) {
     unsafe {
         dialogSupportedFlag = value
     }
+}
+
+/// Returns the accessible label recorded for a handle.
+pub fn nodeAccessibleLabel(handle: *mut u8) -> String {
+    let id = handleId(handle)
+    withModel((m: &mut FakeModel) => match m.nodes.with(&id, (node: &FakeNode) => node.accessibleLabel.clone()) {
+        Some(value) -> value
+        None -> ""
+    })
+}
+
+/// Returns the accessible description recorded for a handle.
+pub fn nodeAccessibleDescription(handle: *mut u8) -> String {
+    let id = handleId(handle)
+    withModel((m: &mut FakeModel) => match m.nodes.with(&id, (node: &FakeNode) => node.accessibleDescription.clone()) {
+        Some(value) -> value
+        None -> ""
+    })
+}
+
+/// Returns the number of accessibility setter calls.
+pub fn accessibleCallCount() -> Int {
+    withModel((m: &mut FakeModel) => m.accessibleCalls)
 }
 
 /// Returns whether the active native dialog is open.

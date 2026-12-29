@@ -377,6 +377,23 @@ pub fn Fake.widgetSetGrow(w: *mut u8, grow: Bool) {
     })
 }
 
+/// Stores accessible name and description on a widget handle.
+pub fn Fake.widgetSetAccessible(w: *mut u8, label: &String, description: &String) {
+    let id = handleId(w)
+    let _ = withModel((m: &mut FakeModel) => {
+        m.accessibleCalls += 1
+        match m.nodes.take(&id) {
+            Some(node) -> {
+                let mut node = node
+                node.accessibleLabel = label.clone()
+                node.accessibleDescription = description.clone()
+                m.nodes.set(id, node)
+            }
+            None -> {}
+        }
+    })
+}
+
 /// Allocates an entry handle.
 pub fn Fake.entryNew() -> *mut u8 {
     unsafe {

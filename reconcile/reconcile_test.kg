@@ -1444,6 +1444,8 @@ fn dialogView(open: Bool, title: String, confirm_label: String, cancel_label: St
         confirm_label: confirm_label
         cancel_label: cancel_label
         open: open
+        accessible_label: "Delete confirmation"
+        accessible_description: "Confirm or cancel deletion"
         on_confirm: bumpDialogConfirm
         on_cancel: bumpDialogCancel
     })))
@@ -1464,6 +1466,8 @@ test "native dialog updates props and dispatches confirm and cancel" {
     test.expectEq(cancel, "Cancel")?
     test.expectEq(testing.dialogKind(handle_id), 1)?
     test.expectEq(testing.dialogHandleOpen(rec.native), true)?
+    test.expectEq(testing.nodeAccessibleLabel(rec.native), "Delete confirmation")?
+    test.expectEq(testing.nodeAccessibleDescription(rec.native), "Confirm or cancel deletion")?
 
     let createdBefore = testing.createdCount()
     commitRender[testing.Fake](&mut st, testNullMut(), dialogView(false, "Updated?".clone(), "Yes".clone(), "No".clone()))
@@ -1554,4 +1558,47 @@ test "dialog fallback renders buttons and dispatches callbacks without native di
     test.expectEq(testing.dialogOpenCallCount(), openCallsBefore)?
     app.close()
     testing.setDialogSupported(true)
+}
+
+fn accessibleView(labelText: String, description: String) -> ui.Element {
+    rootElement(ui.window(ui.WindowProps {
+        ..ui.WindowProps.default()
+        title: "accessible"
+        accessible_label: labelText.clone()
+        accessible_description: description.clone()
+    }, ui.label(ui.LabelProps {
+        ..ui.LabelProps.default()
+        text: "name"
+        accessible_label: labelText
+        accessible_description: description
+    })))
+}
+
+test "accessible props call the backend on create and change only" {
+    let mut st = createState()
+    let before = testing.accessibleCallCount()
+    commitRender[testing.Fake](&mut st, testNullMut(), accessibleView("Window".clone(), "Window help".clone()))
+    test.expectEq(testing.accessibleCallCount() - before, 2)?
+    let root = match &st.live {
+        Some(live) -> live.native
+        None -> testNullMut()
+    }
+    let labelHandle = match &st.live {
+        Some(live) -> live.kids.with(0, (kid: &Live) => kid.native).unwrapOr(testNullMut())
+        None -> testNullMut()
+    }
+    test.expectEq(testing.nodeAccessibleLabel(root), "Window")?
+    test.expectEq(testing.nodeAccessibleDescription(root), "Window help")?
+    test.expectEq(testing.nodeAccessibleLabel(labelHandle), "Window")?
+    test.expectEq(testing.nodeAccessibleDescription(labelHandle), "Window help")?
+    let afterCreate = testing.accessibleCallCount()
+    commitRender[testing.Fake](&mut st, testNullMut(), accessibleView("Window".clone(), "Window help".clone()))
+    test.expectEq(testing.accessibleCallCount(), afterCreate)?
+    commitRender[testing.Fake](&mut st, testNullMut(), accessibleView("Name".clone(), "Name help".clone()))
+    test.expectEq(testing.accessibleCallCount() - afterCreate, 2)?
+    test.expectEq(testing.nodeAccessibleLabel(root), "Name")?
+    test.expectEq(testing.nodeAccessibleDescription(root), "Name help")?
+    test.expectEq(testing.nodeAccessibleLabel(labelHandle), "Name")?
+    test.expectEq(testing.nodeAccessibleDescription(labelHandle), "Name help")?
+    destroyState[testing.Fake](&mut st)
 }

@@ -40,6 +40,7 @@ extern(C) {
     fn kg_mac_widget_set_visible(w: *mut u8, visible: i32)
     fn kg_mac_widget_set_enabled(w: *mut u8, enabled: i32)
     fn kg_mac_widget_focus(w: *mut u8)
+    fn kg_mac_widget_set_accessible(w: *mut u8, utf8: *const u8, description: *const u8)
     fn kg_mac_widget_free(w: *mut u8)
 
     fn kg_mac_entry_new(utf8: *const u8, placeholder: *const u8) -> *mut u8

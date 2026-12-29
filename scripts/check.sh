@@ -304,3 +304,31 @@ launch_todo_background "$tmp/todo"
 launch_example filebrowser "$tmp/filebrowser"
 env -u KIGUMI_CFLAGS "$KIGUMI" build --target arm-3ds examples/embed_demo -o "$tmp/embed_demo"
 env -u KIGUMI_CFLAGS "$KIGUMI" build --target arm-3ds examples/filebrowser -o "$tmp/filebrowser-3ds"
+
+build_embed_archive() {
+    local example="$1"
+    local label="$2"
+    shift 2
+    local out="$tmp/${example}-${label}.a"
+    local log="$tmp/${example}-${label}.build.log"
+    if ! env -u KIGUMI_CFLAGS "$KIGUMI" build --offline "$@" "examples/$example" -o "$out" >"$log" 2>&1; then
+        echo "check.sh: embed archive build failed: examples/$example $label" >&2
+        cat "$log" >&2
+        exit 1
+    fi
+    if [[ ! -s "$out" ]]; then
+        echo "check.sh: embed archive build produced no archive: examples/$example $label" >&2
+        cat "$log" >&2
+        exit 1
+    fi
+}
+
+for example in embed_demo todo filebrowser; do
+    if ! grep -q '^Embedder ' "examples/$example/mod.kg"; then
+        continue
+    fi
+    build_embed_archive "$example" arm-3ds --target arm-3ds --sys sdk
+    build_embed_archive "$example" aarch64-switch --target aarch64-switch --sys sdk
+    build_embed_archive "$example" arm-vita --target arm-vita --sys sdk
+    build_embed_archive "$example" sys-none --sys none
+done

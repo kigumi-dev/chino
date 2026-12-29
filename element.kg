@@ -108,12 +108,11 @@ pub fn button(label: String, on_click: escaping fn() -> Void) -> Element {
     })
 }
 
-/// Creates a styled button with an explicit enabled state.
-pub fn button(label: String, enabled: Bool, style: ButtonStyle, on_click: escaping fn() -> Void) -> Element {
+/// Creates an enabled styled button.
+pub fn button(label: String, style: ButtonStyle, on_click: escaping fn() -> Void) -> Element {
     button(ButtonProps {
         ..ButtonProps.default()
         label: label
-        enabled: enabled
         style: style
         on_click: on_click
     })

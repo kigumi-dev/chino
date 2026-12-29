@@ -257,6 +257,61 @@ void ensureFocus()
         brls::Application::giveFocus(view);
 }
 
+struct ChinoDialogHandle;
+
+class ChinoDialog : public brls::Dialog
+{
+  public:
+    explicit ChinoDialog(const std::string& text)
+        : brls::Dialog(text)
+    {
+    }
+
+    void dismiss(std::function<void(void)> cb = [] {}) override;
+    ChinoDialogHandle* owner = nullptr;
+};
+
+struct ChinoDialogHandle
+{
+    int32_t kind             = 1;
+    std::string title;
+    std::string message;
+    std::string confirmLabel = "Confirm";
+    std::string cancelLabel  = "Cancel";
+    void* ud                 = nullptr;
+    int64_t node             = -1;
+    bool open                = false;
+    ChinoDialog* active      = nullptr;
+};
+
+void sendDialogResult(ChinoDialogHandle* h, bool confirmed)
+{
+    if (!h || !h->open)
+        return;
+    h->open = false;
+    if (h->ud && h->node >= 0 && !syncing() && !g_tearing_down)
+        kg_chino_tk_event(h->ud, h->node, 4, confirmed ? 1 : 0, nullptr);
+}
+
+void ChinoDialog::dismiss(std::function<void(void)> cb)
+{
+    ChinoDialogHandle* h = owner;
+    owner                = nullptr;
+    bool cancel          = false;
+    if (h && h->active == this)
+    {
+        h->active = nullptr;
+        if (!cb && h->open)
+        {
+            h->open = false;
+            cancel  = true;
+        }
+    }
+    brls::Dialog::dismiss(cb);
+    if (cancel && h && h->ud && h->node >= 0 && !syncing() && !g_tearing_down)
+        kg_chino_tk_event(h->ud, h->node, 4, 0, nullptr);
+}
+
 } // namespace
 
 extern "C" {
@@ -710,6 +765,98 @@ void* kg_tk_separator_new()
     sep->setMarginTop(6.0f);
     sep->setMarginBottom(6.0f);
     return sep;
+}
+
+int32_t kg_tk_supports(int32_t feature)
+{
+    return feature == 0 || feature == 1 || feature == 2 ? 1 : 0;
+}
+
+void* kg_tk_dialog_new(int32_t kind)
+{
+    auto* h  = new ChinoDialogHandle();
+    h->kind  = kind;
+    return h;
+}
+
+void kg_tk_dialog_set(void* dialog, const char* title, const char* message, const char* confirm_label, const char* cancel_label)
+{
+    auto* h = static_cast<ChinoDialogHandle*>(dialog);
+    if (!h)
+        return;
+    h->title        = str(title);
+    h->message      = str(message);
+    h->confirmLabel = (confirm_label && *confirm_label) ? confirm_label : "Confirm";
+    h->cancelLabel  = (cancel_label && *cancel_label) ? cancel_label : "Cancel";
+}
+
+void kg_tk_dialog_on_result(void* dialog, void* ud, int64_t node)
+{
+    auto* h = static_cast<ChinoDialogHandle*>(dialog);
+    if (!h)
+        return;
+    h->ud   = ud;
+    h->node = node;
+}
+
+void kg_tk_dialog_set_open(void* dialog, int32_t open)
+{
+    auto* h = static_cast<ChinoDialogHandle*>(dialog);
+    if (!h || h->open == (open != 0))
+        return;
+    if (!open)
+    {
+        auto* active = h->active;
+        h->active    = nullptr;
+        h->open      = false;
+        if (active)
+        {
+            active->owner = nullptr;
+            active->dismiss();
+        }
+        return;
+    }
+
+    std::string text = h->title;
+    if (!h->message.empty())
+    {
+        if (!text.empty())
+            text += "\n\n";
+        text += h->message;
+    }
+    if (text.empty())
+        text = " ";
+
+    auto* dlg   = new ChinoDialog(text);
+    dlg->owner  = h;
+    h->active   = dlg;
+    h->open     = true;
+    if (h->kind == 0)
+    {
+        dlg->addButton(h->confirmLabel, [h]() { sendDialogResult(h, true); });
+    }
+    else
+    {
+        dlg->addButton(h->cancelLabel, [h]() { sendDialogResult(h, false); });
+        dlg->addButton(h->confirmLabel, [h]() { sendDialogResult(h, true); });
+    }
+    dlg->open();
+}
+
+void kg_tk_dialog_free(void* dialog)
+{
+    auto* h = static_cast<ChinoDialogHandle*>(dialog);
+    if (!h)
+        return;
+    auto* active = h->active;
+    h->active    = nullptr;
+    h->open      = false;
+    if (active)
+    {
+        active->owner = nullptr;
+        active->dismiss();
+    }
+    delete h;
 }
 
 } // extern "C"

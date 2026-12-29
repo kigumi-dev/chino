@@ -49,3 +49,10 @@ test "harness confirms a dialog on the first-created node id 0" {
     }, 0)?
     app.close()
 }
+
+test "fake backend reports dialog feature support" {
+    setDialogSupported(false)
+    test.expectEq(Fake.supports(reconcile.Feature.Dialog), false)?
+    setDialogSupported(true)
+    test.expectEq(Fake.supports(reconcile.Feature.Dialog), true)?
+}

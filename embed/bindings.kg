@@ -5,6 +5,7 @@ import reconcile from github.com/kigumi-dev/chino/reconcile
 extern(C) {
     fn kg_tk_run(ud: *mut u8, title: *const u8) -> i32
     fn kg_tk_space_px(level: i32) -> i32
+    fn kg_tk_supports(feature: i32) -> i32
     fn kg_tk_schedule(ud: *mut u8)
     fn kg_tk_quit()
     fn kg_tk_sync_begin()
@@ -42,6 +43,12 @@ extern(C) {
     fn kg_tk_widget_set_enabled(w: *mut u8, enabled: i32)
     fn kg_tk_widget_set_grow(w: *mut u8, grow: i32)
     fn kg_tk_widget_free(w: *mut u8)
+
+    fn kg_tk_dialog_new(kind: i32) -> *mut u8
+    fn kg_tk_dialog_set(dialog: *mut u8, title: *const u8, message: *const u8, confirm_label: *const u8, cancel_label: *const u8)
+    fn kg_tk_dialog_on_result(dialog: *mut u8, ud: *mut u8, node: i64)
+    fn kg_tk_dialog_set_open(dialog: *mut u8, open: i32)
+    fn kg_tk_dialog_free(dialog: *mut u8)
 
     fn kg_tk_entry_new() -> *mut u8
     fn kg_tk_entry_set_text(entry: *mut u8, utf8: *const u8)
@@ -95,11 +102,18 @@ fn clampI32(v: Int) -> i32 {
 @impl(reconcile.Backend)
 pub type Embedded = {}
 
-/// Reports that this backend supports split panes and multiline text; dialogs use the reconciler fallback.
-pub fn Embedded.supports(feature: reconcile.Feature) -> Bool {
+fn featureCode(feature: reconcile.Feature) -> i32 {
     match feature {
-        reconcile.Feature.Dialog -> false
-        _ -> true
+        reconcile.Feature.SplitPane -> 0
+        reconcile.Feature.MultilineText -> 1
+        reconcile.Feature.Dialog -> 2
+    }
+}
+
+/// Reports optional features provided by the linked embedder shim.
+pub fn Embedded.supports(feature: reconcile.Feature) -> Bool {
+    unsafe {
+        kg_tk_supports(featureCode(feature)) != 0
     }
 }
 
@@ -515,36 +529,52 @@ pub fn Embedded.widgetSetAccessible(w: *mut u8, label: &String, description: &St
     let _ = description
 }
 
-/// Creates a null handle because this backend has no native dialogs.
+/// Creates a new owned modal dialog handle.
 pub fn Embedded.dialogNew(kind: ui.DialogKind) -> *mut u8 {
-    let _ = kind
+    let code: i32 = match kind {
+        ui.DialogKind.Alert -> 0
+        ui.DialogKind.Confirm -> 1
+        ui.DialogKind.Sheet -> 2
+    }
     unsafe {
-        ffi.toMut(ffi.null[u8]())
+        kg_tk_dialog_new(code)
     }
 }
 
-/// Ignored by this backend.
+/// Updates the dialog text and button labels while the handle is alive.
 pub fn Embedded.dialogSet(dialog: *mut u8, props: &ui.DialogProps) {
-    let _ = dialog
-    let _ = props
+    reconcile.withCStr(&props.title, (title: *const u8) => {
+        reconcile.withCStr(&props.message, (message: *const u8) => {
+            reconcile.withCStr(&props.confirm_label, (confirm_label: *const u8) => {
+                reconcile.withCStr(&props.cancel_label, (cancel_label: *const u8) => {
+                    unsafe {
+                        kg_tk_dialog_set(dialog, title, message, confirm_label, cancel_label)
+                    }
+                })
+            })
+        })
+    })
 }
 
-/// Ignored by this backend.
+/// Registers the UI-thread confirm and cancel callback for node.
 pub fn Embedded.dialogOnResult(dialog: *mut u8, ud: *mut u8, node: Int) {
-    let _ = dialog
-    let _ = ud
-    let _ = node
+    unsafe {
+        kg_tk_dialog_on_result(dialog, ud, node)
+    }
 }
 
-/// Ignored by this backend.
+/// Presents or dismisses the modal dialog.
 pub fn Embedded.dialogSetOpen(dialog: *mut u8, open: Bool) {
-    let _ = dialog
-    let _ = open
+    unsafe {
+        kg_tk_dialog_set_open(dialog, flag(open))
+    }
 }
 
-/// Ignored by this backend.
+/// Frees a dialog handle and dismisses it if presented.
 pub fn Embedded.dialogFree(dialog: *mut u8) {
-    let _ = dialog
+    unsafe {
+        kg_tk_dialog_free(dialog)
+    }
 }
 
 /// Creates a new owned separator handle.

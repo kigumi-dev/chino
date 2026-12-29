@@ -12,6 +12,7 @@ Require {
 
 Embedder { symbol: "kg_tk_run" }
 Embedder { symbol: "kg_tk_space_px" }
+Embedder { symbol: "kg_tk_supports" }
 Embedder { symbol: "kg_tk_schedule" }
 Embedder { symbol: "kg_tk_quit" }
 Embedder { symbol: "kg_tk_sync_begin" }
@@ -42,6 +43,11 @@ Embedder { symbol: "kg_tk_button_on_click" }
 Embedder { symbol: "kg_tk_widget_set_enabled" }
 Embedder { symbol: "kg_tk_widget_set_grow" }
 Embedder { symbol: "kg_tk_widget_free" }
+Embedder { symbol: "kg_tk_dialog_new" }
+Embedder { symbol: "kg_tk_dialog_set" }
+Embedder { symbol: "kg_tk_dialog_on_result" }
+Embedder { symbol: "kg_tk_dialog_set_open" }
+Embedder { symbol: "kg_tk_dialog_free" }
 Embedder { symbol: "kg_tk_entry_new" }
 Embedder { symbol: "kg_tk_entry_set_text" }
 Embedder { symbol: "kg_tk_entry_text" }

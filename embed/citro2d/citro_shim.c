@@ -1547,4 +1547,39 @@ void kg_tk_progress_set_fraction(void* bar, double fraction)
 
 void* kg_tk_separator_new(void) { return newWidget(W_SEPARATOR); }
 
+int32_t kg_tk_supports(int32_t feature)
+{
+    return feature == 0 || feature == 1 ? 1 : 0;
+}
+
+void* kg_tk_dialog_new(int32_t kind)
+{
+    (void)kind;
+    return NULL;
+}
+
+void kg_tk_dialog_set(void* dialog, const char* title, const char* message, const char* confirm_label, const char* cancel_label)
+{
+    (void)dialog;
+    (void)title;
+    (void)message;
+    (void)confirm_label;
+    (void)cancel_label;
+}
+
+void kg_tk_dialog_on_result(void* dialog, void* ud, int64_t node)
+{
+    (void)dialog;
+    (void)ud;
+    (void)node;
+}
+
+void kg_tk_dialog_set_open(void* dialog, int32_t open)
+{
+    (void)dialog;
+    (void)open;
+}
+
+void kg_tk_dialog_free(void* dialog) { (void)dialog; }
+
 int main(int argc, char** argv) { return kigumi_main(argc, argv); }

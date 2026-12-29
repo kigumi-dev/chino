@@ -258,6 +258,7 @@ pub fn Runtime.drainNow(self) -> Bool {
 /// Call only from the UI thread.
 pub fn Runtime.shutdown(self) {
     let mut marked = false
+    // withLock would block inside the executor-hosted loop.
     for !marked {
         match self.closed.withLockIfAvailable((closed: &mut Bool) => {
             *closed = true
